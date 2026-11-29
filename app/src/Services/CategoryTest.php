@@ -209,7 +209,7 @@ final class CategoryTest
     public function realCheck(int $sample = 60): array
     {
         $db = $this->app->db;
-        $checked = (int) $db->col("SELECT COUNT(*) FROM candidate_categories WHERE source = 'ai' AND reviewed_at IS NOT NULL");
+        $checked = (int) $db->col("SELECT COUNT(DISTINCT candidate_id, COALESCE(cv_file_id, 0), reviewed_at) FROM candidate_categories WHERE source = 'ai' AND reviewed_at IS NOT NULL AND review_changed <> 2"); // a check carried over to Claude's repeat answer counts once
         $changed = (int) $db->col("SELECT COUNT(*) FROM candidate_categories WHERE source = 'ai' AND reviewed_at IS NOT NULL AND review_changed = 1");
         // The next ones to look at: unchecked, a few from every field, unsure ones first.
         $rows = $db->all("SELECT cc.candidate_id, cc.function_code, cc.secondary_code, cc.seniority, cc.specialisation, cc.confidence, c.full_name, c.current_title, c.location

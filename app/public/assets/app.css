@@ -1322,3 +1322,21 @@ body.public { background: var(--bg); }
 .md-bar > span { display: block; height: 100%; background: var(--grape); border-radius: 999px; }
 .md-todo, .md-side { min-width: 0; }
 @media (max-width: 1000px) { .md-split { grid-template-columns: minmax(0, 1fr); } }
+
+/* Settings › Categories, "Unsure: please check" (29 Nov 2026): one row per person with what's needed to decide
+   (degree, town, experience, Claude's reason), a CV button that opens the CV here, and "Future requirement". */
+.cat-row { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+.cat-row:first-child { border-top: 0; }
+.cat-who { min-width: 0; flex: 1; }
+.cat-facts { margin: 3px 0 0; color: var(--ink-2); }
+.cat-claude { margin: 3px 0 0; }
+.cat-actions { flex: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; justify-content: flex-end; max-width: 440px; }
+.cat-inline { margin: 0; display: inline; }
+.cat-future { position: relative; }
+.cat-future > summary { list-style: none; cursor: pointer; }
+.cat-future > summary::-webkit-details-marker { display: none; }
+.cat-future[open] > summary { background: var(--primary-soft); }
+.cat-future-form { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 320px; display: grid; gap: 6px; padding: 12px; background: var(--white); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--sh-2); }
+.cat-future-form input[type="text"] { width: 100%; }
+.cat-future-form .btn { justify-self: start; }
+@media (max-width: 760px) { .cat-row { flex-direction: column; } .cat-actions { justify-content: flex-start; max-width: none; } .cat-future-form { left: 0; right: auto; width: min(320px, calc(100vw - 48px)); } }

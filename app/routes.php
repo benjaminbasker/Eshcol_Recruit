@@ -87,7 +87,8 @@ $router->post('/settings/category-test/{id}/step', [\Eshcol\Ats\Controllers\Cate
 $router->post('/settings/category-test/{id}/delete', [\Eshcol\Ats\Controllers\CategoryController::class, 'testDelete']);
 $router->post('/candidates/{id}/category', [\Eshcol\Ats\Controllers\CategoryController::class, 'candidateSave']);
 $router->post('/candidates/{id}/category/confirm', [\Eshcol\Ats\Controllers\CategoryController::class, 'candidateConfirm']);
-$router->post('/candidates/{id}/category/now', [\Eshcol\Ats\Controllers\CategoryController::class, 'candidateNow']);
+$router->post('/candidates/{id}/category/future', [\Eshcol\Ats\Controllers\CategoryController::class, 'candidateFuture']); // keep for later (29 Nov 2026)
+$router->post('/candidates/{id}/category/now',[\Eshcol\Ats\Controllers\CategoryController::class, 'candidateNow']);
 
 // Candidates and applications
 $router->get('/candidates', [CandidateController::class, 'index']);

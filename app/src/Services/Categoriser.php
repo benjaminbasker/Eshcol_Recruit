@@ -488,6 +488,14 @@ final class Categoriser
         if ($source === 'recruiter') {
             $row['reviewed_at'] = date('Y-m-d H:i:s');
             $row['reviewed_by'] = $userId;
+        } elseif ($current && $current['reviewed_at'] !== null && in_array((int) $current['review_changed'], [0, 2], true) && $current['function_code'] === $fn
+            && (int) $current['cv_file_id'] === (int) $cvFileId) {
+            // You pressed "Looks right"; Claude, asked again about the same CV ("Categorise again", or the queue), gave the
+            // same field: it stays checked and off "Unsure: please check" (Saranya P, 29 Nov 2026).
+            $row['needs_review'] = 0;
+            $row['reviewed_at'] = $current['reviewed_at'];
+            $row['reviewed_by'] = $current['reviewed_by'];
+            $row['review_changed'] = (int) $current['review_changed']; // 2 = kept for a future requirement stays so
         }
         return $db->tx(function () use ($db, $row, $candidateId, $keepRecruiter, $current, $source, $userId) {
             if (!$keepRecruiter) {
@@ -518,6 +526,37 @@ final class Categoriser
         $this->app->db->run('UPDATE candidate_categories SET reviewed_at = NOW(), reviewed_by = ?, review_changed = 0, needs_review = 0 WHERE candidate_id = ? AND is_current = 1',
             [$userId, $candidateId]);
         Audit::log('category_confirmed', 'candidate', $candidateId);
+    }
+
+    /**
+     * "Future requirement" on the unsure list (Benjamin, 29 Nov 2026): keep them for later without judging the
+     * category. They leave "Unsure: please check" (review_changed = 2: set aside, so the accuracy figure doesn't
+     * count it as "Looks right"), and each open application still early on (not yet shortlisted) moves to the
+     * Future requirement stage with his note. Applications further on are left as they are.
+     * @return array{moved:int, left:int, messages:list<string>}
+     */
+    public function keepForFuture(int $candidateId, string $note, int $userId): array
+    {
+        $db = $this->app->db;
+        $db->run('UPDATE candidate_categories SET reviewed_at = NOW(), reviewed_by = ?, review_changed = 2, needs_review = 0 WHERE candidate_id = ? AND is_current = 1',
+            [$userId, $candidateId]);
+        $out = ['moved' => 0, 'left' => 0, 'messages' => []];
+        $future = Stages::id($this->app, Stages::FUTURE)
+            ?? (int) $db->col("SELECT id FROM stages WHERE kind = 'hold' AND is_active = 1 ORDER BY sort LIMIT 1");
+        if ($future) {
+            $mover = new StageMover($this->app);
+            foreach ($db->all("SELECT a.* FROM applications a JOIN stages s ON s.id = a.stage_id JOIN roles r ON r.id = a.role_id
+                               WHERE a.candidate_id = ? AND s.kind = 'active' AND r.status IN ('open','on_hold','draft') ORDER BY a.id", [$candidateId]) as $a) {
+                if (Shortlists::isShortlisted($this->app, (int) $a['stage_id'])) {
+                    $out['left']++;
+                    continue;
+                }
+                $out['messages'] = array_merge($out['messages'], $mover->move($a, (int) $future, $note, $userId, true));
+                $out['moved']++;
+            }
+        }
+        Audit::log('category_future', 'candidate', $candidateId, ['moved' => $out['moved'], 'left' => $out['left']]);
+        return $out;
     }
 
     /** The current categorisation, or null. */

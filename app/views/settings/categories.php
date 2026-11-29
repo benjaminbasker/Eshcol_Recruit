@@ -60,16 +60,42 @@ $results = \Eshcol\Ats\Services\FunctionRouting::RESULTS;
   <?php if (!$review): ?>
     <p class="small muted" style="margin:0">Nothing waiting. Categories Claude is unsure of (or files under "Other") appear here.</p>
   <?php else: ?>
-    <div class="table-wrap"><table class="list compact"><thead><tr><th>Candidate</th><th>Claude's category</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>
-      <?php foreach ($review as $r): ?>
-        <tr><td><a href="/candidates/<?= (int) $r['candidate_id'] ?>?from=categories#category"><b><?= e($r['full_name'] ?: 'Candidate') ?></b></a><br><span class="small muted"><?= e((string) $r['current_title']) ?></span></td>
-          <td class="small"><?= e($fn($r['function_code'])) ?><?= $r['secondary_code'] ? ' + ' . e($fn($r['secondary_code'])) : '' ?><?= $r['seniority'] ? ' · ' . e($sen[$r['seniority']] ?? '') : '' ?> · <?= e($r['confidence']) ?> confidence</td>
-          <td><form method="post" action="/candidates/<?= (int) $r['candidate_id'] ?>/category/confirm" style="margin:0;display:inline"><?= csrf() ?><input type="hidden" name="back" value="settings"><button class="btn ghost small" type="submit">Looks right</button></form>
-            <a class="btn ghost small" href="/candidates/<?= (int) $r['candidate_id'] ?>?from=categories#category">Correct it</a></td></tr>
+    <p class="small" style="margin:0 0 10px"><b>CV</b> opens their CV here. Then <b>Looks right</b> (Claude's category stays), <b>Correct it</b> (choose the right field on their page), or <b>Future requirement</b> (keep them for later with a short note: they leave this list, and any application not yet shortlisted moves to Future requirement).</p>
+    <div class="cat-check">
+      <?php foreach ($review as $r):
+        $ev = array_values(array_filter((array) json_decode((string) $r['evidence'], true), fn ($x) => !str_starts_with((string) $x, 'Seniority:')));
+        $canView = in_array($r['cv_ext'], ['pdf', 'jpg', 'jpeg', 'png', 'docx'], true);
+        $facts = array_filter([$r['specialisation'], $r['qualifications'] ? mb_strimwidth((string) $r['qualifications'], 0, 90, '…') : null, $r['location'],
+            $r['exp_months'] !== null ? experience($r['exp_months']) : null]); ?>
+        <div class="cat-row" id="cat-<?= (int) $r['candidate_id'] ?>">
+          <div class="cat-who">
+            <a href="/candidates/<?= (int) $r['candidate_id'] ?>?from=categories#category"><b><?= e($r['full_name'] ?: 'Candidate') ?></b></a>
+            <?php if ($r['current_title']): ?><span class="small muted"> · <?= e((string) $r['current_title']) ?></span><?php endif; ?>
+            <p class="cat-facts small"><?= e(implode(' · ', $facts)) ?></p>
+            <p class="cat-claude small"><b>Claude:</b> <?= e($fn($r['function_code'])) ?><?= $r['secondary_code'] ? ' + ' . e($fn($r['secondary_code'])) : '' ?><?= $r['seniority'] ? ' · ' . e($sen[$r['seniority']] ?? '') : '' ?> · <?= e($r['confidence']) ?> confidence<?= $ev ? '<span class="muted"> · ' . e(mb_strimwidth((string) $ev[0], 0, 160, '…')) . '</span>' : '' ?></p>
+          </div>
+          <div class="cat-actions">
+            <?php if ($r['cv_id'] && $canView): ?>
+              <button type="button" class="btn small" data-cv-enlarge data-src="<?= e($r['cv_ext'] === 'docx' ? '/cv/' . (int) $r['cv_id'] : '/cv/' . (int) $r['cv_id'] . '?view=1') ?>" data-ext="<?= e($r['cv_ext']) ?>" data-name="<?= e($r['full_name'] ?: 'CV') ?>" data-download="/cv/<?= (int) $r['cv_id'] ?>"><?= icon('file', 'sm') ?>CV</button>
+            <?php elseif ($r['cv_id']): ?>
+              <a class="btn small" href="/candidates/<?= (int) $r['candidate_id'] ?>?from=categories#tab-cv"><?= icon('file', 'sm') ?>CV</a>
+            <?php endif; ?>
+            <form method="post" action="/candidates/<?= (int) $r['candidate_id'] ?>/category/confirm" class="cat-inline"><?= csrf() ?><input type="hidden" name="back" value="settings"><button class="btn ghost small" type="submit">Looks right</button></form>
+            <a class="btn ghost small" href="/candidates/<?= (int) $r['candidate_id'] ?>?from=categories#category">Correct it</a>
+            <details class="cat-future"><summary class="btn ghost small">Future requirement</summary>
+              <form method="post" action="/candidates/<?= (int) $r['candidate_id'] ?>/category/future" class="cat-future-form"><?= csrf() ?><input type="hidden" name="back" value="settings">
+                <label class="small" for="fut-<?= (int) $r['candidate_id'] ?>"><b>Why keep them?</b> (a few words)</label>
+                <input type="text" id="fut-<?= (int) $r['candidate_id'] ?>" name="note" maxlength="255" required placeholder="e.g. ECE fresher, good for a future electronics trainee role">
+                <button class="btn small" type="submit">Keep for later</button>
+              </form>
+            </details>
+          </div>
+        </div>
       <?php endforeach; ?>
-    </tbody></table></div>
+    </div>
   <?php endif; ?>
 </section>
+<?php if ($review): ?><script type="module" src="<?= asset('cv-viewer.js') ?>"></script><?php endif; ?>
 
 <section class="card" id="trial">
   <div class="card-head"><h2>The trial: old rules against new</h2>

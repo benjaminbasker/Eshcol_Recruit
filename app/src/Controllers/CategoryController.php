@@ -25,7 +25,11 @@ final class CategoryController extends Controller
             'title' => 'Categories',
             'mode' => Categoriser::mode($this->app), 'hasKey' => CvReader::available($this->app),
             'counts' => $cat->counts(), 'limit' => $cat->limit(), 'used' => $cat->usedThisMonth(), 'cost' => $cat->costThisMonth(),
-            'review' => $this->db->all("SELECT cc.*, c.full_name, c.current_title FROM candidate_categories cc JOIN candidates c ON c.id = cc.candidate_id
+            // With what's needed to decide from the list (29 Nov 2026): degree, town, experience, Claude's reason, the CV.
+            'review' => $this->db->all("SELECT cc.*, c.full_name, c.current_title, c.qualifications, c.location, c.exp_months, c.preferred_cv_id,
+                    f.id AS cv_id, f.ext AS cv_ext, f.original_name AS cv_name
+                FROM candidate_categories cc JOIN candidates c ON c.id = cc.candidate_id
+                LEFT JOIN cv_files f ON f.id = COALESCE(c.preferred_cv_id, (SELECT MAX(f2.id) FROM cv_files f2 WHERE f2.candidate_id = c.id))
                 WHERE cc.is_current = 1 AND cc.needs_review = 1 AND cc.reviewed_at IS NULL ORDER BY cc.id DESC LIMIT 100"),
             'failed' => $this->db->all("SELECT q.candidate_id, q.error, c.full_name FROM categorise_queue q JOIN candidates c ON c.id = q.candidate_id WHERE q.status = 'failed' ORDER BY q.updated_at DESC LIMIT 30"),
             'byField' => $this->db->all('SELECT f.code, f.name, COUNT(cc.id) AS n, SUM(cc.secondary_code IS NOT NULL) AS with_second
@@ -170,6 +174,23 @@ final class CategoryController extends Controller
         }
         Http::flash('ok', 'Marked as right.');
         Http::redirect("/candidates/$id" . $this->fromList() . "#category");
+    }
+
+    /** "Future requirement" on the unsure list: keep them for later, with a note (29 Nov 2026). */
+    public function candidateFuture(int $id): never
+    {
+        $c = $this->findOr404('candidates', $id);
+        $back = ($_POST['back'] ?? '') === 'settings' ? '/settings/categories#check' : "/candidates/$id" . $this->fromList() . '#category';
+        $note = $this->str('note', 255);
+        if (!$note) {
+            Http::flash('error', 'Add a short note on why you want to keep ' . ($c['full_name'] ?: 'them') . ', then press Keep for later again.');
+            Http::redirect($back);
+        }
+        $r = (new Categoriser($this->app))->keepForFuture($id, $note, (int) Auth::user()['id']);
+        Http::flash('ok', ($c['full_name'] ?: 'Candidate') . ': kept for a future requirement'
+            . ($r['moved'] ? ', ' . $r['moved'] . ' application' . ($r['moved'] > 1 ? 's' : '') . ' moved to Future requirement' : '')
+            . ($r['left'] ? '; ' . $r['left'] . ' already shortlisted or further left as ' . ($r['left'] > 1 ? 'they are' : 'it is') : '') . '.');
+        Http::redirect($back);
     }
 
     /** "Categorise now": Claude Haiku straight away (about ₹0.03). */

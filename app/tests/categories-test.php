@@ -243,6 +243,36 @@ echo "\nUnsure ones wait for you\n";
 $c4 = $apply("Meera Unsuretest", 'Pune', "Executive, Sai Enterprises, 2022 – Present\nGeneral office work, coordination, some billing and follow-ups with customers and vendors, handling the front desk.\nB.A., Pune University\nSkills: MS Office, communication, data entry, coordination.", null);
 (new Categoriser($app, $client([['function' => 'OTH', 'confidence' => 'low']])))->processNext($c4);
 $check('a low-confidence "Other" waits in "Categories to check"', (int) $db->col('SELECT needs_review FROM candidate_categories WHERE candidate_id = ? AND is_current = 1', [$c4]) === 1);
+// Saranya P, 29 Nov 2026: "Looks right", then Claude asked again about the same CV, put her back on the list.
+$waiting = fn () => (int) $db->col('SELECT COUNT(*) FROM candidate_categories WHERE candidate_id = ? AND is_current = 1 AND needs_review = 1 AND reviewed_at IS NULL', [$c4]);
+$k2->confirm($c4, $uid);
+$check('"Looks right": off the list', $waiting() === 0);
+(new Categoriser($app, $client([['function' => 'OTH', 'confidence' => 'low']])))->categorise($c4);
+$check('Claude asked again, same CV, same answer: stays off the list', $waiting() === 0 && $k2->current($c4)['reviewed_at'] !== null);
+(new Categoriser($app, $client([['function' => 'ADM', 'confidence' => 'low']])))->categorise($c4);
+$check('…a different answer from Claude: back on the list for you to check', $waiting() === 1);
+
+echo "\nFuture requirement, from the unsure list (29 Nov 2026)\n";
+$c11 = $apply("Saranya Futuretest", 'Thanjavur', "M.E VLSI Design, 2018\nBE Electronics and Communication Engineering, 2016\nAcademic projects in VLSI and embedded systems. Fresher.", $roleA);
+(new Categoriser($app, $client([['function' => 'OTH', 'confidence' => 'low']])))->processNext($c11);
+$w11 = fn () => (int) $db->col('SELECT COUNT(*) FROM candidate_categories WHERE candidate_id = ? AND is_current = 1 AND needs_review = 1 AND reviewed_at IS NULL', [$c11]);
+$a11 = (int) $db->col('SELECT id FROM applications WHERE candidate_id = ? AND role_id = ?', [$c11, $roleA]);
+$check('she is on the unsure list, with an application', $w11() === 1 && $a11 > 0);
+$checkedBefore = (new \Eshcol\Ats\Services\CategoryTest($app))->realCheck()['checked'];
+$r11 = $k2->keepForFuture($c11, 'ECE fresher, keep for an electronics trainee role', $uid);
+$st = $db->one('SELECT s.kind, a.stage_reason FROM applications a JOIN stages s ON s.id = a.stage_id WHERE a.id = ?', [$a11]);
+$check('"Keep for later": off the list', $w11() === 0);
+$check('…her application moves to Future requirement, with the note', $r11['moved'] >= 1 && $st['kind'] === 'hold' && str_contains((string) $st['stage_reason'], 'ECE fresher'));
+$check('…and the accuracy figure does not count it as "Looks right"', (new \Eshcol\Ats\Services\CategoryTest($app))->realCheck()['checked'] === $checkedBefore);
+(new Categoriser($app, $client([['function' => 'OTH', 'confidence' => 'low']])))->categorise($c11);
+$check('…Claude asked again, same answer: still off the list', $w11() === 0);
+$c12 = $apply("Kavya Furthertest", 'Pune', sprintf($accounts, '2.5'), $roleA);
+(new Categoriser($app, $client([['function' => 'OTH', 'confidence' => 'low']])))->processNext($c12);
+$a12 = (int) $db->col('SELECT id FROM applications WHERE candidate_id = ? AND role_id = ?', [$c12, $roleA]);
+$shortStage = (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort DESC LIMIT 1");
+$db->run('UPDATE applications SET stage_id = ? WHERE id = ?', [$shortStage, $a12]);
+$r12 = $k2->keepForFuture($c12, 'keep', $uid);
+$check('someone already shortlisted or further: left where they are', $r12['left'] === 1 && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$a12]) === $shortStage);
 
 echo "\nFound in your database\n";
 $set('routing_enabled', '0'); // so these two stay off every position
