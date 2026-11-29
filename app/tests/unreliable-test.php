@@ -95,6 +95,24 @@ $check('marking with the note left empty works (24 Nov live error)', $c5['unreli
 $check('…and reads "Stopped responding · date"', str_starts_with(Reliability::describe($c5), 'Stopped responding · '));
 (new Reliability($app))->clear($cid2, $uid);
 
+// 29 Nov 2026: Simran Karale, marked "Stopped responding", was still in My day's "applications to review" queue,
+// where Approve moves a person on towards the client.
+echo "\nLeft off the review list\n";
+$r6 = $person('Simran Testkar', $role);
+$cid6 = (int) $r6['candidate_id'];
+$app6 = (int) $db->col('SELECT id FROM applications WHERE candidate_id = ? AND role_id = ?', [$cid6, $role]);
+$q6 = $db->insert('questionnaires', ['token_hash' => hash('sha256', "zz-un-$tag"), 'token_enc' => 'x', 'candidate_id' => $cid6, 'role_id' => $role, 'application_id' => $app6,
+    'status' => 'answered', 'answered_at' => date('Y-m-d H:i:s'), 'expires_at' => date('Y-m-d H:i:s', strtotime('+14 days'))]);
+$onList = fn () => in_array($cid6, array_map('intval', array_column((new \Eshcol\Ats\Services\Questionnaires($app))->pendingReviews(100000), 'candidate_id')), true);
+$check('a completed application is on the review list', $onList());
+(new Reliability($app))->mark($cid6, 'no_response', null, $uid);
+$check('marked "Stopped responding": off the review list (and off My day)', !$onList());
+(new Reliability($app))->clear($cid6, $uid);
+$check('mark cleared: back on the list', $onList());
+$db->run('UPDATE candidates SET red_listed_at = NOW() WHERE id = ?', [$cid6]);
+$check('red-listed: off the list too', !$onList());
+$db->run('DELETE FROM questionnaires WHERE id = ?', [$q6]);
+
 echo "\nThey apply again\n";
 $r3 = $person('Rahul Nikam', $role, $phone);
 $check('a new CV from them is saved, with a note that they are marked', (int) $r3['candidate_id'] === $cid && str_contains($r3['message'], 'unreliable'));

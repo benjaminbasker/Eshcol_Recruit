@@ -860,6 +860,8 @@ final class Questionnaires
             FROM questionnaires q JOIN candidates c ON c.id = q.candidate_id
             LEFT JOIN roles r ON r.id = q.role_id LEFT JOIN applications a ON a.id = q.application_id LEFT JOIN stages s ON s.id = a.stage_id
             WHERE q.status = 'answered' AND q.reviewed_at IS NULL
+              -- Marked unreliable or red-listed: not put forward, so not on the review list either (Simran Karale, 29 Nov 2026).
+              AND c.unreliable_at IS NULL AND c.red_listed_at IS NULL
               AND ((q.application_id IS NULL AND q.parent_id IS NULL) OR (s.kind = 'active' AND r.status IN ('open','on_hold','draft')))
             ORDER BY q.answered_at, q.id LIMIT " . (int) $limit);
     }

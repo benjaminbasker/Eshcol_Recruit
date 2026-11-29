@@ -410,7 +410,8 @@ if ($hasMsgs):
     <?php foreach ($apps as $a): $bd = json_decode($a['score_breakdown'] ?? 'null', true);
       $sq = $screening[(int) $a['id']] ?? null;
       $sqFlags = $sq ? (json_decode((string) $sq['flags'], true) ?: []) : [];
-      $toReview = $sq && $sq['status'] === 'answered' && empty($sq['reviewed_at']) && ($a['stage_kind'] ?? '') === 'active' && in_array($a['role_status'] ?? 'open', ['open', 'on_hold', 'draft'], true);
+      $toReview = $sq && $sq['status'] === 'answered' && empty($sq['reviewed_at']) && ($a['stage_kind'] ?? '') === 'active' && in_array($a['role_status'] ?? 'open', ['open', 'on_hold', 'draft'], true)
+        && empty($c['unreliable_at']) && empty($c['red_listed_at']); // not put forward, so no "Approve" (29 Nov 2026)
       $fromList = ($_GET['from'] ?? '') === 'dashboard'; ?>
       <?php $appShort = \Eshcol\Ats\Services\Shortlists::isShortlisted(\Eshcol\Ats\App::get(), (int) $a['stage_id']); ?>
       <div id="app-<?= (int) $a['id'] ?>" class="card<?= $toReview ? ' to-review' : '' ?><?= $appShort ? ' short-panel' : '' ?>">
