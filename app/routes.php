@@ -28,6 +28,9 @@ $router->post('/logout', [AuthController::class, 'logout']);
 
 // Dashboard and the Ctrl+K palette
 $router->get('/', [DashboardController::class, 'index']);
+// My day sections put away with their "x" for today, and brought back (29 Nov 2026). Only what My day shows.
+$router->post('/day/hide', [DashboardController::class, 'hide']);
+$router->post('/day/show', [DashboardController::class, 'show']);
 $router->get('/search', [\Eshcol\Ats\Controllers\SearchController::class, 'quick']);
 
 // Clients

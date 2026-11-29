@@ -204,6 +204,7 @@ $tasks = [
             }
         }
         $app->db->run('DELETE FROM auth_throttle WHERE window_start < NOW() - INTERVAL 1 DAY');
+        (new \Eshcol\Ats\Services\DayHidden($app))->prune(); // My day sections put away on earlier days (29 Nov 2026)
         return "$n temporary file(s) removed";
     }],
     // The morning sweep (23 Nov 2026): "Add all relevant" for each position that has it on, so an application whose

@@ -197,9 +197,24 @@ final class DashboardController extends Controller
         $ai = new \Eshcol\Ats\Services\AiReading($this->app);
         $scanAlerts = \Eshcol\Ats\Services\AiReading::scanAlerts($stats['needs_text'], (int) $this->db->col("SELECT COUNT(*) FROM cv_ai_reads WHERE status = 'pending'"),
             $ai->usedThisMonth(), $ai->limit(), \Eshcol\Ats\Services\AiReading::enabled($this->app), (\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner');
-        $this->view('dashboard/index', ['title' => 'My day', 'stats' => $stats, 'scanAlerts' => $scanAlerts, 'roles' => $roles, 'recent' => $recent, 'alerts' => $alerts,
+        $this->view('dashboard/index', ['title' => 'My day', 'dayHidden' => new \Eshcol\Ats\Services\DayHidden($this->app),'stats' => $stats, 'scanAlerts' => $scanAlerts, 'roles' => $roles, 'recent' => $recent, 'alerts' => $alerts,
             'view' => $view, 'schedule' => $this->schedule(), 'todo' => $this->todo(), 'pipes' => $this->pipes(array_column($roles, 'id')),
             'resp' => $this->responsesBoard(), 'interviewsWeek' => (int) $this->db->col("SELECT COUNT(*) FROM interviews i JOIN applications a ON a.id = i.application_id JOIN roles r ON r.id = a.role_id WHERE i.status IN ('booked','done') AND YEARWEEK(i.starts_at, 1) = YEARWEEK(CURDATE(), 1) AND {$this->scope}")]);
+    }
+
+    /** My day's "x" on a section: away for the rest of today, unless it gets more in it (29 Nov 2026). */
+    public function hide(): never
+    {
+        $me = \Eshcol\Ats\Auth::user();
+        (new \Eshcol\Ats\Services\DayHidden($this->app))->hide((int) $me['id'], (string) ($_POST['section'] ?? ''), (int) ($_POST['count'] ?? 0));
+        \Eshcol\Ats\Http::redirect('/');
+    }
+
+    /** "Show N hidden sections": every section back on My day. */
+    public function show(): never
+    {
+        (new \Eshcol\Ats\Services\DayHidden($this->app))->showAll((int) \Eshcol\Ats\Auth::user()['id']);
+        \Eshcol\Ats\Http::redirect('/');
     }
 
     /**
