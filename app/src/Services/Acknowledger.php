@@ -103,7 +103,7 @@ final class Acknowledger
         Audit::log('ack_queued', 'candidate', $candidateId, ['email' => $id, 'held' => (bool) $hold, 'details_link' => (bool) $lead]);
         // WhatsApp too, at the same time as the email (not while the address is held for a check).
         if (!$hold) {
-            $title = (string) ($db->col('SELECT title FROM roles WHERE id = ?', [$roleId]) ?: 'a role with us');
+            $title = (string) ($db->col('SELECT title FROM roles WHERE id = ?', [$roleId]) ?: 'a role'); // the template reads "applying for {{2}} with Eshcol Global"
             $first = trim((string) ($c['first_name'] ?: strtok((string) $c['full_name'], ' ')));
             (new WaBridge($this->app))->toCandidate($candidateId, 'application_received', [$first !== '' ? mb_convert_case(mb_strtolower($first), MB_CASE_TITLE) : 'there', $title],
                 'ack', $id, date('Y-m-d H:i:s', time() + self::DELAY_MINUTES * 60));
