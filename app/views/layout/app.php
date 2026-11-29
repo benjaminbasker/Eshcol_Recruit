@@ -52,6 +52,7 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
         <a href="/reports"<?= $on('/reports') ?>><?= icon('list') ?>Reports</a>
         <a href="/settings"<?= $on('/settings') ?>><?= icon('sliders') ?>Settings</a>
       <?php endif; ?>
+      <?php if (!$isContractor): ?><a href="/go/hrms"><?= icon('external') ?>Eshcol HRMS</a><?php endif; ?>
     </nav>
     <div class="who">
       <span class="avatar sm" style="--h:<?= avatar_hue($user['name'] ?? '') ?>"><?= e(initials($user['name'] ?? '')) ?></span>

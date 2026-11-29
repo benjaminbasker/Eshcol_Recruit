@@ -29,6 +29,7 @@ $here = \Eshcol\Ats\Http::path();
       <nav class="portal-nav" aria-label="Client portal">
         <a href="/portal"<?= $here === '/portal' || str_starts_with($here, '/portal/roles') ? ' aria-current="page"' : '' ?>>Your positions</a>
         <a href="/portal/new"<?= $here === '/portal/new' ? ' aria-current="page"' : '' ?>>Ask for a new position</a>
+        <?php if (empty($me['preview_by']) && \Eshcol\Ats\App::get()->db->col('SELECT 1 FROM client_terms WHERE client_id = ? LIMIT 1', [(int) $me['client_id']])): ?><a href="/portal/attendance">Attendance</a><?php endif; ?>
         <span class="portal-me"><span class="avatar sm" style="--h:<?= avatar_hue($me['name'] ?? '') ?>"><?= e(initials($me['name'] ?? '')) ?></span><span class="hide-sm"><?= e($me['name']) ?></span></span>
         <form method="post" action="/portal/out"><?= csrf() ?><button type="submit" class="btn ghost small">Sign out</button></form>
       </nav>

@@ -344,3 +344,9 @@ $router->get('/calendar', [\Eshcol\Ats\Controllers\CalendarController::class, 'i
 $router->post('/calendar/allot', [\Eshcol\Ats\Controllers\CalendarController::class, 'allot']);
 $router->post('/calendar/times', [\Eshcol\Ats\Controllers\CalendarController::class, 'addTimes']);
 $router->post('/calendar/remove', [\Eshcol\Ats\Controllers\CalendarController::class, 'removeTime']);
+
+// Shared sign-in with the HRMS (29 Nov 2026): a 60-second, single-use pass each way; and the client portal's door
+// to the HRMS attendance pages (who may confirm is decided in the HRMS).
+$router->get('/go/hrms', [\Eshcol\Ats\Controllers\HandoverController::class, 'goHrms']);
+$router->get('/handover', [\Eshcol\Ats\Controllers\HandoverController::class, 'in'], public: true);
+$router->get('/portal/attendance', [\Eshcol\Ats\Controllers\HandoverController::class, 'portalAttendance'], public: true);
