@@ -37,6 +37,11 @@ final class HrmsApiController extends Controller
         Http::json(['joinings' => $this->guard()->joinings()]);
     }
 
+    public function clients(): never
+    {
+        Http::json(['clients' => $this->guard()->clients()]);
+    }
+
     public function imported(int $id): never
     {
         $L = $this->guard();

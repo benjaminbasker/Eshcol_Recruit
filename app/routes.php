@@ -313,6 +313,7 @@ $router->post('/joinings/leavers/{id}/handled', [\Eshcol\Ats\Controllers\Joining
 $router->post('/settings/staffing/rates/hrms', [\Eshcol\Ats\Controllers\StaffingController::class, 'useHrms']);
 // The HRMS's signed server-to-server link (25 Nov 2026): it fetches joining records and reports what it imported.
 $router->get('/hooks/hrms/joinings', [\Eshcol\Ats\Controllers\HrmsApiController::class, 'joinings'], public: true);
+$router->get('/hooks/hrms/clients', [\Eshcol\Ats\Controllers\HrmsApiController::class, 'clients'], public: true);
 $router->post('/hooks/hrms/joinings/{id}/imported', [\Eshcol\Ats\Controllers\HrmsApiController::class, 'imported'], public: true);
 // Claude's read-only link (28 Nov 2026): GET only, signed; the owner makes the key on /connector.
 $router->get('/connector', [\Eshcol\Ats\Controllers\McpApiController::class, 'page']);

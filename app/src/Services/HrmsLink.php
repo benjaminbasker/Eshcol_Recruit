@@ -51,6 +51,26 @@ final class HrmsLink
         return array_map(fn ($r) => ['id' => (int) $r['id'], 'status' => $r['status'], 'payload' => json_decode((string) $r['payload'], true)], $rows);
     }
 
+    /**
+     * The staffing clients, for the HRMS's client sync (29 Nov 2026): Recruit is the master for the client record. Only
+     * clients with staffing terms or a staffing position (never Eshcol itself), with their current terms so the HRMS can
+     * show a different service charge for Benjamin to take. No contacts, fees for permanent hiring or notes.
+     */
+    public function clients(): array
+    {
+        $db = $this->app->db;
+        $rows = $db->all("SELECT c.id, c.name, c.legal_name, c.gstin, c.billing_address, c.interview_address, c.maps_url, c.is_active, c.updated_at
+            FROM clients c WHERE c.is_self = 0 AND (EXISTS (SELECT 1 FROM client_terms t WHERE t.client_id = c.id)
+                OR EXISTS (SELECT 1 FROM roles r WHERE r.client_id = c.id AND r.engagement = 'staffing')) ORDER BY c.id");
+        return array_map(function (array $c) use ($db): array {
+            $t = $db->one('SELECT id, billing_model, markup_pct, markup_base, created_at FROM client_terms WHERE client_id = ? AND is_current = 1 ORDER BY id DESC LIMIT 1', [$c['id']]);
+            return ['id' => (int) $c['id'], 'name' => (string) $c['name'], 'legal_name' => $c['legal_name'], 'gstin' => $c['gstin'], 'billing_address' => $c['billing_address'],
+                'site_address' => $c['interview_address'], 'maps_url' => $c['maps_url'], 'is_active' => (bool) $c['is_active'], 'updated_at' => $c['updated_at'],
+                'terms' => $t ? ['id' => (int) $t['id'], 'billing_model' => $t['billing_model'], 'markup_pct' => $t['markup_pct'] !== null ? (float) $t['markup_pct'] : null,
+                    'markup_base' => $t['markup_base'], 'since' => $t['created_at']] : null];
+        }, $rows);
+    }
+
     /** The HRMS imported a record: "In the HRMS", with the employee number. Saying it twice is fine. @return ?string error */
     public function markImported(int $joiningId, string $employeeNo): ?string
     {

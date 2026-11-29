@@ -78,6 +78,21 @@ try {
     $check('one already in the HRMS is not', !isset($byId[$ids['imported']]));
     $check('each with its full joining record', ($mine[0]['payload']['format'] ?? '') === 'eshcol.joining');
 
+    echo "Clients for the HRMS\n";
+    $zc = $db->insert('clients', ['name' => 'Zz Hrms Staffing Client', 'legal_name' => 'Zz Hrms Staffing Pvt Ltd', 'gstin' => '33ZZZZZ1234Z1Z5', 'interview_address' => 'Zz plant road', 'notes' => 'private note']);
+    $db->insert('client_terms', ['client_id' => $zc, 'is_current' => 0, 'billing_model' => 'markup', 'markup_pct' => 6]);
+    $db->insert('client_terms', ['client_id' => $zc, 'is_current' => 1, 'billing_model' => 'markup', 'markup_pct' => 8, 'markup_base' => 'cost']);
+    $zp = $db->insert('clients', ['name' => 'Zz Hrms Permanent Client']);
+    [$st] = $call('GET', '/hooks/hrms/clients', [], null, null, false);
+    $check('the client list unsigned: refused (401)', $st === 401);
+    [$st, $j] = $call('GET', '/hooks/hrms/clients');
+    $byId = array_column($j['clients'] ?? [], null, 'id');
+    $check('a staffing client is handed over with its details', $st === 200 && ($byId[$zc]['legal_name'] ?? '') === 'Zz Hrms Staffing Pvt Ltd' && ($byId[$zc]['site_address'] ?? '') === 'Zz plant road');
+    $check('with its current terms only (8%, on cost)', ($byId[$zc]['terms']['markup_pct'] ?? null) == 8 && ($byId[$zc]['terms']['markup_base'] ?? '') === 'cost');
+    $check('no notes or contacts go across', !array_key_exists('notes', $byId[$zc] ?? []));
+    $check('a client with no staffing work is not handed over', !isset($byId[$zp]));
+    $check('Eshcol itself is not handed over', !array_filter($j['clients'] ?? [], fn ($c) => $db->col('SELECT is_self FROM clients WHERE id = ?', [$c['id']])));
+
     echo "In the HRMS\n";
     [$st, $r] = $call('POST', '/hooks/hrms/joinings/' . $ids['ready'] . '/imported', ['employee_no' => 'ESH-0042', 'imported_at' => '2026-12-28 10:00:00']);
     $row = $db->one('SELECT * FROM joinings WHERE id = ?', [$ids['ready']]);
@@ -92,6 +107,7 @@ try {
     proc_terminate($proc);
     proc_close($proc);
     $db->run('DELETE FROM joinings WHERE full_name LIKE ?', ['Zz Hrms%']);
+    $db->run('DELETE FROM clients WHERE name LIKE ?', ['Zz Hrms%']);
     $hadKey !== null ? Secrets::put($app, 'hrms_link_key', $hadKey) : Secrets::forget($app, 'hrms_link_key');
 }
 

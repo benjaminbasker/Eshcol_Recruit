@@ -99,7 +99,7 @@ final class Joinings
                 'note' => 'Worked out in Recruit at offer approval from the statutory rates confirmed then. The HRMS payroll recalculates every month.',
             ],
             'deployment' => $isStaffing ? [
-                'client_name' => $a['client_name'], 'client_legal_name' => $a['client_legal_name'], 'client_gstin' => $a['client_gstin'],
+                'client_id' => (int) $a['client_id'], 'client_name' => $a['client_name'], 'client_legal_name' => $a['client_legal_name'], 'client_gstin' => $a['client_gstin'],
                 'client_billing_address' => $a['client_billing_address'], 'client_site' => $a['client_site'] ?: $a['role_location'],
                 'start' => $date($joining), 'planned_end' => $joining && $a['contract_months'] ? date('Y-m-d', strtotime($date($joining) . ' +' . (int) $a['contract_months'] . ' months -1 day')) : null,
                 'bill_month' => $n($offer['bill_month'] ?? null), 'margin_month' => $n($offer['margin_month'] ?? null),

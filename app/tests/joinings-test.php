@@ -79,7 +79,7 @@ $check('format eshcol.joining v1', $p['format'] === 'eshcol.joining' && $p['vers
 $check('the person', $p['person']['full_name'] === 'Selvi Zzjoin' && str_starts_with((string) $p['person']['email'], 'selvi.'));
 $check('the job: staffing, joins 1 Dec 2026, 12-month contract to 30 Nov 2027', $p['job']['type'] === 'staffing' && $p['job']['joining_date'] === '2026-12-01' && $p['job']['contract_end'] === '2027-11-30');
 $check('the pay: ₹18,000 gross, ESI applies, bonus eligible', $p['pay']['gross_month'] == 18000 && $p['pay']['esi_applicable'] === true && $p['pay']['bonus_eligible'] === true);
-$check('the deployment: the client, its GSTIN and site, the bill and terms', $p['deployment']['client_gstin'] === '33ABCDE1234F1Z5' && str_contains((string) $p['deployment']['client_site'], 'Gummidipoondi')
+$check('the deployment: the client (with its Recruit id), its GSTIN and site, the bill and terms', $p['deployment']['client_id'] === $client && $p['deployment']['client_gstin'] === '33ABCDE1234F1Z5' && str_contains((string) $p['deployment']['client_site'], 'Gummidipoondi')
     && abs($p['deployment']['bill_month'] - $calc['bill']) < 0.01 && $p['deployment']['terms']['version_id'] === $termsId && $p['deployment']['terms']['conversion_fee_pct']['within_6_months'] == 8.33);
 $check('the documents received (3), with dates', count($p['documents']) === 3 && $p['documents'][0]['received_on'] === '2026-11-20');
 $check('how they were chosen: feedback and the approval', $p['selection']['interview_feedback'][0]['rating'] === 4 && $p['selection']['offer_approved_by'] !== null);
