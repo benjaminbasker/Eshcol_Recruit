@@ -28,7 +28,7 @@ final class WaMessages
     /** The application with what the messages need, or null. */
     private function app(int $appId): ?array
     {
-        $a = $this->app->db->one('SELECT a.id, a.candidate_id, a.role_id, a.stage_id, c.full_name, c.first_name, r.title, r.engagement, cl.name AS client_name, cl.legal_name
+        $a = $this->app->db->one('SELECT a.id, a.candidate_id, a.role_id, a.stage_id, c.full_name, c.first_name, r.title, r.location AS role_location, r.engagement, cl.name AS client_name, cl.legal_name
             FROM applications a JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id LEFT JOIN clients cl ON cl.id = r.client_id WHERE a.id = ?', [$appId]);
         if ($a) {
             $a['first'] = Questionnaires::firstName($a) ?: 'there';
@@ -104,7 +104,9 @@ final class WaMessages
         if (!$a) {
             return 'Not found.';
         }
-        $id = $this->wa()->toCandidate((int) $a['candidate_id'], 'missed_call', [$a['first'], $a['title']], 'missed_call', $appId);
+        // "the Trainee Technicians role at Tiruvallur" (29 Nov 2026): the role and the place, so they know which call it was.
+        $role = 'the ' . trim((string) preg_replace('/\s*\([^)]*\)\s*/', ' ',(string) $a['title'])) . ' role' . (trim((string) $a['role_location']) !== '' ? ' at ' . trim((string) $a['role_location']) : '');
+        $id = $this->wa()->toCandidate((int) $a['candidate_id'], 'missed_call', [$a['first'], $role], 'missed_call', $appId);
         if (!$id) {
             return 'Not sent: no usable mobile number, or they are marked do not contact or turned WhatsApp off.';
         }

@@ -58,7 +58,11 @@ try {
     $check('with a note on the candidate', (bool) $db->col("SELECT 1 FROM notes WHERE entity_type = 'candidate' AND entity_id = ? AND body LIKE '%no longer interested%'", [$cand]));
 
     echo "We tried to call you\n";
-    $check('queued with the name and role', $M->missedCall($app1) === null && json_decode((string) $q('missed_call', $cand)['variables'], true) === ['Zz', "Trainee ZZ$tag"]);
+    $check('queued with the name, and the role and place ("the Trainee Technicians role at Tiruvallur")', $M->missedCall($app1) === null && json_decode((string) $q('missed_call', $cand)['variables'], true) === ['Zz', "the Trainee ZZ$tag role at Thiruvallur"]);
+    $db->update('roles', ['title' => "Trainee ZZ$tag (Freshers)"], $role);
+    $db->run("DELETE FROM whatsapp_queue WHERE template = 'missed_call' AND related_id = ?", [$app1]);
+    $check('…a note in brackets in the title is left out', $M->missedCall($app1) === null && json_decode((string) $q('missed_call', $cand)['variables'], true)[1] === "the Trainee ZZ$tag role at Thiruvallur");
+    $db->update('roles', ['title' => "Trainee ZZ$tag"], $role);
 
     echo "Stage changes\n";
     $offer = Stages::id($app, Stages::OFFER);
