@@ -75,6 +75,19 @@ final class WaBridge
         return [$j, null];
     }
 
+    /**
+     * A free WhatsApp (not a template), allowed only within 24 hours of the person writing to us (30 Nov 2026: the
+     * Remove my details link back to someone who asked). WABridge "createtextmessage". Returns an error, or null.
+     */
+    public function sendText(string $to, string $text): ?string
+    {
+        if (!$this->live()) {
+            return 'WhatsApp sending is off in Settings';
+        }
+        [, $err] = $this->call('createtextmessage', ['destination_number' => $to, 'message' => mb_substr($text, 0, 1000)]);
+        return $err;
+    }
+
     /** Fetch the approved templates and their WABridge IDs. @return array{0: int, 1: ?string} how many, error */
     public function syncTemplates(): array
     {

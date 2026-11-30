@@ -57,7 +57,9 @@ final class WaInbox
             $from = FieldExtractor::normalisePhone($it['from'] ?? null);
             $cand = $from ? $db->col('SELECT id FROM candidates WHERE phone_norm = ? ORDER BY updated_at DESC LIMIT 1', [$from]) : null;
             $body = $it['body'] !== null ? mb_substr(trim((string) $it['body']), 0, 1000) : null;
-            $db->insert('whatsapp_inbox', ['kind' => $it['kind'], 'from_number' => $from, 'candidate_id' => $cand ?: null, 'body' => $body,
+            // The same message posted twice (a retry) is kept once more but acted on only once.
+            $seen = $it['id'] !== null && in_array($it['kind'], ['text', 'button'], true) && $db->col('SELECT 1 FROM whatsapp_inbox WHERE message_id = ? AND kind IN ("text", "button") LIMIT 1', [mb_substr((string) $it['id'], 0, 120)]);
+            $rowId = $db->insert('whatsapp_inbox', ['kind' => $it['kind'], 'from_number' => $from, 'candidate_id' => $cand ?: null, 'body' => $body,
                 'message_id' => $it['id'] !== null ? mb_substr((string) $it['id'], 0, 120) : null, 'payload' => $i === 0 ? mb_substr($raw, 0, 200000) : null]);
             $n++;
             if ($it['kind'] === 'status' && $body && ($it['id'] !== null || !empty($it['ref']))) {
@@ -68,6 +70,10 @@ final class WaInbox
             if ($cand && in_array($it['kind'], ['text', 'button'], true) && in_array(strtolower(trim((string) $body, " .!\t\n")), self::STOP, true)) {
                 $db->run('UPDATE candidates SET whatsapp_off = 1 WHERE id = ?', [$cand]);
                 $db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $cand, 'body' => 'Replied STOP on WhatsApp: WhatsApp messages turned off.']);
+            } elseif ($cand && !$seen && in_array($it['kind'], ['text', 'button'], true) && $body !== null && $body !== '') {
+                // What the reply does (30 Nov 2026): into their conversation, buttons acted on, "remove me" answered. WaReplies.
+                $done = (new WaReplies($this->app))->handle((int) $cand, (string) $it['kind'], $body, $from !== null ? '91' . $from : null);
+                $done !== '' && $db->run('UPDATE whatsapp_inbox SET handled = ? WHERE id = ?', [$done, $rowId]);
             }
         }
         $db->run('DELETE FROM whatsapp_inbox WHERE received_at < NOW() - INTERVAL 1 YEAR');
@@ -132,7 +138,7 @@ final class WaInbox
 
     public function recent(int $limit = 25): array
     {
-        return $this->app->db->all('SELECT i.id, i.received_at, i.kind, i.body, i.candidate_id, c.full_name,
+        return $this->app->db->all('SELECT i.id, i.received_at, i.kind, i.body, i.candidate_id, i.handled, c.full_name,
             CASE WHEN i.from_number IS NULL THEN NULL ELSE CONCAT(LEFT(i.from_number, 2), "xxxxx", RIGHT(i.from_number, 3)) END AS from_masked
             FROM whatsapp_inbox i LEFT JOIN candidates c ON c.id = i.candidate_id WHERE i.kind <> "status" ORDER BY i.id DESC LIMIT ' . (int) $limit);
     }

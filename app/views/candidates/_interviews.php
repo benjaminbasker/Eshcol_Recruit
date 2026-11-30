@@ -35,7 +35,7 @@ $whereFields = function (array $v) use ($client): string {
         <b>Client interview · Round <?= (int) $i['round'] ?></b> · <?= e($kinds[$i['kind']]) ?> <span class="ref small"><?= ref_interview($i['id']) ?></span>
         <br><span class="small muted"><?= match ($i['status']) {
             'choosing' => 'Invited to choose a time',
-            'booked' => 'Confirmed · call letter sent ' . e(nice_date($i['letter_sent_at'], true)) . ($i['reminded_at'] ? ' · reminded' : '') . (!empty($i['reschedules']) ? ' · moved ' . (int) $i['reschedules'] . '×' : ''),
+            'booked' => 'Confirmed · call letter sent ' . e(nice_date($i['letter_sent_at'], true)) . ($i['reminded_at'] ? ' · reminded' : '') . (!empty($i['reschedules']) ? ' · moved ' . (int) $i['reschedules'] . '×' : '') . (!empty($i['candidate_confirmed_at']) ? ' · <b>they confirmed on WhatsApp</b>' : ''),
             'done' => 'Done · ' . e($outcomes[$i['outcome']] ?? ''),
             'no_show' => '<b style="color:var(--bad,#b42318)">Did not turn up</b>',
             default => e($i['status']),

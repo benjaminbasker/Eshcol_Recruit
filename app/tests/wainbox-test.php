@@ -79,6 +79,44 @@ try {
     $check('a link per position, long enough for the router, that can\'t be guessed for another', strlen($tk) >= 20 && $J->token(2) !== $tk && preg_match('/^[A-Za-z0-9_-]{20,64}$/', $tk)
         && $J->role('j1x' . str_repeat('0', 18)) === null && $J->role('nonsense') === null);
 
+    echo "What a reply does (30 Nov 2026)\n";
+    $wshape = fn (array $m) => json_encode(['id' => '1', 'changes' => [['value' => ['messages' => [$m + ['from' => '91' . $digits]]], 'field' => 'messages']]]);
+    $msgs = fn () => $db->all("SELECT * FROM candidate_messages WHERE candidate_id = ? AND source = 'whatsapp' ORDER BY id", [$cand]);
+    $before = count($msgs());
+    $check('the typed reply above went into their conversation (My day, Messages)', $before >= 1 && in_array('Thank you sir', array_column($msgs(), 'body'), true));
+    $I->record($wshape(['id' => "wamid.call$tag", 'type' => 'button', 'button' => ['text' => 'Yes, please call me']]));
+    $check('"Yes, please call me": in the conversation, and a note to call', count($mm1 = $msgs()) === $before + 1 && str_contains($mm1[array_key_last($mm1)]['body'], 'Yes, please call me')
+        && (bool) $db->col("SELECT 1 FROM notes WHERE entity_type = 'candidate' AND entity_id = ? AND body LIKE 'Asked on WhatsApp to be called%'", [$cand]));
+    $I->record($wshape(['id' => "wamid.call$tag", 'type' => 'button', 'button' => ['text' => 'Yes, please call me']]));
+    $check('the same tap posted twice is acted on once', count($msgs()) === $before + 1);
+    $cl = $db->insert('clients', ['name' => "Zz Wainbox Client $tag"]);
+    $role = $db->insert('roles', ['client_id' => $cl, 'title' => "Zz Wainbox Role $tag", 'status' => 'open']);
+    $appRow = $db->insert('applications', ['candidate_id' => $cand, 'role_id' => $role, 'stage_id' => (int) $db->col('SELECT MIN(id) FROM stages')]);
+    $iv = $db->insert('interviews', ['application_id' => $appRow, 'status' => 'booked', 'starts_at' => date('Y-m-d H:i:s', strtotime('+2 days'))]);
+    $I->record($wshape(['id' => "wamid.att$tag", 'type' => 'interactive', 'interactive' => ['type' => 'button_reply', 'button_reply' => ['id' => 'x', 'title' => 'Yes, I will attend']]]));
+    $check('"Yes, I will attend": their booked interview is marked confirmed by them', $db->col('SELECT candidate_confirmed_at FROM interviews WHERE id = ?', [$iv]) !== null
+        && (bool) $db->col("SELECT 1 FROM notes WHERE entity_type = 'candidate' AND entity_id = ? AND body LIKE 'Confirmed on WhatsApp they will attend%'", [$cand]));
+    $sent = [];
+    \Eshcol\Ats\Services\WaReplies::$sender = function (string $to, string $text) use (&$sent): ?string {
+        $sent[] = [$to, $text];
+        return null;
+    };
+    $I->record($wshape(['id' => "wamid.rm$tag", 'type' => 'text', 'text' => ['body' => 'Please remove my details']]));
+    $link = $sent[0][1] ?? '';
+    $check('"remove my details": their own Remove my details link goes straight back on WhatsApp', count($sent) === 1 && $sent[0][0] === '91' . $digits && preg_match('#/u/[A-Za-z0-9_-]{20,64}/remove#', $link));
+    preg_match('#/u/([A-Za-z0-9_-]{20,64})/remove#', $link, $mm);
+    $check('the link works (a request only for the link, never emailed by the campaign)', ($mm[1] ?? '') !== '' && (new \Eshcol\Ats\Services\CvRequests($app))->byToken($mm[1]) !== null
+        && $db->col("SELECT next_at FROM cv_requests WHERE candidate_id = ? ORDER BY id DESC LIMIT 1", [$cand]) === null);
+    $check('nobody is deleted from the message itself', (bool) $db->col('SELECT 1 FROM candidates WHERE id = ?', [$cand]));
+    $check('and the inbox row says what was done', $db->col("SELECT handled FROM whatsapp_inbox WHERE message_id = ?", ["wamid.rm$tag"]) === 'removal_link_sent');
+    \Eshcol\Ats\Services\WaReplies::$sender = function () { return 'Invalid auth key'; };
+    $I->record($wshape(['id' => "wamid.rm2$tag", 'type' => 'text', 'text' => ['body' => 'delete my data']]));
+    $check('if the link can\'t go, a note says so for you to send it', (bool) $db->col("SELECT 1 FROM notes WHERE entity_type = 'candidate' AND entity_id = ? AND body LIKE '%could not be sent on WhatsApp%'", [$cand]));
+    \Eshcol\Ats\Services\WaReplies::$sender = null;
+    $db->run('DELETE FROM interviews WHERE id = ?', [$iv]);
+    $db->run('DELETE FROM roles WHERE id = ?', [$role]);
+    $db->run('DELETE FROM clients WHERE id = ?', [$cl]);
+
     echo "STOP\n";
     $I->record(json_encode(['from' => '+91 ' . $digits, 'text' => 'Stop']));
     $check('turns WhatsApp off for them', (int) $db->col('SELECT whatsapp_off FROM candidates WHERE id = ?', [$cand]) === 1);
