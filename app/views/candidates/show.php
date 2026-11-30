@@ -17,7 +17,7 @@ $srcLabel = function (string $k) use ($sources, $c): string {
 $facts = [
     'Current position' => [e($c['current_title'] ?: '–'), 'current_title'],
     'Level' => [e(level_name(exp_now($c)) ?? '–'), 'exp_months'],
-    'Email' => [$c['email'] ? '<a href="mailto:' . e($c['email']) . '">' . e($c['email']) . '</a>' : '–', 'email'],
+    'Email' => [$c['email'] ? '<a href="#compose" title="Write to them from Recruit">' . e($c['email']) . '</a>' : '–', 'email'],
     'Phone' => [$c['phone'] ? e($c['phone']) . ($c['phone_norm'] ? ' <a class="small" href="/candidates/' . (int) $c['id'] . '/whatsapp" target="_blank" rel="noopener">WhatsApp</a>' : '') : '–', 'phone'],
     'LinkedIn' => [!empty($c['linkedin_url']) ? '<a href="' . e($c['linkedin_url']) . '" target="_blank" rel="noopener noreferrer">' . e(preg_replace('#^https://www\.linkedin\.com/#', 'linkedin.com/', $c['linkedin_url'])) . '</a>' : '–', 'linkedin_url'],
     'Experience' => [e(experience(exp_now($c))) . (($xc = \Eshcol\Ats\Services\ExperienceCheck::assess($c))['label'] !== 'Unknown' ? ' <span class="chip ' . e($xc['tone']) . '" title="' . e($xc['note']) . '">' . e($xc['label']) . ($xc['old'] ? ' · old CV' : '') . '</span>' : '') . ($xc['check'] || $xc['old'] ? '<br><span class="small muted">' . e($xc['note']) . '</span>' : '') . (exp_is_estimate($c)
@@ -83,7 +83,7 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
     <div class="actions">
       <?php if ($c['phone']): ?><a class="btn ghost" href="<?= e(tel_link($c['phone'])) ?>" title="Call <?= e($c['phone']) ?> from this computer"><?= icon('phone') ?><span class="hide-sm">Call</span></a><?php endif; ?>
       <?php if ($waNumber && !$c['do_not_contact']): ?><a class="btn ghost" href="/candidates/<?= (int) $c['id'] ?>/whatsapp" target="_blank" rel="noopener"><?= icon('chat') ?><span class="hide-sm">WhatsApp</span></a><?php endif; ?>
-      <?php if ($c['email']): ?><a class="btn ghost" href="mailto:<?= e($c['email']) ?>"><?= icon('mail') ?><span class="hide-sm">Email</span></a><?php endif; ?>
+      <?php if ($c['email']): // 30 Nov 2026: writes in Recruit (from resume@, kept on their record), not in Outlook ?><a class="btn ghost" href="#compose" title="Write to them from Recruit"><?= icon('mail') ?><span class="hide-sm">Email</span></a><?php endif; ?>
       <?php if (!\Eshcol\Ats\Access::restricted($user ?? null)): ?><a class="btn" href="/candidates/<?= $c['id'] ?>/edit"><?= icon('edit') ?>Edit</a><?php endif; ?>
     </div>
   </div>
@@ -184,13 +184,13 @@ if ($hasMsgs):
   <section class="card" id="messages">
     <h2 style="margin-bottom:10px"><?= icon('chat') ?> Messages with the candidate</h2>
     <?php if ($canWrite): ?>
-      <details class="compose"<?= ($replyId || $draft || $lastIn) ? ' open' : '' ?>>
+      <details class="compose" id="compose"<?= ($replyId || $draft || $lastIn) ? ' open' : '' ?>>
         <summary class="btn ghost small"><?= icon('mail', 'sm') ?><?= $replyTo ? 'Reply' : 'Write to ' . e(\Eshcol\Ats\Services\Questionnaires::firstName($c) ?: 'them') ?></summary>
         <form method="post" action="/candidates/<?= (int) $c['id'] ?>/messages" style="margin-top:10px" enctype="multipart/form-data"><?= csrf() ?>
           <?php if ($replyTo): ?><input type="hidden" name="reply_to" value="<?= (int) $replyTo['id'] ?>"><p class="small muted" style="margin:0 0 6px">Replying to their message of <?= e(nice_date($replyTo['received_at'], true)) ?>; it is quoted under your words.</p><?php endif; ?>
           <div class="field"><label for="msg_subject">Subject</label><input type="text" id="msg_subject" name="subject" maxlength="200" value="<?= e($subj) ?>" placeholder="A message from Eshcol Global"></div>
           <div class="field"><label for="msg_body">Message</label><textarea id="msg_body" name="body" rows="6" maxlength="5000" required placeholder="Dear <?= e(\Eshcol\Ats\Services\Questionnaires::firstName($c) ?: 'Candidate') ?>,"><?= e($draft['body'] ?? '') ?></textarea>
-            <span class="hint">Goes from <?= e((string) \Eshcol\Ats\App::get()->setting('mail_from_email', 'resume@eshcolglobal.com')) ?> to <?= e($replyTo && $replyTo['from_email'] ? $replyTo['from_email'] : $c['email']) ?>, with your signature. Their answer comes back here.</span></div>
+            <span class="hint">Goes from <?= e((string) \Eshcol\Ats\App::get()->setting('mail_from_email', 'resume@eshcolglobal.com')) ?> to <?= e((new \Eshcol\Ats\Services\CandidateMessages(\Eshcol\Ats\App::get()))->replyAddress($replyTo ?: null, $c)) ?>, with your signature. Their answer comes back here.</span></div>
           <div class="field">
             <label>Attach <span class="hint">optional</span></label>
             <?php foreach (($attachDocs ?? []) as $d): ?>

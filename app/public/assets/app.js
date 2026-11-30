@@ -297,6 +297,12 @@ function toast(msg, bad) {
       show(g, hit ? hit.getAttribute('data-panel') : (current ? current.getAttribute('data-panel') : (g.nav.getAttribute('data-default') || g.panels[0].getAttribute('data-panel'))), false);
     });
     if (el && !el.matches('[data-panel]')) { setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 0); }
+    // A link to a folded section (the candidate's Email button, 30 Nov 2026: "#compose") unfolds it, cursor in the box.
+    if (el && el.tagName === 'DETAILS') {
+      el.open = true;
+      var box = el.querySelector('textarea');
+      if (box) { setTimeout(function () { box.focus({ preventScroll: true }); }, 0); }
+    }
   }
   groups.forEach(function (g) {
     g.nav.addEventListener('click', function (e) {

@@ -166,7 +166,7 @@ final class MailIntake
                     $known = $this->knownCandidate($replyTo, $from, $cfg['mailbox']);
                     if ($known) {
                         $intakeId = $db->insert('mail_intake', $row + ['outcome' => 'message', 'detail' => 'Message from ' . ref_candidate($known) . '.', 'candidate_ids' => (string) $known]);
-                        if ($messages->record($known, $text, 'email', $replyTo !== '' && $this->isCandidateAddress($replyTo, $cfg['mailbox']) ? $replyTo : $from, $subject, $row['received_at'], $intakeId, (string) ($m['internetMessageId'] ?? ''))) {
+                        if ($messages->record($known, $text, 'email', $this->senderOf($replyTo, $from, $cfg['mailbox']), $subject, $row['received_at'], $intakeId, (string) ($m['internetMessageId'] ?? ''))) {
                             $counts['messages']++;
                         }
                         $this->tag($cfg, $box, $m);
@@ -208,7 +208,7 @@ final class MailIntake
                     'candidate_ids' => $cands ? implode(',', array_unique($cands)) : null]);
                 $ok ? $counts['cvs'] += count(array_unique($cands)) : $counts['failed']++;
                 // A reply to our email with an updated CV may say something too: keep the words as a message.
-                if ($ok && preg_match('/^\s*(?:re|aw|fwd?)\s*:/i', $subject) && $messages->record((int) $cands[0], $text, 'email', $from, $subject, $row['received_at'], $intakeId, (string) ($m['internetMessageId'] ?? ''))) {
+                if ($ok && preg_match('/^\s*(?:re|aw|fwd?)\s*:/i', $subject) && $messages->record((int) $cands[0], $text, 'email', $this->senderOf($replyTo, $from, $cfg['mailbox']), $subject, $row['received_at'], $intakeId, (string) ($m['internetMessageId'] ?? ''))) {
                     $counts['messages']++;
                 }
                 $this->tag($cfg, $box, $m);
@@ -430,6 +430,20 @@ final class MailIntake
     }
 
     /** A person's own address: not a job board, not a no-reply, not one of ours. */
+    /**
+     * The candidate's own address on an email, or null when it came from one of ours (30 Nov 2026: a CV forwarded from
+     * support@ was recorded as written by support@, and the reply went there). A null sender replies to their record's email.
+     */
+    private function senderOf(string $replyTo, string $from, string $mailbox): ?string
+    {
+        foreach ([$replyTo, $from] as $a) {
+            if ($a !== '' && $this->isCandidateAddress($a, $mailbox)) {
+                return $a;
+            }
+        }
+        return null;
+    }
+
     private function isCandidateAddress(string $a, string $mailbox): bool
     {
         if (!filter_var($a, FILTER_VALIDATE_EMAIL) || preg_match(self::NOT_CANDIDATE, $a)) {

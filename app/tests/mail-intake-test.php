@@ -195,6 +195,13 @@ $check('a personal message with nothing to thread to sends no "headers" at all (
     && str_contains(Eshcol\Ats\Services\Mailer::brevoJson(['headers' => ['In-Reply-To' => '<a@b>']]), '"headers":{"In-Reply-To"'));
 $check('their messages up to the one you answered count as read', !(int) $db->col("SELECT COUNT(*) FROM candidate_messages WHERE candidate_id = ? AND direction = 'in' AND read_at IS NULL AND id <= ?", [$anita, $cm[0]['id']]));
 $check('an empty message is refused', !$svcM->send($anita, $uid, 'Hi', '   ')['ok']);
+// 30 Nov 2026: a candidate's email forwarded to resume@ from our own support@ was kept as written by support@, and the
+// reply went to support@ instead of the candidate.
+$fw = $db->insert('candidate_messages', ['candidate_id' => $anita, 'source' => 'email', 'from_email' => 'support@eshcolglobal.com', 'subject' => 'Fw: Application', 'body' => 'Please find my CV', 'received_at' => date('Y-m-d H:i:s')]);
+$check('a reply to a message forwarded from our own address goes to the candidate, not to us', $svcM->send($anita, $uid, '', 'Could you send your CV as a PDF?', $fw)['ok']
+    && $db->col("SELECT to_email FROM email_queue WHERE candidate_id = ? AND kind = 'message' ORDER BY id DESC LIMIT 1", [$anita]) === (string) $db->col('SELECT email FROM candidates WHERE id = ?', [$anita]));
+$check('our own addresses are known as ours', $svcM->isOurs('Support@EshcolGlobal.com') && $svcM->isOurs('resume@eshcolglobal.com') && !$svcM->isOurs("anita.$tag@candidates.test"));
+$check('a reply to their own address still goes there', $svcM->replyAddress(['from_email' => "anita.$tag@candidates.test"], ['email' => 'x@y.test']) === "anita.$tag@candidates.test");
 $check('a fresh message (not a reply) gets a plain subject', $svcM->send($anita, $uid, '', 'Hello again')['ok']
     && $db->col("SELECT subject FROM email_queue WHERE candidate_id = ? AND kind = 'message' ORDER BY id DESC LIMIT 1", [$anita]) === 'A message from Eshcol Global');
 $msgs[] = ['id' => 'm10', 'internetMessageId' => "<m10-$tag@x>", 'subject' => 'Re: Next step for your Accounts Associate application', 'from' => ['emailAddress' => ['address' => "anita.$tag@candidates.test", 'name' => 'Anita Rao']],

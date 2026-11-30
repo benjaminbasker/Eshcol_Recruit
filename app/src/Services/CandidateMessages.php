@@ -42,6 +42,28 @@ final class CandidateMessages
         return $id;
     }
 
+    /**
+     * Where a reply goes: the address they wrote from, otherwise the one on their record. Never one of our own
+     * (30 Nov 2026: a CV forwarded from support@ to resume@ was "from" support@, so the reply went to ourselves).
+     */
+    public function replyAddress(?array $orig, array $c): string
+    {
+        $from = $orig ? mb_strtolower(trim((string) ($orig['from_email'] ?? ''))) : '';
+        return $from !== '' && !$this->isOurs($from) ? $from : (string) ($c['email'] ?? '');
+    }
+
+    /** An Eshcol address: our own domain (resume@'s), or one listed as ours on Settings › Inbox. */
+    public function isOurs(string $email): bool
+    {
+        $email = mb_strtolower(trim($email));
+        $domain = substr(strrchr(mb_strtolower((string) $this->app->setting('mail_from_email', 'resume@eshcolglobal.com')), '@') ?: '', 1);
+        if ($domain !== '' && str_ends_with($email, '@' . $domain)) {
+            return true;
+        }
+        $own = array_filter(array_map(fn ($x) => mb_strtolower(trim($x)), explode(',', (string) $this->app->setting('mail_own_addresses', ''))));
+        return in_array($email, $own, true);
+    }
+
     /** The new part of an email: no quoted earlier messages, no "Sent from my phone", no signature divider. */
     public static function clean(string $body): string
     {
@@ -153,8 +175,7 @@ final class CandidateMessages
             return ['ok' => false, 'message' => 'Write a message first.'];
         }
         $orig = $replyToId ? $db->one("SELECT * FROM candidate_messages WHERE id = ? AND candidate_id = ? AND direction = 'in'", [$replyToId, $candidateId]) : null;
-        // Reply to the address they wrote from; otherwise the one on their record.
-        $to = $orig && $orig['from_email'] ? $orig['from_email'] : (string) $c['email'];
+        $to = $this->replyAddress($orig, $c);
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
             return ['ok' => false, 'message' => 'Not sent: there is no email address for this candidate.'];
         }
