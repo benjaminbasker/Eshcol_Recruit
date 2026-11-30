@@ -83,6 +83,37 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
     <div class="actions">
       <?php if ($c['phone']): ?><a class="btn ghost" href="<?= e(tel_link($c['phone'])) ?>" title="Call <?= e($c['phone']) ?> from this computer"><?= icon('phone') ?><span class="hide-sm">Call</span></a><?php endif; ?>
       <?php if ($waNumber && !$c['do_not_contact']): ?><a class="btn ghost" href="/candidates/<?= (int) $c['id'] ?>/whatsapp" target="_blank" rel="noopener"><?= icon('chat') ?><span class="hide-sm">WhatsApp</span></a><?php endif; ?>
+      <?php // Call back (Benjamin, 30 Nov 2026): next to WhatsApp, not folded under each position. Same two WhatsApps as
+      // there ("We tried to call you", "Ask for a call"), which name the position, so one is chosen when there are several.
+      if ($waNumber && !\Eshcol\Ats\Services\Contact::silenced($c) && empty($c['whatsapp_off'])):
+          $cbApps = array_values(array_filter(\Eshcol\Ats\App::get()->db->all("SELECT a.id, r.title, cl.name AS client FROM applications a JOIN roles r ON r.id = a.role_id
+              JOIN clients cl ON cl.id = r.client_id WHERE a.candidate_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold') ORDER BY a.id DESC", [(int) $c['id']]),
+              fn ($x) => \Eshcol\Ats\Access::allows($user ?? null, 'application', (int) $x['id']))); ?>
+      <details class="menu cb-menu">
+        <summary class="btn ghost" title="WhatsApp them about a call"><?= icon('phone') ?><span class="hide-sm">Call back</span></summary>
+        <div class="menu-list cb-list">
+          <?php if (!$cbApps): ?>
+            <p class="small" style="margin:4px 6px">Add them to a position first: the call-back WhatsApp names the role.</p>
+          <?php else: ?>
+          <form method="post" action="/candidates/<?= (int) $c['id'] ?>/wa-call"><?= csrf() ?><input type="hidden" name="back" value="top">
+            <?php if (count($cbApps) > 1): ?>
+              <label class="small" for="cb-app">About</label>
+              <select id="cb-app" name="application_id"><?php foreach ($cbApps as $x): ?><option value="<?= (int) $x['id'] ?>"><?= e($x['title'] . ' · ' . $x['client']) ?></option><?php endforeach; ?></select>
+            <?php else: ?><input type="hidden" name="application_id" value="<?= (int) $cbApps[0]['id'] ?>"><p class="small muted" style="margin:0 6px 6px">About <?= e($cbApps[0]['title']) ?></p><?php endif; ?>
+            <button type="submit" formaction="/candidates/<?= (int) $c['id'] ?>/wa-missed" formnovalidate><?= icon('phone') ?><div>We tried to call you<small>Sends now: we couldn't reach you, please call back</small></div></button>
+            <div class="cb-ask">
+              <div class="cb-when">
+                <label>Day <input type="date" name="day" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 weekday')) ?>" required></label>
+                <label>From <input type="time" name="from" value="11:00" required></label>
+                <label>To <input type="time" name="to" value="13:00" required></label>
+              </div>
+              <button type="submit"><?= icon('calendar') ?><div>Ask for a call<small>Asks them to be free at this time</small></div></button>
+            </div>
+          </form>
+          <?php endif; ?>
+        </div>
+      </details>
+      <?php endif; ?>
       <?php if ($c['email']): // 30 Nov 2026: writes in Recruit (from resume@, kept on their record), not in Outlook ?><a class="btn ghost" href="#compose" title="Write to them from Recruit"><?= icon('mail') ?><span class="hide-sm">Email</span></a><?php endif; ?>
       <?php if (!\Eshcol\Ats\Access::restricted($user ?? null)): ?><a class="btn" href="/candidates/<?= $c['id'] ?>/edit"><?= icon('edit') ?>Edit</a><?php endif; ?>
     </div>

@@ -606,7 +606,7 @@ final class CandidateController extends Controller
             ? (new \Eshcol\Ats\Services\WaMessages($this->app))->callRequest($appId, (string) ($_POST['day'] ?? ''), (string) ($_POST['from'] ?? ''), (string) ($_POST['to'] ?? ''))
             : 'Not found.';
         Http::flash($err ? 'error' : 'ok', $err ?? 'Call request queued on WhatsApp. Their answer comes to your phone.');
-        Http::redirect("/candidates/$id#app-$appId");
+        Http::redirect(($_POST['back'] ?? '') === 'top' ? "/candidates/$id" : "/candidates/$id#app-$appId"); // from the header's Call back: back to the top
     }
 
     /** WhatsApp: "we tried to call you" (missed_call). */
@@ -617,7 +617,7 @@ final class CandidateController extends Controller
         $err = $this->db->col('SELECT 1 FROM applications WHERE id = ? AND candidate_id = ?', [$appId, $id])
             ? (new \Eshcol\Ats\Services\WaMessages($this->app))->missedCall($appId) : 'Not found.';
         Http::flash($err ? 'error' : 'ok', $err ?? '"We tried to call you" queued on WhatsApp.');
-        Http::redirect("/candidates/$id#app-$appId");
+        Http::redirect(($_POST['back'] ?? '') === 'top' ? "/candidates/$id" : "/candidates/$id#app-$appId");
     }
 
     public function whatsapp(int $id): never
