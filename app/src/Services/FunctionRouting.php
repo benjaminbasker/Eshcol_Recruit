@@ -260,6 +260,22 @@ final class FunctionRouting
                 return ['not_qualified', ucfirst($qwhy) . '; this position needs B.Com'];
             }
         }
+        return $this->placeFail($cand, $cat, $role, false);
+    }
+
+    /**
+     * The place rules alone (tiers, local only, within N km): ['other_city', reason] when the candidate lives outside
+     * the position's area, else null. The database search uses this on its own (30 Nov 2026): screenFail stops at the
+     * first rule broken, so someone failing the B.Com rule would otherwise hide that they also live in another city.
+     */
+    public function placeFail(array $cand, ?array $cat, array $role, bool $withTiers = true): ?array
+    {
+        if ($withTiers && ($tiers = Regions::tiersOf($role)) !== null) {
+            [$tier, $region] = $this->tierOf($role, $cand);
+            if ($tier === 0) {
+                return ['other_city', 'Lives in ' . self::regionText($region) . '; this position takes candidates from ' . Regions::covered($tiers) . ' only'];
+            }
+        }
         if (self::scopeOf($role) === 'local') {
             [$where, $city] = $this->whereFrom($role, $cand, $cat);
             if ($where === 'no') {
@@ -274,6 +290,29 @@ final class FunctionRouting
             }
         }
         return null;
+    }
+
+    /**
+     * For the database search only (30 Nov 2026): someone with no city on file who has applied only to positions in
+     * other cities (the Pune applicants with no address on their CV) is taken as living there. Screening is unchanged.
+     */
+    public function onlyAppliedElsewhere(array $cand, ?array $cat, array $role): bool
+    {
+        if (!in_array(self::scopeOf($role), ['local', 'radius'], true) || $this->whereFrom($role, $cand, $cat)[0] !== 'unknown') {
+            return false;
+        }
+        $places = $this->placesOf($role);
+        $locs = array_column($this->app->db->all('SELECT DISTINCT r.location FROM applications a JOIN roles r ON r.id = a.role_id
+            WHERE a.candidate_id = ? AND r.is_pool = 0 AND r.id <> ? AND r.location IS NOT NULL AND r.location <> \'\'', [(int) $cand['id'], (int) ($role['id'] ?? 0)]), 'location');
+        if (!$locs || !$places) {
+            return false;
+        }
+        foreach ($locs as $loc) {
+            if ($this->whereFrom($role, ['location' => $loc] + $cand, null)[0] === 'yes') {
+                return false; // applied for something in this city
+            }
+        }
+        return true;
     }
 
     /**

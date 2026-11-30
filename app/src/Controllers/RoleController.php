@@ -83,11 +83,29 @@ final class RoleController extends Controller
             return $id;
         });
         Audit::log('role_created', 'role', $id);
+        $found = null;
         if (isset($_POST['daily_sweep'])) {
             \Eshcol\Ats\Services\DatabaseSweep::set($this->app, $id, true); // the morning sweep (23 Nov 2026)
+            // And search the database straight away (30 Nov 2026, Benjamin: a new position should look for suitable
+            // people already on file by itself). Same rules as "Add all relevant"; people living elsewhere are left out
+            // on a local position. Nobody is emailed.
+            $new = $this->db->one('SELECT * FROM roles WHERE id = ?', [$id]);
+            if ($new && $new['status'] === 'open' && empty($new['is_pool'])) {
+                try {
+                    $found = count((new \Eshcol\Ats\Services\DatabaseSweep($this->app))->addRelevant($new, (int) Auth::user()['id'], 'Added from your database when the position was created'));
+                    if ($found && \Eshcol\Ats\Services\FitAssessor::enabled($this->app)) {
+                        (new \Eshcol\Ats\Services\FitAssessor($this->app))->queueRole($id);
+                    }
+                    Audit::log('database_sweep', 'role', $id, ['added' => $found, 'on' => 'created']);
+                } catch (\Throwable $e) {
+                    error_log('Database search on a new position failed: ' . $e->getMessage()); // the position is saved; the morning sweep tries again
+                }
+            }
         }
         $this->attachJd($id, $jd);
-        Http::flash('ok', 'Role created. Upload CVs to it, or check who you already have on file.');
+        Http::flash('ok', $found === null ? 'Role created. Upload CVs to it, or check who you already have on file.'
+            : ($found ? "Role created. $found " . ($found === 1 ? 'person' : 'people') . ' from your database added; Claude is assessing them.'
+                : 'Role created. Nobody suitable in your database yet; it searches again every morning.'));
         Http::redirect("/roles/$id");
     }
 
