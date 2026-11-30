@@ -73,6 +73,12 @@ try {
     $r = $rows();
     $check('and a typed reply too', end($r)['kind'] === 'text' && end($r)['body'] === 'Thank you sir');
 
+    echo "The job files link (30 Nov 2026)\n";
+    $J = new \Eshcol\Ats\Services\JobFiles($app);
+    $tk = $J->token(1);
+    $check('a link per position, long enough for the router, that can\'t be guessed for another', strlen($tk) >= 20 && $J->token(2) !== $tk && preg_match('/^[A-Za-z0-9_-]{20,64}$/', $tk)
+        && $J->role('j1x' . str_repeat('0', 18)) === null && $J->role('nonsense') === null);
+
     echo "STOP\n";
     $I->record(json_encode(['from' => '+91 ' . $digits, 'text' => 'Stop']));
     $check('turns WhatsApp off for them', (int) $db->col('SELECT whatsapp_off FROM candidates WHERE id = ?', [$cand]) === 1);

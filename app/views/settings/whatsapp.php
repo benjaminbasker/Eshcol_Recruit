@@ -1,7 +1,7 @@
 <?php /** Settings › WhatsApp (28 Nov 2026). @var array $wa */
 $names = ['application_received' => 'Application received', 'questions_request' => 'A few questions (questionnaire)', 'call_request' => 'Ask for a call', 'missed_call' => 'We tried to call you',
     'interview_choose_time' => 'Interview: choose your time', 'interview_invite' => 'Interview fixed', 'interview_rescheduled' => 'Interview rescheduled', 'interview_reminder' => 'Interview-day reminder',
-    'selected' => 'Selected (offer made)', 'not_selected' => 'Not selected (client rejected)', 'joining_reminder' => 'Joining reminder (evening before)'];
+    'selected' => 'Selected (offer made)', 'not_selected' => 'Not selected (client rejected)', 'joining_reminder' => 'Joining reminder (evening before)', 'interest_profile_jd' => 'Interested: company profile and JD'];
 $byName = [];
 foreach ($wa['templates'] as $t) {
     $byName[$t['name']][] = $t;

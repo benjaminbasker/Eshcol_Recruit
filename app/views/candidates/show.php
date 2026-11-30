@@ -222,8 +222,11 @@ if ($hasMsgs):
           <?php $msgTemplates = (new \Eshcol\Ats\Services\CandidateMessages(\Eshcol\Ats\App::get()))->templates($c); if ($msgTemplates): ?>
           <div class="field"><label for="msg_template">Start from a template <span class="hint">optional</span></label>
             <select id="msg_template" data-msg-template><option value="">Blank message</option>
-              <?php foreach ($msgTemplates as $i => $t): ?><option value="<?= $i ?>" data-subject="<?= e($t['subject']) ?>" data-body="<?= e($t['body']) ?>" data-docs="<?= e(implode(',', $t['docs'])) ?>"><?= e($t['label']) ?></option><?php endforeach; ?>
+              <?php foreach ($msgTemplates as $i => $t): ?><option value="<?= $i ?>" data-subject="<?= e($t['subject']) ?>" data-body="<?= e($t['body']) ?>" data-docs="<?= e(implode(',', $t['docs'])) ?>" data-app="<?= (int) $t['app'] ?>"><?= e($t['label']) ?></option><?php endforeach; ?>
             </select><span class="hint">Fills in the subject and message and ticks the files; change anything before you send.</span></div>
+          <?php if ($waNumber && !\Eshcol\Ats\Services\Contact::silenced($c) && empty($c['whatsapp_off'])): ?>
+          <div class="field" data-wa-also hidden><label style="font-weight:normal"><input type="checkbox" name="wa_also" value="1" checked> Also send it on WhatsApp, with the files as a link</label><input type="hidden" name="wa_app" value=""></div>
+          <?php endif; ?>
           <?php endif; ?>
           <div class="field"><label for="msg_subject">Subject</label><input type="text" id="msg_subject" name="subject" maxlength="200" value="<?= e($subj) ?>" placeholder="A message from Eshcol Global"></div>
           <div class="field"><label for="msg_body">Message</label><textarea id="msg_body" name="body" rows="6" maxlength="5000" required placeholder="Dear <?= e(\Eshcol\Ats\Services\Questionnaires::firstName($c) ?: 'Candidate') ?>,"><?= e($draft['body'] ?? '') ?></textarea>

@@ -354,3 +354,8 @@ $router->post('/calendar/remove', [\Eshcol\Ats\Controllers\CalendarController::c
 $router->get('/go/hrms', [\Eshcol\Ats\Controllers\HandoverController::class, 'goHrms']);
 $router->get('/handover', [\Eshcol\Ats\Controllers\HandoverController::class, 'in'], public: true);
 $router->get('/portal/attendance', [\Eshcol\Ats\Controllers\HandoverController::class, 'portalAttendance'], public: true);
+
+// A position's JD and company profile for candidates, opened from the WhatsApp "interest_profile_jd" (30 Nov 2026).
+$router->get('/j/{token}', [\Eshcol\Ats\Controllers\JobFilesController::class, 'show'], public: true);
+$router->get('/j/{token}/jd', [\Eshcol\Ats\Controllers\JobFilesController::class, 'jd'], public: true);
+$router->get('/j/{token}/profile', [\Eshcol\Ats\Controllers\JobFilesController::class, 'profile'], public: true);

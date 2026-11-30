@@ -480,11 +480,21 @@ document.addEventListener('click', function (e) {
   if (!sel) { return; }
   sel.addEventListener('change', function () {
     var o = sel.options[sel.selectedIndex];
-    if (!o || o.value === '') { return; }
     var form = sel.form;
+    // "Also send it on WhatsApp" goes with the template only (it is the WhatsApp version of it).
+    var wa = form.querySelector('[data-wa-also]');
+    if (wa) {
+      wa.hidden = !o || o.value === '';
+      wa.querySelector('input[name="wa_app"]').value = o && o.value !== '' ? (o.getAttribute('data-app') || '') : '';
+    }
+    if (!o || o.value === '') { return; }
     var body = form.querySelector('textarea[name="body"]');
     var subj = form.querySelector('input[name="subject"]');
-    if (body.value.trim() !== '' && !window.confirm('Replace what you have typed with this template?')) { sel.value = ''; return; }
+    if (body.value.trim() !== '' && !window.confirm('Replace what you have typed with this template?')) {
+      sel.value = '';
+      if (wa) { wa.hidden = true; wa.querySelector('input[name="wa_app"]').value = ''; }
+      return;
+    }
     body.value = o.getAttribute('data-body') || '';
     if (subj) { subj.value = o.getAttribute('data-subject') || subj.value; }
     var docs = (o.getAttribute('data-docs') || '').split(',').filter(Boolean);

@@ -129,13 +129,13 @@ final class CandidateMessages
      * Ready-made messages for the message box (Benjamin, 30 Nov 2026: "Thank you for your interest… I am attaching the
      * company profile and the job description"). One per position they are on, newest first, with that position's JD
      * and company profile to tick. Your signature and the LinkedIn button are added when it is sent, as for any message.
-     * @return list<array{label: string, subject: string, body: string, docs: list<int>}>
+     * @return list<array{label: string, subject: string, body: string, docs: list<int>, app: int}>
      */
     public function templates(array $c): array
     {
         $first = Questionnaires::firstName($c) ?: 'Candidate';
         $out = [];
-        foreach ($this->app->db->all("SELECT r.id, r.title, r.client_id FROM applications a JOIN roles r ON r.id = a.role_id
+        foreach ($this->app->db->all("SELECT a.id AS app_id, r.id, r.title, r.client_id FROM applications a JOIN roles r ON r.id = a.role_id
                 WHERE a.candidate_id = ? AND r.is_pool = 0 ORDER BY (r.status IN ('open','on_hold')) DESC, a.id DESC LIMIT 6", [(int) $c['id']]) as $r) {
             $docs = $this->roleDocIds((int) $r['id'], (int) $r['client_id']);
             $title = trim((string) $r['title']);
@@ -145,6 +145,7 @@ final class CandidateMessages
                 'body' => "Dear $first,\n\nThank you for your interest in the $title role. As we discussed, I am attaching our company profile and the job description.\n\n"
                     . "Please go through them and let us know if you would like to go ahead. If you have any questions, simply reply to this email or call me.",
                 'docs' => $docs,
+                'app' => (int) $r['app_id'],
             ];
         }
         return $out;

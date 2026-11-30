@@ -114,6 +114,31 @@ final class WaMessages
         return null;
     }
 
+    /**
+     * WhatsApp "interest_profile_jd" (30 Nov 2026): thank you for your interest, here are our company profile and the
+     * job description. A template carries one file only, so its button opens the position's page with both (JobFiles).
+     * Held, like every template, until Meta approves it.
+     */
+    public function profileAndJd(int $appId): ?string
+    {
+        $a = $this->app($appId);
+        if (!$a) {
+            return 'Not found.';
+        }
+        $J = new JobFiles($this->app);
+        $files = $J->files(['id' => (int) $a['role_id'], 'client_id' => (int) ($this->app->db->col('SELECT client_id FROM roles WHERE id = ?', [$a['role_id']]) ?: 0)]);
+        if (!$files['jd'] && !$files['profile']) {
+            return 'Not sent on WhatsApp: this position has no job description or company profile on file yet.';
+        }
+        $role = 'the ' . trim((string) preg_replace('/\s*\([^)]*\)\s*/', ' ', (string) $a['title'])) . ' role' . (trim((string) $a['role_location']) !== '' ? ' at ' . trim((string) $a['role_location']) : '');
+        $id = $this->wa()->toCandidate((int) $a['candidate_id'], 'interest_profile_jd', [$a['first'], $role], 'interest_profile_jd', $appId, null, [$J->token((int) $a['role_id'])]);
+        if (!$id) {
+            return 'Not sent on WhatsApp: no usable mobile number, or they are marked do not contact or turned WhatsApp off.';
+        }
+        Audit::log('wa_profile_jd', 'candidate', (int) $a['candidate_id'], ['application' => $appId]);
+        return null;
+    }
+
     // ---- Stage changes ----
 
     /** After a stage change: "Offer made" sends selected; "Client rejected" sends not_selected (each can be switched off). */

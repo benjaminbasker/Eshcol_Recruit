@@ -44,6 +44,12 @@ final class MessageController extends Controller
         $r = (new CandidateMessages($this->app))->send($candidateId, (int) Auth::user()['id'], (string) ($_POST['subject'] ?? ''), (string) ($_POST['body'] ?? ''),
             ($rid = (int) ($_POST['reply_to'] ?? 0)) ? $rid : null, $docIds, $files);
         Http::flash($r['ok'] ? 'ok' : 'error', $r['message']);
+        // "Also send it on WhatsApp" with the Interested template (30 Nov 2026): the WhatsApp with the files as a link.
+        $waApp = (int) ($_POST['wa_app'] ?? 0);
+        if ($r['ok'] && !empty($_POST['wa_also']) && $waApp && $this->db->col('SELECT 1 FROM applications WHERE id = ? AND candidate_id = ?', [$waApp, $candidateId])) {
+            $err = (new \Eshcol\Ats\Services\WaMessages($this->app))->profileAndJd($waApp);
+            Http::flash($err ? 'error' : 'ok', $err ?? 'The WhatsApp with the company profile and job description is queued (it waits until Meta approves the template).');
+        }
         if (!$r['ok']) {
             $_SESSION['message_draft'][$candidateId] = ['subject' => (string) ($_POST['subject'] ?? ''), 'body' => (string) ($_POST['body'] ?? '')];
         }
