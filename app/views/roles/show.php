@@ -220,6 +220,11 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
 <?php // Top candidates was folded into the Responded / Yet to respond tabs below (17 Nov 2026): the same ranking, one table. ?>
 <?php endif; ?>
 
+<?php // Km on every position (30 Nov 2026): say so when the client's office can't be placed on the map.
+if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', 'on_hold'], true) && !\Eshcol\Ats\Access::restricted($user ?? null)): ?>
+  <div class="flash bell" role="status"><?= icon('pin', 'sm') ?><div><b>No distances for this position:</b> <?= trim((string) ($role['interview_address'] ?? '')) === '' ? 'the client has no office address.' : 'the client\'s office address names no place Recruit knows, and its Google Maps link has no map point.' ?>
+    Open the office in Google Maps, copy the link from the address bar (the long one with <b>@</b> and two numbers) and paste it on the <a href="/clients/<?= (int) $role['client_id'] ?>/edit">client's page</a>; every candidate then shows their km.</div></div>
+<?php endif; ?>
 <?php if (!empty($toClarify) && in_array($role['status'], ['open', 'draft', 'on_hold'], true) && !\Eshcol\Ats\Access::restricted($user ?? null)): ?>
   <div class="flash bell" role="status"><?= icon('clipboard', 'sm') ?><div><b>To clarify with the client:</b> <?= e(implode('; ', $toClarify)) ?>. <a href="/roles/<?= (int) $role['id'] ?>/edit">Add them</a><?= count(array_filter($toClarify, fn ($t) => str_starts_with($t, 'At least three'))) ? ' (must-haves are on the Claude tab)' : '' ?>.</div></div>
 <?php endif; ?>

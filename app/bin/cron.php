@@ -224,6 +224,10 @@ $tasks = [
         return (new \Eshcol\Ats\Services\WaMessages($app))->joiningReminders();
     }],
     // Reading back from the HRMS (28 Nov 2026): its statutory rates and the people leaving, once each morning.
+    // Km on every position (30 Nov 2026): put new candidates' areas on the map, from OpenStreetMap, at night.
+    'place_points' => [fn () => $dueDaily('place_points', \Eshcol\Ats\Services\PlacePoints::HOUR) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\PlacePoints($app))->run();
+    }],
     'hrms_feeds' => [fn () => $dueDaily('hrms_feeds', 6) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\HrmsLink($app))->fetchFeeds();
     }],

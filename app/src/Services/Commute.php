@@ -44,7 +44,40 @@ final class Commute
                 return $info + ['point' => self::pointFromMapsUrl($mapsUrl) ?? self::pointOf($info['locality'])];
             }
         }
+        // A place we don't know (30 Nov 2026: HINE at Papparambakkam): the Maps link's own coordinates are enough for
+        // the km. No city or zone, so the guide goes by distance alone.
+        if ($pt = self::pointFromMapsUrl($mapsUrl)) {
+            return ['locality' => self::placeIn($address), 'city' => null, 'town' => null, 'zone' => null, 'point' => $pt];
+        }
         return null;
+    }
+
+    /** The village or area named in an address: the last part that isn't a road, plus code, PIN or state. Pure. */
+    public static function placeIn(string $address): string
+    {
+        $parts = array_map('trim', preg_split('/[,\n]+/', $address) ?: []);
+        foreach (array_reverse($parts) as $p) {
+            $p = trim(preg_replace('/\b\d{6}\b/', '', $p));
+            if ($p === '' || preg_match('/^[A-Z0-9]{4}\+[A-Z0-9]{2,3}$/i', $p) || preg_match('/\b(road|street|st|nagar main|highway|floor|no\.|plot|india|pvt|ltd|limited)\b/i', $p)
+                || preg_match('/^(tamil nadu|maharashtra|karnataka|kerala|andhra pradesh|telangana|puducherry|delhi|gujarat)$/i', $p)) {
+                continue;
+            }
+            return $p;
+        }
+        return 'the office';
+    }
+
+    /** "Near" under 10 km, "Moderate" under 25, else "Far": the guide when there are no zones to go by. Pure. */
+    private static function byKm(int $km, string $to): array
+    {
+        $level = $km < 10 ? 'near' : ($km < 25 ? 'moderate' : 'far');
+        return ['level' => $level, 'label' => ucfirst($level) . ': ' . self::kmLabel($km) . " from $to", 'tone' => ['near' => 'yes', 'moderate' => 'sand', 'far' => 'bad'][$level], 'km' => $km];
+    }
+
+    /** After the nightly job adds points (PlacePoints). */
+    public static function forgetPoints(): void
+    {
+        self::$points = null;
     }
 
     /**
@@ -58,6 +91,13 @@ final class Commute
         }
         $cand = $candLocality ? $this->skills->localityOf($candLocality) : null;
         $city = $cand['city'] ?? ($candCity ? $this->skills->canonical($candCity, 'location') : null);
+        // Their area as they typed it, when the nightly job has put it on the map (30 Nov 2026: "West Saidapet").
+        $rawPoint = !$cand && $candLocality ? self::pointOf(PlacePoints::clean($candLocality)) : null;
+        // An office known only by its Maps point: the guide goes by km.
+        if (($office['city'] ?? null) === null) {
+            $candPoint = ($cand ? self::pointOf($cand['locality']) : null) ?? $rawPoint ?? ($city ? self::pointOf($city) : null);
+            return $candPoint && !empty($office['point']) ? self::byKm((int) round(self::km($candPoint, $office['point'])), (string) $office['locality']) : null;
+        }
         if (!$city) {
             return null;
         }
@@ -70,6 +110,10 @@ final class Commute
             return ['level' => 'other_city', 'label' => "Lives in $city" . ($km !== null ? ' · ' . self::kmLabel($km) : ''), 'tone' => 'bad'] + ($km !== null ? ['km' => $km] : []);
         }
         if (!$cand) {
+            $officePoint = $office['point'] ?? self::pointOf((string) $office['locality']);
+            if ($rawPoint && $officePoint) {
+                return self::byKm((int) round(self::km($rawPoint, $officePoint)), (string) $office['locality']);
+            }
             return ['level' => 'same_city', 'label' => "Same city; locality not known", 'tone' => ''];
         }
         $officePoint = $office['point'] ?? self::pointOf((string) $office['locality']);
