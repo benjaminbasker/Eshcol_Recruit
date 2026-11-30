@@ -359,3 +359,8 @@ $router->get('/portal/attendance', [\Eshcol\Ats\Controllers\HandoverController::
 $router->get('/j/{token}', [\Eshcol\Ats\Controllers\JobFilesController::class, 'show'], public: true);
 $router->get('/j/{token}/jd', [\Eshcol\Ats\Controllers\JobFilesController::class, 'jd'], public: true);
 $router->get('/j/{token}/profile', [\Eshcol\Ats\Controllers\JobFilesController::class, 'profile'], public: true);
+
+// One email to everyone on a position (30 Nov 2026), owner only: write, preview, send.
+$router->get('/roles/{id}/email-all', [\Eshcol\Ats\Controllers\BulkMessageController::class, 'show']);
+$router->post('/roles/{id}/email-all/preview', [\Eshcol\Ats\Controllers\BulkMessageController::class, 'preview']);
+$router->post('/roles/{id}/email-all/send', [\Eshcol\Ats\Controllers\BulkMessageController::class, 'send']);

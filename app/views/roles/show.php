@@ -176,6 +176,7 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
       <div class="menu-list">
         <?php if (!$isPool): ?><a href="/roles/<?= $role['id'] ?>/post"><?= icon('external') ?><div>Post this job<small>LinkedIn, Naukri and WhatsApp text</small></div></a><?php endif; ?>
         <a href="/roles/<?= $role['id'] ?>/matches"><?= icon('search') ?><div>Find in your database<small>Everyone on file who fits</small></div></a>
+        <?php if (!$isPool && ($user['role'] ?? '') === 'owner'): ?><a href="/roles/<?= $role['id'] ?>/email-all"><?= icon('mail') ?><div>Email everyone on this position<small>One personal email each, with files</small></div></a><?php endif; ?>
         <?php if (!$isPool): ?><a href="/roles/<?= $role['id'] ?>/questions"><?= icon('clipboard') ?><div>Screening questions</div></a><?php endif; ?>
         <form method="post" action="/roles/<?= $role['id'] ?>/rescore"><?= csrf() ?><button type="submit"><?= icon('sparkles') ?><div>Re-score everyone<small>After you change the must-haves</small></div></button></form>
       </div>

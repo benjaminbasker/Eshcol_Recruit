@@ -185,7 +185,7 @@ final class CandidateMessages
      * @param int[] $docIds documents to attach (only those attachableDocs lists for this candidate)
      * @param array<int, array{path:string, name:string}> $files already-stored files to attach (e.g. an uploaded one-off)
      */
-    public function send(int $candidateId, int $userId, string $subject, string $body, ?int $replyToId = null, array $docIds = [], array $files = []): array
+    public function send(int $candidateId, int $userId, string $subject, string $body, ?int $replyToId = null, array $docIds = [], array $files = [], bool $now = true): array
     {
         $db = $this->app->db;
         $c = $db->one('SELECT * FROM candidates WHERE id = ?', [$candidateId]);
@@ -233,8 +233,8 @@ final class CandidateMessages
             'body' => mb_substr($body, 0, 5000), 'received_at' => date('Y-m-d H:i:s'), 'read_at' => date('Y-m-d H:i:s'),
             'email_id' => $emailId, 'sent_by' => $userId, 'reply_to_id' => $orig ? (int) $orig['id'] : null,
         ]);
-        // A personal reply goes now, not in the next five-minute run.
-        $row = $db->one('SELECT * FROM email_queue WHERE id = ?', [$emailId]);
+        // A personal reply goes now, not in the next five-minute run (a bulk send leaves them to the queue: $now false).
+        $row = $now ? $db->one('SELECT * FROM email_queue WHERE id = ?', [$emailId]) : null;
         $sent = $row && $mailer->sendRow($row);
         if ($orig) {
             $db->run('UPDATE candidate_messages SET read_at = COALESCE(read_at, NOW()) WHERE candidate_id = ? AND direction = ? AND id <= ?', [$candidateId, 'in', $orig['id']]);
