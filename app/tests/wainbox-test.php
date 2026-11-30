@@ -57,6 +57,22 @@ try {
     $check('updates the sent message', $db->col('SELECT dlr_status FROM whatsapp_queue WHERE id = ?', [$qid]) === 'read');
     $check('and stays out of the replies list', !array_filter($I->recent(50), fn ($x) => $x['kind'] === 'status' && (int) $x['candidate_id'] === $cand));
 
+    echo "WABridge's own shape (their sample, 30 Nov 2026: one entry, no \"entry\" list, their message_id alongside)\n";
+    $db->run("UPDATE whatsapp_queue SET dlr_status = NULL, message_id = ? WHERE id = ?", ["8624$tag", $qid]);
+    $before = count($rows());
+    $I->record(json_encode(['id' => '774236845050302', 'changes' => [['value' => ['messaging_product' => 'whatsapp', 'metadata' => ['display_phone_number' => '918122812340', 'phone_number_id' => '1'],
+        'statuses' => [['id' => 'wamid.HBgzz==', 'status' => 'delivered', 'timestamp' => 1796016687286]]], 'field' => 'messages']], 'message_id' => "8624$tag"]));
+    $r = $rows();
+    $check('read as a delivery report, not "unknown"', count($r) === $before + 1 && end($r)['kind'] === 'status' && end($r)['body'] === 'delivered');
+    $check('matched to our sent message by WABridge\'s id', $db->col('SELECT dlr_status FROM whatsapp_queue WHERE id = ?', [$qid]) === 'delivered');
+    $I->record(json_encode(['id' => '774236845050302', 'changes' => [['value' => ['messaging_product' => 'whatsapp',
+        'messages' => [['from' => '91' . $digits, 'id' => 'wamid.zz2', 'type' => 'interactive', 'interactive' => ['type' => 'button_reply', 'button_reply' => ['id' => 'b1', 'title' => 'Yes, I will attend']]]]], 'field' => 'messages']]]));
+    $r = $rows();
+    $check('a button tap in their shape is read, from the candidate', end($r)['kind'] === 'button' && end($r)['body'] === 'Yes, I will attend' && (int) end($r)['candidate_id'] === $cand);
+    $I->record(json_encode(['id' => '774236845050302', 'changes' => [['value' => ['messages' => [['from' => '91' . $digits, 'id' => 'wamid.zz3', 'type' => 'text', 'text' => ['body' => 'Thank you sir']]]], 'field' => 'messages']]]));
+    $r = $rows();
+    $check('and a typed reply too', end($r)['kind'] === 'text' && end($r)['body'] === 'Thank you sir');
+
     echo "STOP\n";
     $I->record(json_encode(['from' => '+91 ' . $digits, 'text' => 'Stop']));
     $check('turns WhatsApp off for them', (int) $db->col('SELECT whatsapp_off FROM candidates WHERE id = ?', [$cand]) === 1);

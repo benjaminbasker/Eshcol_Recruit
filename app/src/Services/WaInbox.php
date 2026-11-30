@@ -60,8 +60,10 @@ final class WaInbox
             $db->insert('whatsapp_inbox', ['kind' => $it['kind'], 'from_number' => $from, 'candidate_id' => $cand ?: null, 'body' => $body,
                 'message_id' => $it['id'] !== null ? mb_substr((string) $it['id'], 0, 120) : null, 'payload' => $i === 0 ? mb_substr($raw, 0, 200000) : null]);
             $n++;
-            if ($it['kind'] === 'status' && $it['id'] !== null && $body) {
-                $db->run('UPDATE whatsapp_queue SET dlr_status = ?, dlr_at = NOW() WHERE message_id = ?', [mb_substr(strtolower($body), 0, 20), (string) $it['id']]);
+            if ($it['kind'] === 'status' && $body && ($it['id'] !== null || !empty($it['ref']))) {
+                // Matched by Meta's wamid or by WABridge's own id (which is what we keep from createmessage).
+                $db->run('UPDATE whatsapp_queue SET dlr_status = ?, dlr_at = NOW() WHERE message_id IN (?, ?)',
+                    [mb_substr(strtolower($body), 0, 20), (string) ($it['id'] ?? ''), (string) ($it['ref'] ?? '')]);
             }
             if ($cand && in_array($it['kind'], ['text', 'button'], true) && in_array(strtolower(trim((string) $body, " .!\t\n")), self::STOP, true)) {
                 $db->run('UPDATE candidates SET whatsapp_off = 1 WHERE id = ?', [$cand]);
@@ -76,15 +78,22 @@ final class WaInbox
     private function items(array $p): array
     {
         $out = [];
-        // Meta's shape (WABridge may pass it on as it is)
-        foreach ((array) ($p['entry'] ?? []) as $e) {
+        // Meta's shape. WABridge (sample, 30 Nov 2026) sends one entry on its own, without Meta's "entry" list around it:
+        // {"id": "<waba>", "changes": [{"value": {...}, "field": "messages"}], "message_id": <WABridge's own id>}.
+        $entries = (array) ($p['entry'] ?? []);
+        if (!$entries && isset($p['changes'])) {
+            $entries = [$p];
+        }
+        // WABridge's own id for the message we sent (what createmessage gave us), for matching a delivery status.
+        $ref = isset($p['message_id']) && is_scalar($p['message_id']) ? (string) $p['message_id'] : null;
+        foreach ($entries as $e) {
             foreach ((array) ($e['changes'] ?? []) as $c) {
                 $v = (array) ($c['value'] ?? []);
                 foreach ((array) ($v['messages'] ?? []) as $m) {
                     $out[] = $this->message((array) $m);
                 }
                 foreach ((array) ($v['statuses'] ?? []) as $s) {
-                    $out[] = ['kind' => 'status', 'from' => $s['recipient_id'] ?? null, 'body' => isset($s['status']) ? (string) $s['status'] : null, 'id' => $s['id'] ?? null];
+                    $out[] = ['kind' => 'status', 'from' => $s['recipient_id'] ?? null, 'body' => isset($s['status']) ? (string) $s['status'] : null, 'id' => $s['id'] ?? null, 'ref' => $ref];
                 }
             }
         }
