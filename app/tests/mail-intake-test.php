@@ -201,6 +201,13 @@ $fw = $db->insert('candidate_messages', ['candidate_id' => $anita, 'source' => '
 $check('a reply to a message forwarded from our own address goes to the candidate, not to us', $svcM->send($anita, $uid, '', 'Could you send your CV as a PDF?', $fw)['ok']
     && $db->col("SELECT to_email FROM email_queue WHERE candidate_id = ? AND kind = 'message' ORDER BY id DESC LIMIT 1", [$anita]) === (string) $db->col('SELECT email FROM candidates WHERE id = ?', [$anita]));
 $check('our own addresses are known as ours', $svcM->isOurs('Support@EshcolGlobal.com') && $svcM->isOurs('resume@eshcolglobal.com') && !$svcM->isOurs("anita.$tag@candidates.test"));
+// The "Interested: profile and JD" template (30 Nov 2026).
+$tplRole = (int) $db->col('SELECT r.id FROM applications a JOIN roles r ON r.id = a.role_id WHERE a.candidate_id = ? AND r.is_pool = 0 ORDER BY a.id DESC LIMIT 1', [$anita]);
+$tpl = $svcM->templates($db->one('SELECT * FROM candidates WHERE id = ?', [$anita]));
+$check('a template for each position they are on, with their name and the position', $tplRole === 0 || ($tpl && str_starts_with($tpl[0]['body'], 'Dear Anita,')
+    && str_contains($tpl[0]['body'], 'Thank you for your interest in the ' . $db->col('SELECT title FROM roles WHERE id = ?', [$tplRole]) . ' role')
+    && str_contains($tpl[0]['body'], 'company profile and the job description') && str_contains($tpl[0]['label'], 'Interested: profile and JD')));
+$check('someone on no position gets no template', $svcM->templates(['id' => 0, 'full_name' => 'Nobody']) === []);
 $check('a reply to their own address still goes there', $svcM->replyAddress(['from_email' => "anita.$tag@candidates.test"], ['email' => 'x@y.test']) === "anita.$tag@candidates.test");
 $check('a fresh message (not a reply) gets a plain subject', $svcM->send($anita, $uid, '', 'Hello again')['ok']
     && $db->col("SELECT subject FROM email_queue WHERE candidate_id = ? AND kind = 'message' ORDER BY id DESC LIMIT 1", [$anita]) === 'A message from Eshcol Global');

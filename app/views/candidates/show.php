@@ -219,6 +219,12 @@ if ($hasMsgs):
         <summary class="btn ghost small"><?= icon('mail', 'sm') ?><?= $replyTo ? 'Reply' : 'Write to ' . e(\Eshcol\Ats\Services\Questionnaires::firstName($c) ?: 'them') ?></summary>
         <form method="post" action="/candidates/<?= (int) $c['id'] ?>/messages" style="margin-top:10px" enctype="multipart/form-data"><?= csrf() ?>
           <?php if ($replyTo): ?><input type="hidden" name="reply_to" value="<?= (int) $replyTo['id'] ?>"><p class="small muted" style="margin:0 0 6px">Replying to their message of <?= e(nice_date($replyTo['received_at'], true)) ?>; it is quoted under your words.</p><?php endif; ?>
+          <?php $msgTemplates = (new \Eshcol\Ats\Services\CandidateMessages(\Eshcol\Ats\App::get()))->templates($c); if ($msgTemplates): ?>
+          <div class="field"><label for="msg_template">Start from a template <span class="hint">optional</span></label>
+            <select id="msg_template" data-msg-template><option value="">Blank message</option>
+              <?php foreach ($msgTemplates as $i => $t): ?><option value="<?= $i ?>" data-subject="<?= e($t['subject']) ?>" data-body="<?= e($t['body']) ?>" data-docs="<?= e(implode(',', $t['docs'])) ?>"><?= e($t['label']) ?></option><?php endforeach; ?>
+            </select><span class="hint">Fills in the subject and message and ticks the files; change anything before you send.</span></div>
+          <?php endif; ?>
           <div class="field"><label for="msg_subject">Subject</label><input type="text" id="msg_subject" name="subject" maxlength="200" value="<?= e($subj) ?>" placeholder="A message from Eshcol Global"></div>
           <div class="field"><label for="msg_body">Message</label><textarea id="msg_body" name="body" rows="6" maxlength="5000" required placeholder="Dear <?= e(\Eshcol\Ats\Services\Questionnaires::firstName($c) ?: 'Candidate') ?>,"><?= e($draft['body'] ?? '') ?></textarea>
             <span class="hint">Goes from <?= e((string) \Eshcol\Ats\App::get()->setting('mail_from_email', 'resume@eshcolglobal.com')) ?> to <?= e((new \Eshcol\Ats\Services\CandidateMessages(\Eshcol\Ats\App::get()))->replyAddress($replyTo ?: null, $c)) ?>, with your signature. Their answer comes back here.</span></div>

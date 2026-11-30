@@ -472,3 +472,23 @@ document.addEventListener('click', function (e) {
     window.scrollTo(0, r.y);
   });
 })();
+
+// Message templates (30 Nov 2026): choosing one fills the subject and message and ticks that position's JD and
+// company profile. Asks first before replacing words already typed.
+(function () {
+  var sel = document.querySelector('select[data-msg-template]');
+  if (!sel) { return; }
+  sel.addEventListener('change', function () {
+    var o = sel.options[sel.selectedIndex];
+    if (!o || o.value === '') { return; }
+    var form = sel.form;
+    var body = form.querySelector('textarea[name="body"]');
+    var subj = form.querySelector('input[name="subject"]');
+    if (body.value.trim() !== '' && !window.confirm('Replace what you have typed with this template?')) { sel.value = ''; return; }
+    body.value = o.getAttribute('data-body') || '';
+    if (subj) { subj.value = o.getAttribute('data-subject') || subj.value; }
+    var docs = (o.getAttribute('data-docs') || '').split(',').filter(Boolean);
+    form.querySelectorAll('input[name="doc[]"]').forEach(function (cb) { cb.checked = docs.indexOf(cb.value) !== -1; });
+    body.focus();
+  });
+})();
