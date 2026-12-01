@@ -170,6 +170,7 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
   </div>
   <div class="actions">
     <?php $contractor = \Eshcol\Ats\Access::restricted($user ?? null); if (!$contractor): ?>
+    <?php if (!$isPool && in_array($role['status'], ['filled', 'cancelled'], true)): // archived (1 Dec 2026) ?><form method="post" action="/roles/<?= $role['id'] ?>/restore" style="display:inline"><?= csrf() ?><button class="btn" type="submit"><?= icon('arrow-right') ?>Bring back to live</button></form><?php endif; ?>
     <a class="btn ghost" href="/roles/<?= $role['id'] ?>/edit"><?= icon('edit') ?>Edit</a>
     <details class="menu">
       <summary class="btn ghost" aria-label="More actions"><?= icon('more') ?></summary>
@@ -179,6 +180,7 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
         <?php if (!$isPool && ($user['role'] ?? '') === 'owner'): ?><a href="/roles/<?= $role['id'] ?>/email-all"><?= icon('mail') ?><div>Email everyone on this position<small>One personal email each, with files</small></div></a><?php endif; ?>
         <?php if (!$isPool): ?><a href="/roles/<?= $role['id'] ?>/questions"><?= icon('clipboard') ?><div>Screening questions</div></a><?php endif; ?>
         <form method="post" action="/roles/<?= $role['id'] ?>/rescore"><?= csrf() ?><button type="submit"><?= icon('sparkles') ?><div>Re-score everyone<small>After you change the must-haves</small></div></button></form>
+        <?php if (!$isPool && in_array($role['status'], ['open', 'on_hold', 'draft'], true)): ?><form method="post" action="/roles/<?= $role['id'] ?>/archive"><?= csrf() ?><button type="submit" data-confirm-click="Archive this position? Everyone on it stays on record, and you can bring it back any time."><?= icon('inbox') ?><div>Archive this position<small>Filled or no longer needed</small></div></button></form><?php endif; ?>
       </div>
     </details>
     <?php endif; ?>

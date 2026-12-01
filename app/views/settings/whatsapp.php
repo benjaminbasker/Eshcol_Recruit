@@ -32,7 +32,7 @@ foreach ($wa['templates'] as $t) {
   <table class="list compact"><thead><tr><th>When</th><th>From</th><th>Kind</th><th>Message</th><th>Recruit did</th></tr></thead><tbody>
     <?php foreach ($wa['replies'] as $r): ?><tr><td class="small"><?= e(nice_date($r['received_at'])) ?></td>
       <td class="small"><?= $r['candidate_id'] ? '<a href="/candidates/' . (int) $r['candidate_id'] . '">' . e((string) $r['full_name']) . '</a>' : e((string) ($r['from_masked'] ?? 'Unknown')) ?></td>
-      <td class="small"><?= e($r['kind']) ?></td><td class="small"><?= e((string) ($r['body'] ?? '')) ?></td><td class="small"><?= e(['message' => 'Added to their messages', 'call' => 'Note: call them', 'attend' => 'Interview confirmed', 'interested' => 'Note: interested', 'removal_link_sent' => 'Removal link sent', 'removal_asked' => 'Asked to be removed: send the link'][$r['handled'] ?? ''] ?? '') ?></td></tr><?php endforeach; ?>
+      <td class="small"><?= e($r['kind']) ?></td><td class="small"><?= e((string) ($r['body'] ?? '')) ?></td><td class="small"><?= e(['message' => 'Added to their messages', 'call' => 'Note: call them', 'attend' => 'Interview confirmed', 'interested' => 'Note: interested', 'removal_link_sent' => 'Removal link sent', 'removal_asked' => 'Asked to be removed: send the link', 'phone_reply' => 'Your reply from the phone, added to the chat'][$r['handled'] ?? ''] ?? '') ?></td></tr><?php endforeach; ?>
   </tbody></table>
   <?php else: ?><p class="small muted">Nothing received yet.</p><?php endif; ?>
 </section>

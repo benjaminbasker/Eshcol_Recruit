@@ -188,6 +188,20 @@ final class WaMessages
                 $n++;
             }
         }
+        // Client placements too (1 Dec 2026): someone with an offer whose expected joining is tomorrow. A moved date
+        // clears eve_reminder_at, so the new date gets its own reminder.
+        foreach ($db->all("SELECT * FROM placements WHERE status = 'offer' AND expected_join = ? AND eve_reminder_at IS NULL AND application_id IS NOT NULL", [$tomorrow]) as $pl) {
+            $a = $this->app((int) $pl['application_id']);
+            if (!$a) {
+                continue;
+            }
+            $addr = trim((string) $db->col('SELECT c.interview_address FROM roles r JOIN clients c ON c.id = r.client_id WHERE r.id = ?', [$a['role_id']]));
+            $place = trim($a['client_display'] . ($addr !== '' ? ', ' . preg_replace('/\s+/', ' ', $addr) : ''));
+            if ($this->wa()->toCandidate((int) $a['candidate_id'], 'joining_reminder', [$a['first'], (string) $a['title'], 'tomorrow, ' . date('l j F', strtotime($tomorrow)), mb_substr($place, 0, 200) ?: Engagement::NAME, $time], 'placement', (int) $pl['id'])) {
+                $n++;
+            }
+            $db->run('UPDATE placements SET eve_reminder_at = NOW() WHERE id = ?', [$pl['id']]);
+        }
         return $n ? "$n joining reminder(s) queued" : '';
     }
 

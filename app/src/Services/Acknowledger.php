@@ -105,8 +105,24 @@ final class Acknowledger
         if (!$hold) {
             $title = (string) ($db->col('SELECT title FROM roles WHERE id = ?', [$roleId]) ?: 'a role'); // the template reads "applying for {{2}} with Eshcol Global"
             $first = trim((string) ($c['first_name'] ?: strtok((string) $c['full_name'], ' ')));
-            (new WaBridge($this->app))->toCandidate($candidateId, 'application_received', [$first !== '' ? mb_convert_case(mb_strtolower($first), MB_CASE_TITLE) : 'there', $title],
-                'ack', $id, date('Y-m-d H:i:s', time() + self::DELAY_MINUTES * 60));
+            $name = $first !== '' ? mb_convert_case(mb_strtolower($first), MB_CASE_TITLE) : 'there';
+            $when = date('Y-m-d H:i:s', time() + self::DELAY_MINUTES * 60);
+            // When the email asks for their details (salary, notice, location), the WhatsApp asks too, with the button to
+            // their own form (1 Dec 2026: Benjamin saw only "thank you" on WhatsApp): questions_request, not application_received.
+            $token = '';
+            if ($lead) {
+                try {
+                    $link = (new Questionnaires($this->app))->link((int) $lead);
+                    $token = substr($link, strrpos($link, '/') + 1);
+                } catch (\Throwable) {
+                    $token = '';
+                }
+            }
+            if ($token !== '') {
+                (new WaBridge($this->app))->toCandidate($candidateId, 'questions_request', [$name, $title], 'questionnaire', (int) $lead, $when, [$token]);
+            } else {
+                (new WaBridge($this->app))->toCandidate($candidateId, 'application_received', [$name, $title], 'ack', $id, $when);
+            }
         }
         // The consent record (B2): the thank-you email tells them we may keep their CV for other roles, and how to say no.
         (new Consents($this->app))->record($candidateId, 'notice_sent', 'ack_email', $id);

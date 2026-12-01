@@ -228,6 +228,10 @@ $tasks = [
     'place_points' => [fn () => $dueDaily('place_points', \Eshcol\Ats\Services\PlacePoints::HOUR) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\PlacePoints($app))->run();
     }],
+    // The joining-day email (1 Dec 2026): by date, each morning, never when a date is typed.
+    'joining_day' => [fn () => $dueDaily('joining_day', \Eshcol\Ats\Services\JoiningDay::HOUR) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\JoiningDay($app))->run();
+    }],
     'hrms_feeds' => [fn () => $dueDaily('hrms_feeds', 6) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\HrmsLink($app))->fetchFeeds();
     }],

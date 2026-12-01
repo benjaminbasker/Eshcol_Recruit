@@ -18,6 +18,21 @@
         <?php endforeach; ?></tbody>
       </table></div>
     <?php endif; ?>
+    <?php if (!empty($placements)): // Offers and joiners (1 Dec 2026), the owner's only ?>
+      <h2 style="margin-top:22px" id="placements">Offers and joiners <span class="small muted">only you see this</span></h2>
+      <div class="table-wrap"><table class="list">
+        <thead><tr><th>Candidate</th><th>Status</th><th>Offered CTC</th><th>Joining</th><th>Our fee</th></tr></thead>
+        <tbody><?php foreach ($placements as $pl):
+          $st = $pl['status'] === 'offer' && !empty($pl['accepted_on']) ? 'Offer accepted ' . nice_date($pl['accepted_on']) : (\Eshcol\Ats\Services\Placements::STATUS[$pl['status']] ?? $pl['status']); ?>
+          <tr><td><?= $pl['candidate_id'] ? '<a href="/candidates/' . (int) $pl['candidate_id'] . '#placement-' . (int) $pl['id'] . '"><b>' . e((string) $pl['candidate_name']) . '</b></a>' : '<b>' . e((string) $pl['candidate_name']) . '</b>' ?>
+              <br><span class="small muted"><?= e($pl['title']) ?><?= $pl['offer_date'] ? ' · offer ' . e(nice_date($pl['offer_date'])) : '' ?></span></td>
+            <td class="small"><?= e($st) ?></td>
+            <td class="nowrap"><?= $pl['offer_ctc_lpa'] !== null ? e(lpa($pl['offer_ctc_lpa'])) : '–' ?></td>
+            <td class="nowrap small"><?= $pl['joined_on'] ? 'Joined ' . e(nice_date($pl['joined_on'])) : ($pl['expected_join'] ? 'Expected ' . e(nice_date($pl['expected_join'])) : '–') ?></td>
+            <td class="nowrap small"><?= $pl['fee_amount'] !== null ? '₹' . number_format((float) $pl['fee_amount'], 0, '.', ',') : '–' ?><?= !empty($pl['discount_pct']) ? '<br><span class="muted">' . e(rtrim(rtrim((string) $pl['discount_pct'], '0'), '.')) . '% off' . ($pl['discount_reason'] ? ': ' . e($pl['discount_reason']) : '') . '</span>' : '' ?></td></tr>
+        <?php endforeach; ?></tbody>
+      </table></div>
+    <?php endif; ?>
   </section>
   <aside>
     <div class="card">

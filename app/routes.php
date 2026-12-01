@@ -364,3 +364,12 @@ $router->get('/j/{token}/profile', [\Eshcol\Ats\Controllers\JobFilesController::
 $router->get('/roles/{id}/email-all', [\Eshcol\Ats\Controllers\BulkMessageController::class, 'show']);
 $router->post('/roles/{id}/email-all/preview', [\Eshcol\Ats\Controllers\BulkMessageController::class, 'preview']);
 $router->post('/roles/{id}/email-all/send', [\Eshcol\Ats\Controllers\BulkMessageController::class, 'send']);
+
+// Archive a filled position, and bring it back to live (1 Dec 2026).
+$router->post('/roles/{id}/archive', [RoleController::class, 'archive']);
+$router->post('/roles/{id}/restore', [RoleController::class, 'restore']);
+
+// WhatsApp has its own menu and a simple chat per candidate (1 Dec 2026); email stays on /messages.
+$router->get('/whatsapp', [\Eshcol\Ats\Controllers\WaInboxController::class, 'index']);
+$router->get('/whatsapp/{id}', [\Eshcol\Ats\Controllers\WaInboxController::class, 'chat']);
+$router->post('/whatsapp/{id}', [\Eshcol\Ats\Controllers\WaInboxController::class, 'send']);

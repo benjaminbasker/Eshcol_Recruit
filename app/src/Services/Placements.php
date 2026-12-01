@@ -111,6 +111,15 @@ final class Placements
         return null;
     }
 
+    /** The fee after a discount given as a percentage off it (1 Dec 2026). Pure. */
+    public static function discounted(?float $fee, $pct): ?float
+    {
+        if ($fee === null || $pct === null || $pct === '' || (float) $pct <= 0) {
+            return $fee;
+        }
+        return round($fee * (1 - min(100.0, (float) $pct) / 100));
+    }
+
     /** Re-works out the fee (unless you set your own) and the guarantee end. */
     public function recompute(int $id): void
     {
@@ -118,7 +127,7 @@ final class Placements
         $p = $db->one('SELECT * FROM placements WHERE id = ?', [$id]);
         $changes = [];
         if (!$p['fee_overridden']) {
-            $changes['fee_amount'] = self::fee($p['fee_type'], $p['fee_value'], $p['offer_ctc_lpa'], (bool) $p['replacement_of']);
+            $changes['fee_amount'] = self::discounted(self::fee($p['fee_type'], $p['fee_value'], $p['offer_ctc_lpa'], (bool) $p['replacement_of']), $p['discount_pct'] ?? null);
         }
         $days = $p['client_id'] ? $db->col('SELECT replacement_days FROM clients WHERE id = ?', [$p['client_id']]) : null;
         $changes['guarantee_until'] = $p['joined_on'] && $days !== null ? date('Y-m-d', strtotime($p['joined_on'] . " +$days days")) : null;
@@ -126,13 +135,22 @@ final class Placements
     }
 
     /** Saves what you typed on the candidate page. Blank fee = worked out from the client's terms. */
-    public function save(int $id, array $in): void
+    public function save(int $id, array $in, ?int $userId = null): void
     {
         $date = fn ($k) => isset($in[$k]) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $in[$k]) ? (string) $in[$k] : null;
         $num = fn ($k) => isset($in[$k]) && trim((string) $in[$k]) !== '' && is_numeric(str_replace(',', '', (string) $in[$k])) ? (float) str_replace(',', '', (string) $in[$k]) : null;
         $fee = $num('fee_amount');
+        $old = $this->app->db->one('SELECT expected_join FROM placements WHERE id = ?', [$id]);
+        $newJoin = $date('expected_join');
+        // Every change of the joining date is kept, to see later how often a start slipped (1 Dec 2026).
+        if ($old && $old['expected_join'] !== null && $old['expected_join'] !== $newJoin) {
+            $this->app->db->insert('placement_dates', ['placement_id' => $id, 'old_date' => $old['expected_join'], 'new_date' => $newJoin, 'changed_by' => $userId]);
+            $this->app->db->run('UPDATE placements SET eve_reminder_at = NULL, welcome_sent_at = NULL WHERE id = ?', [$id]); // the new date gets its own reminders
+        }
+        $disc = $num('discount_pct');
         $this->app->db->update('placements', [
-            'offer_date' => $date('offer_date'), 'offer_ctc_lpa' => $num('offer_ctc_lpa'), 'expected_join' => $date('expected_join'),
+            'offer_date' => $date('offer_date'), 'accepted_on' => $date('accepted_on'), 'offer_ctc_lpa' => $num('offer_ctc_lpa'), 'expected_join' => $newJoin,
+            'discount_pct' => $disc !== null && $disc > 0 ? min(100.0, $disc) : null, 'discount_reason' => mb_substr(trim((string) ($in['discount_reason'] ?? '')), 0, 255) ?: null,
             'joined_on' => $date('joined_on'), 'invoice_no' => mb_substr(trim((string) ($in['invoice_no'] ?? '')), 0, 60) ?: null,
             'invoiced_on' => $date('invoiced_on'), 'paid_on' => $date('paid_on'),
             'fee_amount' => $fee, 'fee_overridden' => $fee !== null && ($in['fee_auto'] ?? '') !== (string) $fee ? 1 : 0,

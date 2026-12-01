@@ -46,7 +46,9 @@ final class ClientController extends Controller
         $client = $this->findOr404('clients', $id);
         $contacts = $this->db->all('SELECT * FROM client_contacts WHERE client_id = ? ORDER BY id', [$id]);
         $roles = $this->db->all('SELECT r.*, (SELECT COUNT(*) FROM applications a WHERE a.role_id = r.id) AS cvs FROM roles r WHERE client_id = ? ORDER BY status = \'open\' DESC, created_at DESC', [$id]);
-        $this->view('clients/show', ['title' => $client['name'], 'client' => $client, 'contacts' => $contacts, 'roles' => $roles,
+        // Offers and joiners for this client, with the offer details (1 Dec 2026). Money is the owner's only.
+        $placements = (Auth::user()['role'] ?? '') === 'owner' ? $this->db->all('SELECT p.*, r.title, r.code FROM placements p JOIN roles r ON r.id = p.role_id WHERE p.client_id = ? ORDER BY FIELD(p.status, "offer", "joined", "left", "withdrew"), COALESCE(p.joined_on, p.expected_join, p.offer_date) DESC', [$id]) : [];
+        $this->view('clients/show', ['title' => $client['name'], 'client' => $client, 'contacts' => $contacts, 'roles' => $roles, 'placements' => $placements,
             'docs' => (new \Eshcol\Ats\Services\Documents($this->app))->for('client', $id)]);
     }
 

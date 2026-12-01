@@ -8,8 +8,8 @@ $when = function (string $dt): string {
 };
 ?>
 <div class="page-head">
-  <div><p class="eyebrow">Candidates</p><h1>Messages</h1>
-    <p class="muted">Replies from candidates, newest first. Unread ones are in bold.</p></div>
+  <div><p class="eyebrow">Candidates</p><h1>Email inbox</h1>
+    <p class="muted">Email replies from candidates, newest first. Unread ones are in bold. WhatsApp messages are under WhatsApp.</p></div>
 </div>
 <?php if (!$rows): ?>
   <div class="card empty">No messages yet. When a candidate replies to one of our emails, it appears here.</div>

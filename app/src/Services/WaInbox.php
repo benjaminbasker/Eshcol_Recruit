@@ -70,6 +70,12 @@ final class WaInbox
             if ($cand && in_array($it['kind'], ['text', 'button'], true) && in_array(strtolower(trim((string) $body, " .!\t\n")), self::STOP, true)) {
                 $db->run('UPDATE candidates SET whatsapp_off = 1 WHERE id = ?', [$cand]);
                 $db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $cand, 'body' => 'Replied STOP on WhatsApp: WhatsApp messages turned off.']);
+            } elseif ($cand && $it['kind'] === 'echo' && $body !== null && $body !== '' && !($it['id'] !== null && $db->col("SELECT 1 FROM whatsapp_inbox WHERE message_id = ? AND kind = 'echo' AND id <> ? LIMIT 1", [mb_substr((string) $it['id'], 0, 120), $rowId]))) {
+                // Your reply from the phone: into their conversation as yours, and their messages count as read.
+                $db->insert('candidate_messages', ['candidate_id' => (int) $cand, 'direction' => 'out', 'source' => 'whatsapp', 'body' => mb_substr($body, 0, 5000),
+                    'received_at' => date('Y-m-d H:i:s'), 'read_at' => date('Y-m-d H:i:s')]);
+                (new CandidateMessages($this->app))->markRead((int) $cand, 'whatsapp');
+                $db->run('UPDATE whatsapp_inbox SET handled = ? WHERE id = ?', ['phone_reply', $rowId]);
             } elseif ($cand && !$seen && in_array($it['kind'], ['text', 'button'], true) && $body !== null && $body !== '') {
                 // What the reply does (30 Nov 2026): into their conversation, buttons acted on, "remove me" answered. WaReplies.
                 $done = (new WaReplies($this->app))->handle((int) $cand, (string) $it['kind'], $body, $from !== null ? '91' . $from : null);
@@ -95,8 +101,20 @@ final class WaInbox
         foreach ($entries as $e) {
             foreach ((array) ($e['changes'] ?? []) as $c) {
                 $v = (array) ($c['value'] ?? []);
+                // Our own number writing (1 Dec 2026): a reply sent from the WhatsApp Business app on the phone. Meta's
+                // coexistence sends these as "message_echoes" (field smb_message_echoes); some providers put them in
+                // "messages" with our number as the sender. Either way it is an echo, filed under the person written to.
+                $ours = preg_replace('/\D/', '', (string) ($v['metadata']['display_phone_number'] ?? ''));
+                foreach ((array) ($v['message_echoes'] ?? []) as $m) {
+                    $out[] = ['kind' => 'echo', 'from' => isset($m['to']) ? (string) $m['to'] : null] + array_diff_key($this->message((array) $m), ['kind' => 1, 'from' => 1]);
+                }
                 foreach ((array) ($v['messages'] ?? []) as $m) {
-                    $out[] = $this->message((array) $m);
+                    $m = (array) $m;
+                    if ($ours !== '' && preg_replace('/\D/', '', (string) ($m['from'] ?? '')) === $ours && isset($m['to'])) {
+                        $out[] = ['kind' => 'echo', 'from' => (string) $m['to']] + array_diff_key($this->message($m), ['kind' => 1, 'from' => 1]);
+                        continue;
+                    }
+                    $out[] = $this->message($m);
                 }
                 foreach ((array) ($v['statuses'] ?? []) as $s) {
                     $out[] = ['kind' => 'status', 'from' => $s['recipient_id'] ?? null, 'body' => isset($s['status']) ? (string) $s['status'] : null, 'id' => $s['id'] ?? null, 'ref' => $ref];

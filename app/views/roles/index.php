@@ -3,7 +3,7 @@
   <?php $contractor = \Eshcol\Ats\Access::restricted($user ?? \Eshcol\Ats\Auth::user()); if (!$contractor): ?><a class="btn" href="/roles/new<?= !empty($type) ? '?type=' . e($type) : '' ?>">New role</a><?php endif; ?>
 </div>
 <p class="actions small" style="margin:-8px 0 16px">
-  <?php foreach (['open' => 'Open', 'on_hold' => 'On hold', 'draft' => 'Draft', 'filled' => 'Filled', 'cancelled' => 'Cancelled', 'all' => 'All'] + ($contractor ? [] : ['pools' => 'Talent pools']) as $k => $label): ?>
+  <?php foreach (['open' => 'Open', 'on_hold' => 'On hold', 'draft' => 'Draft', 'filled' => 'Archived', 'cancelled' => 'Cancelled', 'all' => 'All'] + ($contractor ? [] : ['pools' => 'Talent pools']) as $k => $label): ?>
     <a href="/roles?status=<?= $k ?>" class="<?= $status === $k ? 'btn small' : 'btn ghost small' ?>"><?= $label ?></a>
   <?php endforeach; ?>
   <?php if (!$contractor && $status !== 'pools'): ?>
@@ -29,7 +29,8 @@
       <tr id="role-<?= (int) $r['id'] ?>">
         <td><a href="/roles/<?= $r['id'] ?>"><b><?= e($r['title']) ?></b></a><br><span class="small muted"><?= e($r['code']) ?><?= $r['location'] ? ' · ' . e($r['location']) : '' ?></span></td>
         <td><?= e(\Eshcol\Ats\Services\Engagement::clientLabel(['name' => $r['client'], 'is_self' => $r['is_self'] ?? 0])) ?><?= \Eshcol\Ats\Services\Engagement::of($r) === 'staffing' ? ' <span class="chip sand" style="text-decoration:none">staffing</span>' : '' ?></td>
-        <td><span class="badge <?= e($r['status']) ?>"><?= e(str_replace('_', ' ', $r['status'])) ?></span></td>
+        <td><span class="badge <?= e($r['status']) ?>"><?= e($r['status'] === 'filled' ? 'archived' : str_replace('_', ' ', $r['status'])) ?></span>
+          <?php if (!$contractor && in_array($r['status'], ['filled', 'cancelled'], true) && empty($r['is_pool'])): ?><form method="post" action="/roles/<?= (int) $r['id'] ?>/restore" style="margin-top:4px"><?= csrf() ?><button class="btn ghost small" type="submit">Bring back to live</button></form><?php endif; ?></td>
         <td><?= (int) $r['cvs'] ?></td><td><?= (int) $r['above'] ?></td>
         <?php if ($status !== 'pools'): $sh = (int) ($r['shortlisted'] ?? 0); $rd = (int) ($r['ready'] ?? 0); ?>
         <td class="nowrap"><?php if ($sh): ?>

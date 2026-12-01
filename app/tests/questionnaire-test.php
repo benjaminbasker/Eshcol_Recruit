@@ -178,6 +178,15 @@ $check('the email has the action box, the button and the "critical" sentence', s
     && str_contains($mail['text'], 'These details are critical for evaluating your application'));
 $check('…asks for "your current salary and the lowest salary you would accept"', str_contains($mail['text'], 'Your current salary and the lowest salary you would accept'));
 $check('…stops at "The link is personal to you." (no expiry date)', str_contains($mail['text'], 'The link is personal to you.') && !str_contains($mail['text'], 'works until'));
+// 1 Dec 2026: the WhatsApp that goes with it asks for the details too, with the button to their form.
+[$wp] = $person('Zubin Watest', $role);
+$db->run("UPDATE candidates SET phone = '+91 9876512477', phone_norm = '9876512477' WHERE id = ?", [$wp]);
+$wpr = $ack->acknowledge($wp, $role, $uid);
+$wq = $db->one("SELECT * FROM whatsapp_queue WHERE candidate_id = ? ORDER BY id DESC LIMIT 1", [$wp]);
+$wlead = $db->one('SELECT * FROM questionnaires WHERE candidate_id = ? ORDER BY id LIMIT 1', [$wp]);
+$wtok = $wlead ? (string) \Eshcol\Ats\Secrets::open($app, (string) $wlead['token_enc'], 'questionnaire') : '';
+$check('the WhatsApp with it is "A few questions", with the button to their own form', $wq && $wq['template'] === 'questions_request' && json_decode((string) $wq['button_vars'], true) === [$wtok] && $wtok !== '');
+$db->run('DELETE FROM whatsapp_queue WHERE candidate_id = ?', [$wp]);
 $check('…with the working personal link, and the inbox preview line', ($svc->byToken($tokenIn($mail['text']))['id'] ?? 0) == $tq['id'] && str_contains($mail['html'], 'One step left: about two minutes'));
 $db->insert('applications', ['candidate_id' => $t1, 'role_id' => $role2, 'stage_id' => $first]);
 $ack->acknowledge($t1, $role2, $uid);

@@ -30,7 +30,7 @@ final class PlacementController extends Controller
     public function save(int $id): never
     {
         $p = $this->mine($id);
-        (new Placements($this->app))->save($id, $_POST);
+        (new Placements($this->app))->save($id, $_POST, (int) Auth::user()["id"]);
         Http::flash('ok', 'Placement saved.');
         $this->back($p);
     }

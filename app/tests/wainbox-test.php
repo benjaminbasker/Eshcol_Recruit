@@ -117,6 +117,27 @@ try {
     $db->run('DELETE FROM roles WHERE id = ?', [$role]);
     $db->run('DELETE FROM clients WHERE id = ?', [$cl]);
 
+    echo "Your reply from the phone, and the two inboxes (1 Dec 2026)\n";
+    $CM = new \Eshcol\Ats\Services\CandidateMessages($app);
+    $check('their WhatsApp is in the WhatsApp inbox, not the Email inbox', (bool) array_filter($CM->inbox(500, 'whatsapp'), fn ($r) => (int) $r['candidate_id'] === $cand)
+        && !array_filter($CM->inbox(500, 'email'), fn ($r) => (int) $r['candidate_id'] === $cand && $r['source'] === 'whatsapp'));
+    $db->run("UPDATE candidate_messages SET read_at = NULL WHERE candidate_id = ? AND source = 'whatsapp' AND direction = 'in'", [$cand]);
+    $I->record(json_encode(['id' => '1', 'changes' => [['value' => ['metadata' => ['display_phone_number' => '918122812340'],
+        'message_echoes' => [['from' => '918122812340', 'to' => '91' . $digits, 'id' => "wamid.echo$tag", 'type' => 'text', 'text' => ['body' => 'Sure, I will call you at 4']]]], 'field' => 'smb_message_echoes']]]));
+    $echo = $db->one("SELECT * FROM candidate_messages WHERE candidate_id = ? AND source = 'whatsapp' AND direction = 'out' ORDER BY id DESC LIMIT 1", [$cand]);
+    $check('a reply sent from the phone comes into their chat as yours', $echo && $echo['body'] === 'Sure, I will call you at 4' && $echo['sent_by'] === null);
+    $check('and their WhatsApp messages count as read', !(int) $db->col("SELECT COUNT(*) FROM candidate_messages WHERE candidate_id = ? AND source = 'whatsapp' AND read_at IS NULL", [$cand]));
+    $I->record(json_encode(['id' => '1', 'changes' => [['value' => ['metadata' => ['display_phone_number' => '918122812340'],
+        'messages' => [['from' => '918122812340', 'to' => '91' . $digits, 'id' => "wamid.echo2$tag", 'type' => 'text', 'text' => ['body' => 'Also: bring your ID']]]], 'field' => 'messages']]]));
+    $check('an echo filed under "messages" with our number as sender is understood too', (bool) $db->col("SELECT 1 FROM candidate_messages WHERE candidate_id = ? AND direction = 'out' AND body = 'Also: bring your ID'", [$cand]));
+    $W = new \Eshcol\Ats\Services\WaChat($app);
+    $conv = $W->conversation($cand);
+    $check('the chat shows their messages and yours in order', count($conv) >= 3 && end($conv)['text'] === 'Also: bring your ID');
+    $check('within 24 hours of their last message you can write freely', $W->open($cand));
+    $db->run("UPDATE candidate_messages SET received_at = NOW() - INTERVAL 2 DAY WHERE candidate_id = ? AND source = 'whatsapp' AND direction = 'in'", [$cand]);
+    $why = $W->send($cand, 1, 'Hello again');
+    $check('after 24 hours a free message is refused, pointing to Call back', !$W->open($cand) && is_string($why) && str_contains($why, '24 hours'));
+
     echo "STOP\n";
     $I->record(json_encode(['from' => '+91 ' . $digits, 'text' => 'Stop']));
     $check('turns WhatsApp off for them', (int) $db->col('SELECT whatsapp_off FROM candidates WHERE id = ?', [$cand]) === 1);

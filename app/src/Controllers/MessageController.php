@@ -14,7 +14,7 @@ final class MessageController extends Controller
 {
     public function index(): never
     {
-        $this->view('messages/index', ['title' => 'Messages', 'rows' => (new CandidateMessages($this->app))->inbox()]);
+        $this->view('messages/index', ['title' => 'Email inbox', 'rows' => (new CandidateMessages($this->app))->inbox(100, 'email')]);
     }
 
     public function send(int $candidateId): never

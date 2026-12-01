@@ -637,6 +637,36 @@ final class RoleController extends Controller
         }
     }
 
+    /** Archive a position (1 Dec 2026): it leaves the open lists; everyone on it stays on record. */
+    public function archive(int $id): never
+    {
+        if (\Eshcol\Ats\Access::restricted(Auth::user())) {
+            Http::abort(403);
+        }
+        $r = $this->role($id);
+        if (!$r['is_pool'] && in_array($r['status'], ['open', 'on_hold', 'draft'], true)) {
+            $this->db->run("UPDATE roles SET status = 'filled', closed_at = CURDATE() WHERE id = ?", [$id]);
+            Audit::log('role_archived', 'role', $id, ['auto' => false]);
+        }
+        Http::flash('ok', 'Archived. Find it under Roles › Archived; "Bring back to live" reopens it.');
+        Http::redirect('/roles?status=filled');
+    }
+
+    /** Bring an archived position back to live (the same client and requirement came again). */
+    public function restore(int $id): never
+    {
+        if (\Eshcol\Ats\Access::restricted(Auth::user())) {
+            Http::abort(403);
+        }
+        $r = $this->role($id);
+        if (!$r['is_pool'] && in_array($r['status'], ['filled', 'cancelled'], true)) {
+            $this->db->run("UPDATE roles SET status = 'open', closed_at = NULL, opened_at = CURDATE() WHERE id = ?", [$id]);
+            Audit::log('role_restored', 'role', $id, []);
+        }
+        Http::flash('ok', 'Back to live, opened again today. Everyone already on it is still here; check the number of openings on Edit.');
+        Http::redirect("/roles/$id");
+    }
+
     private function role(int $id): array
     {
         $r = $this->db->one('SELECT r.*, c.name AS client, c.is_self, c.logo_path, c.logo_updated_at, c.interview_address, c.maps_url FROM roles r JOIN clients c ON c.id = r.client_id WHERE r.id = ?', [$id]);

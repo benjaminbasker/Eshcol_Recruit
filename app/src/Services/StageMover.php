@@ -166,6 +166,16 @@ final class StageMover
             }
             (new WaMessages($this->app))->afterStage($appId, $to);
             $pid = (new Placements($this->app))->afterStage($appId, $to);
+            // Every opening filled: the position is archived (1 Dec 2026); "Bring back" reopens it if it comes again.
+            if (Stages::is($this->app, $to, Stages::JOINED)) {
+                $r = $db->one('SELECT id, positions, status, is_pool FROM roles WHERE id = ?', [$a['role_id']]);
+                $joined = (int) $db->col('SELECT COUNT(*) FROM applications a JOIN stages s ON s.id = a.stage_id WHERE a.role_id = ? AND s.kind = \'success\'', [$a['role_id']]);
+                if ($r && !$r['is_pool'] && in_array($r['status'], ['open', 'on_hold'], true) && $joined >= max(1, (int) $r['positions'])) {
+                    $db->run("UPDATE roles SET status = 'filled', closed_at = CURDATE() WHERE id = ?", [$r['id']]);
+                    Audit::log('role_archived', 'role', (int) $r['id'], ['joined' => $joined, 'auto' => true]);
+                    $msgs[] = 'Every opening on this position is filled, so the position is archived. Bring it back from Roles › Archived if it comes again.';
+                }
+            }
             if ($pid && $byOwner && in_array((string) $db->col('SELECT status FROM placements WHERE id = ?', [$pid]), ['offer', 'joined'], true)) {
                 $msgs[] = 'Add the offer and joining details in the Placement box under this position.';
             }

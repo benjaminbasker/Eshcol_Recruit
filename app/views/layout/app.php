@@ -8,7 +8,8 @@ $flashes = \Eshcol\Ats\Http::takeFlash();
 $db = \Eshcol\Ats\App::get()->db;
 $heldMail = (int) $db->col("SELECT COUNT(*) FROM email_queue WHERE status = 'held'");
 $openRoles = (int) $db->col("SELECT COUNT(*) FROM roles r WHERE r.status = 'open' AND r.is_pool = 0 AND " . \Eshcol\Ats\Access::roleFilter($user ?? null, 'r.id'));
-$unreadMsgs = (int) $db->col('SELECT COUNT(DISTINCT candidate_id) FROM candidate_messages WHERE read_at IS NULL');
+$unreadMsgs = (int) $db->col("SELECT COUNT(DISTINCT candidate_id) FROM candidate_messages WHERE read_at IS NULL AND source <> 'whatsapp'");
+$unreadWa = (int) $db->col("SELECT COUNT(DISTINCT candidate_id) FROM candidate_messages WHERE read_at IS NULL AND source = 'whatsapp'"); // its own menu (1 Dec 2026)
 $isOwner = ($user['role'] ?? '') === 'owner';
 $isContractor = ($user['role'] ?? '') === 'contractor'; // sees only their own positions (B6, 14 Nov 2026)
 $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
@@ -43,8 +44,9 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
       <?php if (!$isContractor): ?>
       <a href="/calendar"<?= $on('/calendar') ?>><?= icon('calendar') ?>Calendar</a>
       <a href="/details-requests"<?= $on('/details-requests') ?>><?= icon('check') ?>Responses</a>
-      <a href="/messages"<?= $on('/messages') ?>><?= icon('chat') ?>Messages<?= $unreadMsgs ? '<span class="count" title="Candidates with new messages">' . $unreadMsgs . '</span>' : '' ?></a>
-      <a href="/emails"<?= $on('/emails') ?>><?= icon('mail') ?>Emails<?= $heldMail ? '<span class="count" title="Held for you to check">' . $heldMail . '</span>' : '' ?></a>
+      <a href="/whatsapp"<?= $on('/whatsapp') ?>><?= icon('chat') ?>WhatsApp<?= $unreadWa ? '<span class="count" title="Candidates with new WhatsApp messages">' . $unreadWa . '</span>' : '' ?></a>
+      <a href="/messages"<?= $on('/messages') ?>><?= icon('inbox') ?>Email inbox<?= $unreadMsgs ? '<span class="count" title="Candidates with new email replies">' . $unreadMsgs . '</span>' : '' ?></a>
+      <a href="/emails"<?= $on('/emails') ?>><?= icon('mail') ?>Emails sent<?= $heldMail ? '<span class="count" title="Held for you to check">' . $heldMail . '</span>' : '' ?></a>
       <?php endif; ?>
       <?php if ($isOwner): ?>
         <a href="/placements"<?= $on('/placements') ?>><?= icon('check') ?>Placements</a>

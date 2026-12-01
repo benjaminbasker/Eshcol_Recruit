@@ -275,13 +275,27 @@ final class CandidateMessages
         return $rows;
     }
 
-    /** Latest message per candidate, unread first: the Messages page. */
-    public function inbox(int $limit = 100): array
+    /** SQL for one channel (1 Dec 2026: WhatsApp and email have their own inboxes). */
+    public static function channelSql(string $channel, string $alias): string
     {
-        return $this->app->db->all("SELECT m.*, c.full_name, (SELECT r.title FROM applications a JOIN roles r ON r.id = a.role_id WHERE a.candidate_id = m.candidate_id ORDER BY a.id DESC LIMIT 1) AS role_title, (SELECT COUNT(*) FROM candidate_messages u WHERE u.candidate_id = m.candidate_id AND u.read_at IS NULL) AS unread
+        return $channel === 'whatsapp' ? "$alias.source = 'whatsapp'" : "$alias.source <> 'whatsapp'";
+    }
+
+    /** Latest message per candidate on one channel, unread first: the Email inbox or the WhatsApp page. */
+    public function inbox(int $limit = 100, string $channel = 'email'): array
+    {
+        $m = self::channelSql($channel, 'm2');
+        $u = self::channelSql($channel, 'u');
+        return $this->app->db->all("SELECT m.*, c.full_name, (SELECT r.title FROM applications a JOIN roles r ON r.id = a.role_id WHERE a.candidate_id = m.candidate_id ORDER BY a.id DESC LIMIT 1) AS role_title, (SELECT COUNT(*) FROM candidate_messages u WHERE u.candidate_id = m.candidate_id AND u.read_at IS NULL AND $u) AS unread
             FROM candidate_messages m JOIN candidates c ON c.id = m.candidate_id
-            WHERE m.id = (SELECT m2.id FROM candidate_messages m2 WHERE m2.candidate_id = m.candidate_id ORDER BY m2.received_at DESC, m2.id DESC LIMIT 1)
+            WHERE m.id = (SELECT m2.id FROM candidate_messages m2 WHERE m2.candidate_id = m.candidate_id AND $m ORDER BY m2.received_at DESC, m2.id DESC LIMIT 1)
             ORDER BY unread > 0 DESC, m.received_at DESC LIMIT " . (int) $limit);
+    }
+
+    /** Candidates with unread messages on a channel (the menu counts). */
+    public function unreadPeople(string $channel): int
+    {
+        return (int) $this->app->db->col('SELECT COUNT(DISTINCT candidate_id) FROM candidate_messages m2 WHERE read_at IS NULL AND ' . self::channelSql($channel, 'm2'));
     }
 
     /** Newest first. */
@@ -290,9 +304,9 @@ final class CandidateMessages
         return $this->app->db->all('SELECT * FROM candidate_messages WHERE candidate_id = ? ORDER BY received_at DESC, id DESC LIMIT ' . (int) $limit, [$candidateId]);
     }
 
-    public function markRead(int $candidateId): void
+    public function markRead(int $candidateId, ?string $channel = null): void
     {
-        $this->app->db->run('UPDATE candidate_messages SET read_at = NOW() WHERE candidate_id = ? AND read_at IS NULL', [$candidateId]);
+        $this->app->db->run('UPDATE candidate_messages m2 SET read_at = NOW() WHERE candidate_id = ? AND read_at IS NULL' . ($channel ? ' AND ' . self::channelSql($channel, 'm2') : ''), [$candidateId]);
     }
 
     /** You confirm a removal request (they then get no more emails), or say it wasn't one. */
