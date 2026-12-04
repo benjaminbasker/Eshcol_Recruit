@@ -564,19 +564,26 @@ final class FunctionRouting
         $officePoint = $office ? ($office['point'] ?? Commute::pointOf((string) $office['locality'])) : null;
         $officePoint ??= Commute::pointOf($skills->canonical(trim((string) ($role['location'] ?? '')), 'location'));
         $loc = trim((string) ($cand['locality'] ?? ''));
-        $candPoint = $loc !== '' ? Commute::pointOf($skills->canonical($loc, 'locality')) : null;
+        $areaPoint = $loc !== '' ? Commute::pointOf($skills->canonical($loc, 'locality')) : null;
         $town = trim((string) ($cand['location'] ?? ''));
-        if (!$candPoint && $town !== '') {
+        $townPoint = null;
+        if ($town !== '') {
             foreach (array_reverse(array_map('trim', explode(',', $town))) as $part) {
-                if ($candPoint = Commute::pointOf($skills->canonical($part, 'location')) ?? Commute::pointOf($skills->canonical($part, 'locality'))) {
+                if ($townPoint = Commute::pointOf($skills->canonical($part, 'location')) ?? Commute::pointOf($skills->canonical($part, 'locality'))) {
                     break;
                 }
                 // Another spelling of a district ("Kanchipuram" for Kancheepuram, 4 Dec 2026: Apsar R had no distance).
-                if (($d = Regions::district($part)) !== null && $d !== $part && ($candPoint = Commute::pointOf($skills->canonical($d, 'location')) ?? Commute::pointOf($skills->canonical($d, 'locality')))) {
+                if (($d = Regions::district($part)) !== null && $d !== $part && ($townPoint = Commute::pointOf($skills->canonical($d, 'location')) ?? Commute::pointOf($skills->canonical($d, 'locality')))) {
                     break;
                 }
             }
         }
+        // The area counts only when it is in the town they live in (4 Dec 2026: Sangaralingam, town Tenkasi, area
+        // "Chennai" where he works, showed "about 6 km"; the rule and his profile go by Tenkasi, 532 km).
+        if ($areaPoint && $townPoint && Commute::km($areaPoint, $townPoint) > 60) {
+            $areaPoint = null;
+        }
+        $candPoint = $areaPoint ?? $townPoint;
         return $officePoint && $candPoint ? (int) round(Commute::km($candPoint, $officePoint)) : null;
     }
 
