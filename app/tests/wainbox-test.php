@@ -151,6 +151,24 @@ try {
     $r = $rows();
     $check('an unknown number is stored without a candidate', end($r)['candidate_id'] === null && end($r)['from_number'] === '9000000001');
     $check('and shown masked', ($I->recent(1)[0]['from_masked'] ?? '') === '90xxxxx001');
+
+    echo "Numbers not in Recruit, on the WhatsApp page\n";
+    $other = '93' . substr($digits, 2, 4) . '1234';
+    $db->run('DELETE FROM candidates WHERE phone_norm = ?', [$other]);
+    $I->record(json_encode(['id' => '1', 'changes' => [['value' => ['metadata' => ['display_phone_number' => '918122812340'],
+        'contacts' => [['profile' => ['name' => "Zz Stranger $tag"], 'wa_id' => '91' . $other]],
+        'messages' => [['from' => '91' . $other, 'id' => "wamid.o1$tag", 'type' => 'text', 'text' => ['body' => 'Test 6']]]], 'field' => 'messages']]]));
+    $I->record(json_encode(['id' => '1', 'changes' => [['value' => ['messages' => [['from' => '91' . $other, 'id' => "wamid.o2$tag", 'type' => 'text', 'text' => ['body' => 'Test 7']]]], 'field' => 'messages']]]));
+    $I->record(json_encode(['id' => '1', 'changes' => [['value' => ['messages' => [['from' => '910000000000', 'id' => "wamid.o3$tag", 'type' => 'text', 'text' => ['body' => 'check']]]], 'field' => 'messages']]]));
+    $u = array_values(array_filter($I->unknownSenders(30), fn ($x) => $x['number'] === $other));
+    $check('one entry per number, with both messages, newest first', count($u) === 1 && $u[0]['count'] === 2 && $u[0]['messages'][0]['body'] === 'Test 7');
+    $check('named from their WhatsApp profile', ($u[0]['name'] ?? '') === "Zz Stranger $tag");
+    $check('a candidate\'s own number is not listed there', !array_filter($I->unknownSenders(30), fn ($x) => $x['number'] === $digits));
+    $check('an all-zero test number is left out', !array_filter($I->unknownSenders(30), fn ($x) => $x['number'] === '0000000000'));
+    $late = $db->insert('candidates', ['full_name' => "Zz Later $tag", 'email' => "zz.later.$tag@example.test", 'phone' => '+91 ' . $other, 'phone_norm' => $other, 'source' => 'manual']);
+    $u = array_values(array_filter($I->unknownSenders(30), fn ($x) => $x['number'] === $other));
+    $check('once someone is added with that number, the entry links to them', ($u[0]['candidate_id'] ?? 0) === $late);
+    $db->run('DELETE FROM candidates WHERE id = ?', [$late]);
 } finally {
     $db->run('DELETE FROM whatsapp_inbox WHERE id > ?', [$start]);
     $db->run('DELETE FROM whatsapp_queue WHERE id = ?', [$qid]);

@@ -13,7 +13,9 @@ final class WaInboxController extends Controller
 {
     public function index(): never
     {
-        $this->view('whatsapp/index', ['title' => 'WhatsApp', 'rows' => (new CandidateMessages($this->app))->inbox(150, 'whatsapp')]);
+        // Numbers on no candidate: only the owner sees them (a contractor sees only their own positions' people).
+        $others = (Auth::user()['role'] ?? '') === 'owner' ? (new \Eshcol\Ats\Services\WaInbox($this->app))->unknownSenders(30) : [];
+        $this->view('whatsapp/index', ['title' => 'WhatsApp', 'rows' => (new CandidateMessages($this->app))->inbox(150, 'whatsapp'), 'others' => $others]);
     }
 
     public function chat(int $id): never

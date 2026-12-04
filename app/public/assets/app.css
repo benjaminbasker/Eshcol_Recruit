@@ -1357,3 +1357,12 @@ body.public { background: var(--bg); }
 .wa-meta { font-size: 11px; color: #667781; margin-top: 4px; text-align: right; }
 .wa-send { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
 .wa-send textarea { flex: 1; resize: vertical; }
+/* WhatsApp: numbers not in Recruit (2 Dec 2026) */
+.wa-others { margin-top: 28px; }
+.wa-others h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.wa-other > summary { list-style: none; cursor: pointer; }
+.wa-other > summary::-webkit-details-marker { display: none; }
+.wa-other + .wa-other > summary { border-top: 1px solid var(--line, #E7E2EF); }
+.wa-other-body { padding: 4px 18px 14px 42px; border-top: 1px dashed var(--line, #E7E2EF); }
+.wa-other-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.wa-other-list .muted { font-size: .85em; margin-right: 6px; }

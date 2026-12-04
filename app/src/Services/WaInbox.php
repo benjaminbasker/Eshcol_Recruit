@@ -154,6 +154,50 @@ final class WaInbox
         return ['kind' => mb_substr($kind, 0, 20), 'from' => isset($m['from']) ? (string) $m['from'] : null, 'body' => $body !== null ? (string) $body : null, 'id' => isset($m['id']) ? (string) $m['id'] : null];
     }
 
+    /**
+     * Messages from numbers that are on no candidate (2 Dec 2026, Benjamin: "add them" to the WhatsApp page), newest first,
+     * one entry per number: the WhatsApp profile name, the last few messages, and the candidate if one has that number now.
+     * @return list<array{number: string, name: ?string, last_at: string, count: int, messages: list<array{body: string, at: string}>, candidate_id: ?int, candidate_name: ?string}>
+     */
+    public function unknownSenders(int $days = 30): array
+    {
+        $db = $this->app->db;
+        $rows = $db->all("SELECT from_number, body, received_at, payload FROM whatsapp_inbox
+            WHERE candidate_id IS NULL AND from_number IS NOT NULL AND kind IN ('text', 'button') AND body IS NOT NULL AND body <> ''
+              AND received_at >= NOW() - INTERVAL " . max(1, $days) . ' DAY ORDER BY id DESC LIMIT 500');
+        $out = [];
+        foreach ($rows as $r) {
+            $n = (string) $r['from_number'];
+            if (preg_match('/^0+$/', $n)) {
+                continue; // not a real number (a test call)
+            }
+            if (!isset($out[$n])) {
+                $out[$n] = ['number' => $n, 'name' => null, 'last_at' => (string) $r['received_at'], 'count' => 0, 'messages' => [], 'candidate_id' => null, 'candidate_name' => null];
+            }
+            $out[$n]['count']++;
+            count($out[$n]['messages']) < 5 && $out[$n]['messages'][] = ['body' => (string) $r['body'], 'at' => (string) $r['received_at']];
+            if ($out[$n]['name'] === null && $r['payload']) {
+                $p = json_decode((string) $r['payload'], true);
+                foreach ((array) ($p['entry'][0]['changes'] ?? $p['changes'] ?? []) as $c) {
+                    foreach ((array) ($c['value']['contacts'] ?? []) as $ct) {
+                        if (FieldExtractor::normalisePhone((string) ($ct['wa_id'] ?? '')) === $n && trim((string) ($ct['profile']['name'] ?? '')) !== '') {
+                            $out[$n]['name'] = mb_substr(trim((string) $ct['profile']['name']), 0, 80);
+                        }
+                    }
+                }
+            }
+        }
+        // Someone added since (a CV uploaded later): link to them.
+        foreach ($out as $n => $x) {
+            $c = $db->one('SELECT id, full_name FROM candidates WHERE phone_norm = ? ORDER BY updated_at DESC LIMIT 1', [$n]);
+            if ($c) {
+                $out[$n]['candidate_id'] = (int) $c['id'];
+                $out[$n]['candidate_name'] = (string) $c['full_name'];
+            }
+        }
+        return array_values($out);
+    }
+
     public function recent(int $limit = 25): array
     {
         return $this->app->db->all('SELECT i.id, i.received_at, i.kind, i.body, i.candidate_id, i.handled, c.full_name,
