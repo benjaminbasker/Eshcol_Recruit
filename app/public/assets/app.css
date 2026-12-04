@@ -1366,3 +1366,17 @@ body.public { background: var(--bg); }
 .wa-other-body { padding: 4px 18px 14px 42px; border-top: 1px dashed var(--line, #E7E2EF); }
 .wa-other-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .wa-other-list .muted { font-size: .85em; margin-right: 6px; }
+
+/* The screening checklist on a candidate's position (4 Dec 2026, after Apna's AI Matching). */
+.checklist { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line, #E7E2EF); border-radius: 10px; background: #fff; }
+.checklist-head { margin: 0 0 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.checklist-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.checklist-lines li { display: flex; gap: 8px; align-items: flex-start; font-size: .92rem; line-height: 1.4; }
+.ck-mark { flex: 0 0 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 700; margin-top: 1px; }
+.ck-ok .ck-mark { background: var(--green-tint); color: var(--green); }
+.ck-check .ck-mark { background: var(--warn-tint); color: var(--warn); }
+.ck-miss .ck-mark { background: var(--red-tint); color: var(--red); }
+.ck-unknown .ck-mark { background: #EFEDF2; color: #6B6577; }
+.checklist-rate { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0 0; }
+.checklist-rate button[aria-pressed="true"] { background: var(--sand-tint); border-color: var(--sand); }
+.checklist-note { flex: 1; min-width: 160px; max-width: 320px; padding: 4px 8px; font-size: .85rem; }

@@ -1,0 +1,246 @@
+<?php
+declare(strict_types=1);
+
+namespace Eshcol\Ats\Services;
+
+use Eshcol\Ats\App;
+
+/**
+ * The screening checklist for one candidate on one position (4 Dec 2026, after Apna's "AI Matching" panel):
+ * each point the position asks for, in green (meets it), amber (check it), red (misses it) or grey (not known),
+ * with a few words on why. It is built from what Recruit already knows, so it costs nothing:
+ *  - same kind of work (Claude's whole-CV read), where they live, the qualification rule, experience,
+ *    expected salary against the budget, notice against the joining time, and the requirements from Claude's assessment.
+ * Your thumbs up / down on a checklist is kept (screening_feedback): where the screening is wrong, and the pilot's labels.
+ */
+final class ScreeningChecklist
+{
+    public const OK = 'ok';
+    public const CHECK = 'check';
+    public const MISS = 'miss';
+    public const UNKNOWN = 'unknown';
+
+    public function __construct(private readonly App $app)
+    {
+    }
+
+    /**
+     * The checklist for an application: [lines, misses, verdict text]. Lines are [key, label, state, text].
+     * @return array{lines: list<array{key: string, label: string, state: string, text: string}>, misses: int, checks: int}
+     */
+    public function forApplication(int $applicationId): ?array
+    {
+        $db = $this->app->db;
+        $a = $db->one('SELECT * FROM applications WHERE id = ?', [$applicationId]);
+        $role = $a ? $db->one('SELECT * FROM roles WHERE id = ? AND is_pool = 0', [$a['role_id']]) : null;
+        $cand = $a ? $db->one('SELECT * FROM candidates WHERE id = ?', [$a['candidate_id']]) : null;
+        if (!$a || !$role || !$cand) {
+            return null;
+        }
+        $fr = new FunctionRouting($this->app);
+        $cat = (new Categoriser($this->app))->current((int) $cand['id']);
+        $lines = [];
+
+        // 1. Same kind of work: Claude's read of the whole CV against the whole job description.
+        $sc = $db->one("SELECT verdict, reason FROM suitability_checks WHERE application_id = ? AND status = 'done'", [$applicationId]);
+        $lines[] = $sc && $sc['verdict']
+            ? self::line('work', 'Kind of work', ['yes' => self::OK, 'maybe' => self::CHECK, 'no' => self::MISS][$sc['verdict']], (string) $sc['reason'])
+            : self::line('work', 'Kind of work', self::UNKNOWN, 'Claude has not read this CV against the position yet.');
+
+        // 2. Where they live.
+        $lines[] = $this->placeLine($fr, $cand, $cat, $role);
+
+        // 3. The qualification rule (branch, or B.Com), when the position has one.
+        if ($q = $this->qualLine($cand, $role)) {
+            $lines[] = $q;
+        }
+
+        // 4. Experience against the band (and the allowance either side).
+        $lines[] = self::experienceLine($cand, $role);
+
+        // 5. Salary and 6. notice, when both sides are known.
+        if (($role['ctc_max_lpa'] ?? null) !== null && $role['ctc_max_lpa'] !== '' && (float) $role['ctc_max_lpa'] > 0) {
+            $lines[] = self::salaryLine($cand, (float) $role['ctc_max_lpa']);
+        }
+        if (($role['notice_max_days'] ?? null) !== null && $role['notice_max_days'] !== '') {
+            $lines[] = self::noticeLine($cand, (int) $role['notice_max_days']);
+        }
+
+        // 7. The requirements, from Claude's assessment.
+        if ($r = $this->requirementsLine($applicationId)) {
+            $lines[] = $r;
+        }
+        $states = array_count_values(array_column($lines, 'state'));
+        return ['lines' => $lines, 'misses' => (int) ($states[self::MISS] ?? 0), 'checks' => (int) ($states[self::CHECK] ?? 0)];
+    }
+
+    private static function line(string $key, string $label, string $state, string $text): array
+    {
+        return ['key' => $key, 'label' => $label, 'state' => $state, 'text' => trim($text)];
+    }
+
+    private function placeLine(FunctionRouting $fr, array $cand, ?array $cat, array $role): array
+    {
+        $scope = FunctionRouting::scopeOf($role);
+        if ($scope === 'remote') {
+            return self::line('place', 'Location', self::OK, 'Remote position: anywhere.');
+        }
+        $km = $fr->kmToOffice($role, $cand);
+        $kmText = $km !== null ? ", about $km km from the office" : '';
+        if (Regions::tiersOf($role) !== null) {
+            [$tier, $region] = $fr->tierOf($role, $cand);
+            if ($tier === null) {
+                return self::line('place', 'Location', self::UNKNOWN, 'Where they live is not known.');
+            }
+            return $tier === 0
+                ? self::line('place', 'Location', self::MISS, 'Outside the regions this position takes' . $kmText . '.')
+                : self::line('place', 'Location', $tier === 1 ? self::OK : self::CHECK, Regions::label($tier, $region) . $kmText . '.');
+        }
+        [$where, $city] = $fr->whereFrom($role, $cand, $cat);
+        $place = trim((string) $role['location']);
+        if ($where === 'unknown') {
+            return self::line('place', 'Location', self::UNKNOWN, 'City not known.');
+        }
+        if ($where === 'yes') {
+            return self::line('place', 'Location', self::OK, "Lives in $city" . $kmText . '.');
+        }
+        if ($where === 'prefers') {
+            return self::line('place', 'Location', self::CHECK, "Lives in $city, prefers $place.");
+        }
+        $near = $km !== null && $km <= FunctionRouting::nearKm($this->app);
+        if ($scope === 'open') {
+            return self::line('place', 'Location', self::CHECK, "Lives in $city$kmText; would need to move or travel.");
+        }
+        if ($scope === 'radius' && $km !== null && $km <= FunctionRouting::radiusOf($role)) {
+            return self::line('place', 'Location', self::OK, "Lives in $city$kmText.");
+        }
+        $rule = $scope === 'radius' ? 'within ' . FunctionRouting::radiusOf($role) . ' km' : 'local candidates only';
+        return self::line('place', 'Location', $near ? self::CHECK : self::MISS, "Lives in $city$kmText; this position takes $rule" . ($near ? '. Close enough to ask.' : '.'));
+    }
+
+    private function qualLine(array $cand, array $role): ?array
+    {
+        [$bv, $bwhy] = FunctionRouting::branchVerdict($role, $cand);
+        if ($bv !== null) {
+            return self::line('qual', 'Qualification', ['pass' => self::OK, 'confirm' => self::CHECK, 'fail' => self::MISS][$bv] ?? self::UNKNOWN, ucfirst($bwhy) . '.');
+        }
+        $crit = array_column($this->app->db->all("SELECT value FROM role_criteria WHERE role_id = ? AND kind = 'qualification'", [$role['id']]), 'value');
+        if (QualificationGate::requiresBcom($crit)) {
+            [$qv, $qwhy] = QualificationGate::verdict($cand['qualifications'] ?? null);
+            return self::line('qual', 'Qualification', ['pass' => self::OK, 'confirm' => self::CHECK, 'fail' => self::MISS][$qv], ucfirst($qwhy) . ($qv === 'fail' ? '; this position asks for B.Com.' : '.'));
+        }
+        return null;
+    }
+
+    /** Pure: tested directly. */
+    public static function experienceLine(array $cand, array $role): array
+    {
+        $min = $role['exp_min'] !== null && $role['exp_min'] !== '' ? (float) $role['exp_min'] : null;
+        $max = $role['exp_max'] !== null && $role['exp_max'] !== '' ? (float) $role['exp_max'] : null;
+        $m = exp_now($cand);
+        $f = fn (float $v) => rtrim(rtrim(number_format($v, 1), '0'), '.');
+        $band = ($min !== null ? $f($min) : '0') . ($max !== null ? ' to ' . $f($max) : '+') . ' years';
+        if ($min === null && $max === null) {
+            return self::line('exp', 'Experience', $m === null ? self::UNKNOWN : self::OK, $m === null ? 'Not known.' : $f($m / 12) . ' years.');
+        }
+        if ($m === null) {
+            return self::line('exp', 'Experience', self::UNKNOWN, "Not known; the position asks for $band.");
+        }
+        $y = $m / 12;
+        if (($min === null || $y >= $min) && ($max === null || $y <= $max + 0.5)) {
+            return self::line('exp', 'Experience', self::OK, $f($y) . " years; the position asks for $band.");
+        }
+        return self::line('exp', 'Experience', RoleRouter::inWindow($role, $y) ? self::CHECK : self::MISS,
+            $f($y) . " years; the position asks for $band" . (RoleRouter::inWindow($role, $y) ? ', within the allowance.' : '.'));
+    }
+
+    /** Pure: tested directly. */
+    public static function salaryLine(array $cand, float $budget): array
+    {
+        $exp = $cand['ctc_expected_lpa'] ?? null;
+        if ($exp === null || $exp === '' || (float) $exp <= 0) {
+            return self::line('salary', 'Expected salary', self::UNKNOWN, 'Not known; the budget is up to ' . lpa($budget) . '.');
+        }
+        $e = (float) $exp;
+        $min = $cand['ctc_min_lpa'] ?? null;
+        $state = $e <= $budget ? self::OK : (($min !== null && $min !== '' && (float) $min <= $budget) || $e <= $budget * 1.1 ? self::CHECK : self::MISS);
+        return self::line('salary', 'Expected salary', $state, lpa($e) . ($state === self::CHECK && $min !== null && $min !== '' && (float) $min <= $budget ? ' (would take ' . lpa($min) . ')' : '') . '; the budget is up to ' . lpa($budget) . '.');
+    }
+
+    /** Pure: tested directly. */
+    public static function noticeLine(array $cand, int $maxDays): array
+    {
+        $n = $cand['notice_days'] ?? null;
+        if ($n === null || $n === '') {
+            return self::line('notice', 'Notice period', self::UNKNOWN, "Not known; the client needs someone within $maxDays days.");
+        }
+        $n = (int) $n;
+        $state = $n <= $maxDays ? self::OK : ($n <= $maxDays + 30 ? self::CHECK : self::MISS);
+        return self::line('notice', 'Notice period', $state, ($n === 0 ? 'Can join straight away' : "$n days") . "; the client needs someone within $maxDays days.");
+    }
+
+    private function requirementsLine(int $applicationId): ?array
+    {
+        $f = (new FitAssessor($this->app))->forApplication($applicationId);
+        if (!$f || $f['status'] !== 'done' || !$f['requirements']) {
+            return null;
+        }
+        $shown = 0;
+        $critMissing = [];
+        foreach ($f['requirements'] as $i => $r) {
+            $v = 'not_mentioned';
+            foreach ((array) ($f['result']['requirements'] ?? []) as $x) {
+                if ((int) ($x['number'] ?? 0) === $i + 1) {
+                    $v = FitAssessor::verdict($x['verdict'] ?? null);
+                }
+            }
+            if (in_array($v, ['proven', 'partly'], true)) {
+                $shown++;
+            } elseif (!empty($r['critical']) && in_array($v, ['not_mentioned', 'contradicted'], true)) {
+                $critMissing[] = $r['text'];
+            }
+        }
+        $n = count($f['requirements']);
+        $state = $critMissing ? self::MISS : ($shown === $n ? self::OK : self::CHECK);
+        return self::line('reqs', 'Requirements', $state, "$shown of $n shown in the CV" . ($critMissing ? '; not shown: ' . implode('; ', $critMissing) . ' (critical)' : '') . '.');
+    }
+
+    // ---------------------------------------------------------------- your thumbs up / down
+
+    /** Saves (or changes) your verdict on a checklist, with the checklist as it was, so later changes don't rewrite it. */
+    public function feedback(int $applicationId, int $userId, string $verdict, string $note = ''): void
+    {
+        if (!in_array($verdict, ['up', 'down'], true)) {
+            return;
+        }
+        $snap = $this->forApplication($applicationId);
+        $this->app->db->run('INSERT INTO screening_feedback (application_id, user_id, verdict, note, snapshot, created_at) VALUES (?, ?, ?, ?, ?, NOW())
+            ON DUPLICATE KEY UPDATE verdict = VALUES(verdict), note = VALUES(note), snapshot = VALUES(snapshot), updated_at = NOW()',
+            [$applicationId, $userId, $verdict, mb_substr(trim($note), 0, 300) ?: null, $snap ? json_encode($snap['lines'], JSON_UNESCAPED_UNICODE) : null]);
+    }
+
+    /** Your verdict on this application's checklist, or null. */
+    public function feedbackOf(int $applicationId, int $userId): ?array
+    {
+        try {
+            return $this->app->db->one('SELECT verdict, note FROM screening_feedback WHERE application_id = ? AND user_id = ?', [$applicationId, $userId]) ?: null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** For the Reports page: thumbs up and down in the period, and the latest "down"s with your note. */
+    public function feedbackSummary(string $from, string $to): array
+    {
+        try {
+            $db = $this->app->db;
+            $n = $db->one("SELECT SUM(verdict = 'up') AS up, SUM(verdict = 'down') AS down FROM screening_feedback WHERE DATE(COALESCE(updated_at, created_at)) BETWEEN ? AND ?", [$from, $to]);
+            $down = $db->all("SELECT f.application_id, f.note, a.candidate_id, a.role_id, c.full_name, r.title FROM screening_feedback f
+                JOIN applications a ON a.id = f.application_id JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id
+                WHERE f.verdict = 'down' AND DATE(COALESCE(f.updated_at, f.created_at)) BETWEEN ? AND ? ORDER BY COALESCE(f.updated_at, f.created_at) DESC LIMIT 20", [$from, $to]);
+            return ['up' => (int) ($n['up'] ?? 0), 'down' => (int) ($n['down'] ?? 0), 'downs' => $down];
+        } catch (\Throwable) {
+            return ['up' => 0, 'down' => 0, 'downs' => []];
+        }
+    }
+}

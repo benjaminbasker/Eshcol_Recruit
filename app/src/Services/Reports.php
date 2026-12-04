@@ -135,7 +135,10 @@ final class Reports
         return $rows;
     }
 
-    /** 4. Claude's cost per month (last 6 months): CV reading, field of work, assessments. In US$. */
+    /**
+     * 4. Claude's cost per month (last 6 months): CV reading, field of work, "same kind of work", assessments, and
+     * everything else from the call log (requirements from the JD, fair checks, CV analysis, rule suggestions: 4 Dec 2026). In US$.
+     */
     public function claudeByMonth(int $months = 6): array
     {
         $db = $this->app->db;
@@ -143,9 +146,9 @@ final class Reports
         $out = [];
         for ($i = 0; $i < $months; $i++) {
             $m = date('Y-m', strtotime("$since +$i months"));
-            $out[$m] = ['month' => $m, 'reading' => 0.0, 'categories' => 0.0, 'assessments' => 0.0, 'n_read' => 0, 'n_assessed' => 0];
+            $out[$m] = ['month' => $m, 'reading' => 0.0, 'categories' => 0.0, 'kind' => 0.0, 'assessments' => 0.0, 'other' => 0.0, 'n_read' => 0, 'n_assessed' => 0, 'n_kind' => 0];
         }
-        foreach ([['cv_ai_reads', 'reading', 'n_read'], ['candidate_categories', 'categories', null], ['fit_assessments', 'assessments', 'n_assessed']] as [$t, $k, $nk]) {
+        foreach ([['cv_ai_reads', 'reading', 'n_read'], ['candidate_categories', 'categories', null], ['suitability_checks', 'kind', 'n_kind'], ['fit_assessments', 'assessments', 'n_assessed']] as [$t, $k, $nk]) {
             foreach ($db->all("SELECT DATE_FORMAT(created_at, '%Y-%m') AS m, SUM(cost_usd) AS c, COUNT(cost_usd) AS n FROM $t WHERE created_at >= ? GROUP BY m", [$since]) as $r) {
                 if (isset($out[$r['m']])) {
                     $out[$r['m']][$k] = (float) $r['c'];
@@ -155,7 +158,47 @@ final class Reports
                 }
             }
         }
+        // Only in the call log (it starts with update 089): the tasks with no table of their own.
+        try {
+            foreach ($db->all("SELECT DATE_FORMAT(created_at, '%Y-%m') AS m, SUM(cost_usd) AS c FROM ai_calls WHERE created_at >= ? AND task IN ('jd_checklist','fair_check','cv_analysis','rule_suggestions','new_terms') GROUP BY m", [$since]) as $r) {
+                if (isset($out[$r['m']])) {
+                    $out[$r['m']]['other'] = (float) $r['c'];
+                }
+            }
+        } catch (\Throwable) {
+        }
+        foreach ($out as &$o) {
+            $o['total'] = $o['reading'] + $o['categories'] + $o['kind'] + $o['assessments'] + $o['other'];
+        }
         return array_values($out);
+    }
+
+    /**
+     * 4c. The evidence check on assessments made in the period: how many quotes Claude gave for "proven", "partly"
+     * and "related" were found in the CV. A quote not found is already marked on the assessment, and "proven" drops
+     * to "related" (FitAssessor::checkQuotes); this only counts them. [checked, not found, assessments with one or more].
+     */
+    public function evidence(string $from, string $to): array
+    {
+        $checked = $missing = $withMissing = 0;
+        foreach ($this->app->db->all("SELECT result FROM fit_assessments WHERE status = 'done' AND DATE(updated_at) BETWEEN ? AND ?", [$from, $to]) as $f) {
+            $one = 0;
+            foreach ((array) (json_decode((string) $f['result'], true)['requirements'] ?? []) as $r) {
+                $v = FitAssessor::verdict($r['verdict_claude'] ?? ($r['verdict'] ?? null));
+                $q = trim((string) ($r['evidence'] ?? ''));
+                $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY);
+                if (!in_array($v, ['proven', 'partly', 'related'], true) || count($words) < 3 || preg_match('/^not (in|mentioned in) the cv/i', $q)) {
+                    continue;
+                }
+                $checked++;
+                if (!empty($r['quote_unverified'])) {
+                    $missing++;
+                    $one = 1;
+                }
+            }
+            $withMissing += $one;
+        }
+        return ['checked' => $checked, 'missing' => $missing, 'assessments' => $withMissing];
     }
 
     /** 4b. Assessment cost per position, in the period. */

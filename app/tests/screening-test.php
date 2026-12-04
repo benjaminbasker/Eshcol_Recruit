@@ -25,7 +25,12 @@ $tag = bin2hex(random_bytes(3));
 $uid = (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
 $clientId = $db->insert('clients', ['name' => "ZZ Screening $tag"]);
 $made = [];
-register_shutdown_function(function () use ($db, &$made, $clientId, &$ok, &$bad) {
+// The checks below up to "The checklist model" are the old rules (still a setting); the checklist model has its own section.
+$modelWas = $app->setting('screening_model');
+$setModel = fn (?string $m) => $m === null ? $db->run("DELETE FROM settings WHERE k = 'screening_model'") : $db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', ['screening_model', $m]);
+$setModel('rules');
+register_shutdown_function(function () use ($db, &$made, $clientId, &$ok, &$bad, $setModel, $modelWas) {
+    $setModel($modelWas);
     foreach ($made as $cid) {
         $db->run('DELETE FROM stage_history WHERE application_id IN (SELECT id FROM applications WHERE candidate_id = ?)', [$cid]);
         $db->run('DELETE FROM applications WHERE candidate_id = ?', [$cid]);
@@ -151,3 +156,60 @@ $db->run('DELETE FROM applications WHERE id = ?', [$bcomAid]);
 $added2 = $imp->attach($bcomCid, $role, $uid, 'database');
 $appRow2 = $db->one('SELECT * FROM applications WHERE candidate_id = ? AND role_id = ?', [$bcomCid, $role]);
 $check('a B.Com candidate added from the database lands as Applied, not screened out', $added2 && (int) $appRow2['stage_id'] === $applied);
+
+echo "\nThe checklist model (4 Dec 2026): one point missed stays in; two, or living far away, is Not suitable\n";
+$setModel('checklist');
+$check('the model is a setting: checklist', FunctionRouting::model($app) === 'checklist');
+$roleRow = $db->one('SELECT * FROM roles WHERE id = ?', [$role]);
+$c = fn (string $city, string $q) => ['id' => 0, 'qualifications' => $q, 'location' => $city, 'exp_months' => 30, 'exp_as_of' => date('Y-m-d')];
+$mBba = $fr->misses($c('Pune', 'BBA'), $cat, $roleRow);
+$check('a BBA in Pune misses one point (B.Com)', count($mBba) === 1 && $mBba[0][0] === 'not_qualified');
+$check('…and stays in (not screened out)', $fr->screenFail($c('Pune', 'BBA'), $cat, $roleRow) === null);
+$check('…with the point to check noted', str_contains((string) $fr->softMiss($c('Pune', 'BBA'), $cat, $roleRow), 'Not a B.Com'));
+$both = $fr->screenFail($c('Jalgaon', 'BBA'), $cat, $roleRow);
+$check('a BBA in Jalgaon misses two: Not suitable, both reasons', $both !== null && str_contains($both[1], 'Not a B.Com') && str_contains($both[1], 'Jalgaon'));
+$check('a B.Com in Jalgaon (far, or distance not known): still Not suitable', ($fr->screenFail($c('Jalgaon', 'B.Com'), $cat, $roleRow)[0] ?? '') === 'other_city');
+$check('screenOut: one place miss within the near distance stays in', $fr->screenOut([['other_city', 'Lives in Kanchipuram; this position takes local candidates only', 70]]) === null);
+$check('…beyond it, out', $fr->screenOut([['other_city', 'Lives in Tenkasi', 600]]) !== null);
+$check('…distance not known, out', $fr->screenOut([['other_city', 'Lives in Somewhere', null]]) !== null);
+$check('a branch the client doesn\'t take is out on its own', $fr->screenOut([['not_qualified', 'B.E. Civil', null, true]]) !== null);
+$check('the near distance is a setting (100 km unless set)', FunctionRouting::nearKm($app) === max(0, (int) $app->setting('screening_near_km', '100')));
+$list2 = array_map(fn ($r) => explode(' ', $r['name'])[0], $fr->screenPosition($role, false, $uid));
+$check('the clean-up page lists nobody already moved, and no single-point BBA', !in_array('ZzBBAOnRole', $list2, true));
+
+echo "\nBringing back the ones screened out on one point\n";
+// Bhavna (Pune, BBA) was screened out above under the old rules: one point, so the checklist keeps her.
+$so = $fr->screenedOut($role);
+$check('Bhavna (BBA, Pune) would stay in under the checklist', ($so[$bba]['keep'] ?? null) === true);
+$check('Mayur (Jalgaon, BBM) is still out: two points', ($so[$mayur]['keep'] ?? null) === false);
+$n = $fr->bringBack($role, [$bba, $mayur, 999999999], $uid);
+$check('bringing back moves only screened-out people on this position', $n === 2);
+$rowB = $db->one('SELECT * FROM applications WHERE id = ?', [$bba]);
+$check('…to the first stage, with "To check: Not a B.Com"', (int) $rowB['stage_id'] === $applied && str_starts_with((string) $rowB['fit_note'], 'To check: Not a B.Com'));
+$check('…in the stage history', str_contains((string) $db->col('SELECT note FROM stage_history WHERE application_id = ? ORDER BY id DESC LIMIT 1', [$bba]), 'Brought back'));
+$check('nobody was emailed', !(int) $db->col('SELECT COUNT(*) FROM email_queue WHERE candidate_id IN (SELECT candidate_id FROM applications WHERE role_id = ?) AND created_at >= NOW() - INTERVAL 1 MINUTE', [$role]));
+
+echo "\nThe checklist on a candidate's page\n";
+$ck = (new \Eshcol\Ats\Services\ScreeningChecklist($app))->forApplication($bba);
+$byKey = array_column($ck['lines'] ?? [], null, 'key');
+$check('it has kind of work, location, qualification and experience', isset($byKey['work'], $byKey['place'], $byKey['qual'], $byKey['exp']));
+$check('the BBA is red, Pune is green, 2.5 years against 2 to 3 is green', ($byKey['qual']['state'] ?? '') === 'miss' && ($byKey['place']['state'] ?? '') === 'ok' && ($byKey['exp']['state'] ?? '') === 'ok');
+$check('kind of work not read yet: grey', ($byKey['work']['state'] ?? '') === 'unknown');
+$check('one point missed', ($ck['misses'] ?? null) === 1);
+$S = \Eshcol\Ats\Services\ScreeningChecklist::class;
+$check('salary: 4 LPA against 4.5 green; 4.8 amber (within 10%); 6 red; would take 4.2 amber', $S::salaryLine(['ctc_expected_lpa' => 4], 4.5)['state'] === 'ok' && $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.5)['state'] === 'check'
+    && $S::salaryLine(['ctc_expected_lpa' => 6], 4.5)['state'] === 'miss' && $S::salaryLine(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.2], 4.5)['state'] === 'check');
+$check('notice: 30 against 30 green; 45 amber; 90 red; not known grey', $S::noticeLine(['notice_days' => 30], 30)['state'] === 'ok' && $S::noticeLine(['notice_days' => 45], 30)['state'] === 'check'
+    && $S::noticeLine(['notice_days' => 90], 30)['state'] === 'miss' && $S::noticeLine([], 30)['state'] === 'unknown');
+$check('experience: 1 year against 2 to 3 is in the allowance (amber); 12 years is red', $S::experienceLine(['exp_months' => 12, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3])['state'] === 'check'
+    && $S::experienceLine(['exp_months' => 144, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3, 'exp_allow_above' => 2])['state'] === 'miss');
+$svc = new \Eshcol\Ats\Services\ScreeningChecklist($app);
+$svc->feedback($bba, $uid, 'down', 'B.A. Commerce is fine for this client');
+$svc->feedback($bba, $uid, 'up');
+$fb = $svc->feedbackOf($bba, $uid);
+$check('thumbs up / down: one per person, the latest kept', ($fb['verdict'] ?? '') === 'up' && (int) $db->col('SELECT COUNT(*) FROM screening_feedback WHERE application_id = ?', [$bba]) === 1);
+$check('…with the checklist as it was', str_contains((string) $db->col('SELECT snapshot FROM screening_feedback WHERE application_id = ?', [$bba]), 'Not a B.Com'));
+$svc->feedback($bba, $uid, 'sideways');
+$check('anything but up or down is ignored', ($svc->feedbackOf($bba, $uid)['verdict'] ?? '') === 'up');
+$sum = $svc->feedbackSummary(date('Y-m-d'), date('Y-m-d'));
+$check('Reports counts it', $sum['up'] >= 1);

@@ -85,3 +85,27 @@ $check('the financial year runs from 1 April', $a === '2026-04-01');
 $check('…so in February it is still the year that began last April', $a === '2026-04-01');
 $c = $r->claudeByMonth(6);
 $check('Claude cost: six months, newest last', count($c) === 6 && $c[5]['month'] === date('Y-m'));
+$check('…with "same kind of work" and "other", and a total of all of them', isset($c[5]['kind'], $c[5]['other'], $c[5]['total'])
+    && abs($c[5]['total'] - ($c[5]['reading'] + $c[5]['categories'] + $c[5]['kind'] + $c[5]['assessments'] + $c[5]['other'])) < 0.00001);
+
+echo "\nOne log of every Claude call (4 Dec 2026)\n";
+$L = \Eshcol\Ats\Services\AiLog::class;
+$before = $L::byTask($app, date('Y-m-d'), date('Y-m-d'))['zz_test'] ?? null;
+$usage = (object) ['inputTokens' => 1000, 'outputTokens' => 200, 'cacheReadInputTokens' => 500, 'cacheCreationInputTokens' => 0];
+$L::record($app, 'zz_test', 'claude-haiku-5-5', $usage, 0.002, microtime(true) - 1.5);
+$L::record($app, 'zz_test', 'claude-haiku-5-5', $usage, 0.001, null, true);
+try {
+    $L::call($app, 'zz_test', 'claude-haiku-5-5', function () { throw new \RuntimeException('busy: Claude is busy'); });
+} catch (\RuntimeException) {
+}
+$t = $L::byTask($app, date('Y-m-d'), date('Y-m-d'))['zz_test'] ?? null;
+$check('three calls: one failed, one in a batch', $t && $t['calls'] === 3 && $t['failed'] === 1 && $t['batch'] === 1);
+$check('tokens and cost add up', $t && $t['tin'] === 2000 && $t['tout'] === 400 && abs($t['cost'] - 0.003) < 0.00001);
+$check('the time taken is kept (about 1.5 s)', $t && $t['max_s'] >= 1.4 && $t['max_s'] < 5);
+$check('the failure keeps its reason', str_contains((string) $db->col("SELECT error FROM ai_calls WHERE task = 'zz_test' AND ok = 0 ORDER BY id DESC LIMIT 1"), 'busy'));
+$check('a declined answer is charged and counted as failed', (function () use ($L, $app, $usage, $db) { $L::record($app, 'zz_test', 'm', $usage, 0.001, null, true, 'Declined in the batch'); return (int) $db->col("SELECT ok FROM ai_calls WHERE task = 'zz_test' ORDER BY id DESC LIMIT 1") === 0; })());
+$cost = \Eshcol\Ats\Services\CvReader::costOf($app, $usage, 'claude-haiku-5-5', 0.10, 0.50, 1.0, 'zz_test', microtime(true));
+$check('CvReader::costOf records the call when given a task', ($L::byTask($app, date('Y-m-d'), date('Y-m-d'))['zz_test']['calls'] ?? 0) === 5);
+$db->run("DELETE FROM ai_calls WHERE task = 'zz_test'");
+$ev = $r->evidence('2000-01-01', date('Y-m-d'));
+$check('the evidence check counts quotes (found + not found)', isset($ev['checked'], $ev['missing']) && $ev['missing'] <= $ev['checked']);

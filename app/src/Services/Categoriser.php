@@ -243,7 +243,7 @@ final class Categoriser
         ];
         $t0 = microtime(true);
         try {
-            $msg = $client->beta->messages->create(...$args);
+            $msg = AiLog::call($this->app, 'categories', $model, fn () => $client->beta->messages->create(...$args));
         } catch (\Anthropic\Core\Exceptions\AuthenticationException) {
             throw new \RuntimeException('stop:Claude refused the API key. Check it in Settings › AI analysis.');
         } catch (\Anthropic\Core\Exceptions\PermissionDeniedException) {
@@ -259,7 +259,7 @@ final class Categoriser
             throw new \RuntimeException('Claude returned an error: ' . mb_substr(FitAssessor::apiError($e), 0, 200));
         }
         $ms = (int) round((microtime(true) - $t0) * 1000);
-        [$cost, $in, $out] = CvReader::costOf($this->app, $msg->usage, $model, $priceIn, $priceOut);
+        [$cost, $in, $out] = CvReader::costOf($this->app, $msg->usage, $model, $priceIn, $priceOut, 1.0, 'categories', $t0);
         if ($count) {
             $this->count($cost);
         }

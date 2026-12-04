@@ -324,7 +324,18 @@ final class RoleController extends Controller
             Http::redirect("/roles/$id#tab-pipeline");
         }
         $this->view('roles/suitability', ['title' => 'Kind of work: ' . $role['title'], 'role' => $role, 'rep' => $svc->report($id), 'svc' => $svc,
+            'screened' => (new FunctionRouting($this->app))->screenedOut($id), 'model' => FunctionRouting::model($this->app),
             'mode' => \Eshcol\Ats\Services\SuitabilityCheck::mode($this->app), 'counts' => $svc->counts()]);
+    }
+
+    /** "Bring back" the ticked people the screening rules screened out (4 Dec 2026). Owner only; nobody is emailed. */
+    public function bringBack(int $id): never
+    {
+        Auth::requireOwner();
+        $this->role($id);
+        $n = (new FunctionRouting($this->app))->bringBack($id, (array) ($_POST['app'] ?? []), (int) Auth::user()['id']);
+        Http::flash('ok', $n ? "$n brought back to the first stage, each with the point to check. Nobody was emailed." : 'Nobody ticked.');
+        Http::redirect("/roles/$id/suitability#screened");
     }
 
     /** The mode, the reader and the monthly limit of the kind-of-work check. Owner only. */

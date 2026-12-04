@@ -92,7 +92,7 @@ final class RuleSuggestions
                 . 'If the reasons are one-offs about single candidates, return no suggestions.']],
             outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => self::schema()]],
         );
-        [$cost] = CvReader::costOf($this->app, $msg->usage, FitAssessor::MODEL, 2.00, 10.00);
+        [$cost] = CvReader::costOf($this->app, $msg->usage, FitAssessor::MODEL, 2.00, 10.00, 1.0, 'rule_suggestions');
         FitAssessor::addCost($this->app, $cost);
         $json = '';
         foreach ($msg->content as $block) {

@@ -1,4 +1,4 @@
-<?php /** @var array $role @var array $rep @var \Eshcol\Ats\Services\SuitabilityCheck $svc @var string $mode @var array $counts */
+<?php /** @var array $role @var array $rep @var \Eshcol\Ats\Services\SuitabilityCheck $svc @var string $mode @var array $counts @var array $screened @var string $model */
 $c = $rep['counts'];
 $checked = $c['yes'] + $c['maybe'] + $c['no'];
 $pct = fn (int $n, int $d) => $d > 0 ? round(100 * $n / $d) . '%' : '–';
@@ -65,10 +65,28 @@ $left = (int) $counts['pending'] + (int) $counts['working']; ?>
   <?php endif; ?>
 </section>
 
-<section class="card">
+<section class="card" id="screened">
   <h2>Claude says the same kind of work, but the rules screened them out (<?= count($rep['same_screened']) ?>)</h2>
-  <p class="small muted" style="margin-top:0">Worth a look: the screening rules (city, qualification, branch) may be too strict for these.</p>
-  <?php if (!$rep['same_screened']): ?><p class="muted" style="margin:0">None.</p><?php else: $rowsOf($rep['same_screened'], 'Claude\'s view'); endif; ?>
+  <p class="small muted" style="margin-top:0">Worth a look: the screening rules (city, qualification, branch) may be too strict for these.
+    <?= $model === 'checklist' ? 'Under the checklist screening (on), one point missed no longer screens anyone out, unless they live more than ' . (int) \Eshcol\Ats\Services\FunctionRouting::nearKm(\Eshcol\Ats\App::get()) . ' km away. The ones it would keep are ticked: bring them back to look at them.' : '' ?></p>
+  <?php if (!$rep['same_screened']): ?><p class="muted" style="margin:0">None.</p><?php else: ?>
+  <form method="post" action="/roles/<?= (int) $role['id'] ?>/screened/bring-back"><?= csrf() ?>
+    <div class="table-wrap"><table class="list compact">
+      <thead><tr><th scope="col"><span class="visually-hidden">Bring back</span></th><th>Candidate</th><th>Screened out for</th><th>Under the checklist</th><th>Claude's view</th></tr></thead>
+      <tbody>
+        <?php foreach ($rep['same_screened'] as $r): $sc = $screened[(int) $r['application_id']] ?? null; $keep = $sc && $sc['keep']; ?>
+          <tr><td><input type="checkbox" name="app[]" value="<?= (int) $r['application_id'] ?>" id="bb<?= (int) $r['application_id'] ?>"<?= $keep && $model === 'checklist' ? ' checked' : '' ?><?= $sc ? '' : ' disabled' ?>></td>
+            <td><label for="bb<?= (int) $r['application_id'] ?>" style="font-weight:normal;margin:0"><a href="/candidates/<?= (int) $r['candidate_id'] ?>?role=<?= (int) $r['role_id'] ?>"><b><?= e($r['full_name'] ?: 'Name not found') ?></b></a></label> <span class="ref"><?= ref_candidate($r['candidate_id']) ?></span></td>
+            <td class="small"><?= e(preg_replace('/^Screened out:\s*/', '', (string) $r['fit_note'])) ?></td>
+            <td class="small"><?php if (!$sc): ?><span class="muted">–</span><?php elseif ($keep): ?><span class="chip yes" style="text-decoration:none">would stay in</span><?php else: ?><span class="chip no" style="text-decoration:none">still out</span> <?= e($sc['why']) ?><?php endif; ?></td>
+            <td class="small"><?= e($r['reason']) ?> <span class="muted">(<?= e($r['confidence']) ?>)</span></td></tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table></div>
+    <div class="actions" style="margin-top:10px"><button class="btn" type="submit" data-confirm-click="Bring the ticked candidates back to the first stage, each with the point to check? Nobody is emailed.">Bring the ticked back</button>
+      <span class="small muted">They go back to the first stage with the point they miss shown in red on their checklist. Nobody is emailed.</span></div>
+  </form>
+  <?php endif; ?>
 </section>
 
 <section class="card">

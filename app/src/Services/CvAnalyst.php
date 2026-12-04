@@ -96,8 +96,9 @@ final class CvAnalyst
         }
 
         $client = $this->client ?? new Client(apiKey: (string) Secrets::get($this->app, 'anthropic_api_key'));
+        $t0 = microtime(true);
         try {
-            $msg = $client->beta->messages->create(
+            $msg = AiLog::call($this->app, 'cv_analysis', self::MODEL, fn () => $client->beta->messages->create(
                 model: self::MODEL,
                 maxTokens: 16000,
                 system: $this->system(),
@@ -105,7 +106,7 @@ final class CvAnalyst
                 outputConfig: ['effort' => 'medium', 'format' => ['type' => 'json_schema', 'schema' => self::schema()]],
                 fallbacks: 'default',
                 betas: ['server-side-fallback-2026-07-01'],
-            );
+            ));
         } catch (\Anthropic\Core\Exceptions\AuthenticationException) {
             throw new \RuntimeException('Claude refused the API key. Check it in Settings › AI analysis.');
         } catch (\Anthropic\Core\Exceptions\PermissionDeniedException) {
@@ -136,6 +137,7 @@ final class CvAnalyst
         $report['filled'] = $this->fillMissing($candidateId, (array) ($report['candidate'] ?? []));
         $in = (int) ($msg->usage->inputTokens ?? 0);
         $out = (int) ($msg->usage->outputTokens ?? 0);
+        AiLog::record($this->app, 'cv_analysis', self::MODEL, $msg->usage, round($in / 1e6 * self::PRICE[0] + $out / 1e6 * self::PRICE[1], 5), $t0);
         $id = $db->insert('cv_ai_reports', [
             'candidate_id' => $candidateId, 'cv_file_id' => $file['id'] ?? null, 'model' => (string) $msg->model,
             'report' => json_encode($report, JSON_UNESCAPED_UNICODE), 'input_tokens' => $in, 'output_tokens' => $out,

@@ -188,7 +188,7 @@ final class NewTerms
                 'keywords' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['keyword' => ['type' => 'string'], 'wordings' => ['type' => 'array', 'items' => ['type' => 'string']]],
                     'required' => ['keyword', 'wordings'], 'additionalProperties' => false]]], 'required' => ['keywords'], 'additionalProperties' => false]]],
         );
-        [$cost] = CvReader::costOf($this->app, $msg->usage, FitAssessor::MODEL, 2.00, 10.00);
+        [$cost] = CvReader::costOf($this->app, $msg->usage, FitAssessor::MODEL, 2.00, 10.00, 1.0, 'new_terms');
         $db->run("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = CAST(v AS DECIMAL(12,5)) + VALUES(v)", ['fit_cost_' . date('Ym'), (string) $cost]);
         $json = '';
         foreach ($msg->content as $block) {

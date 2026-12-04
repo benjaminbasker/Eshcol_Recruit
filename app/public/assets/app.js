@@ -502,3 +502,32 @@ document.addEventListener('click', function (e) {
     body.focus();
   });
 })();
+
+// The screening checklist's thumbs up / down (4 Dec 2026): saved without leaving the page.
+(function () {
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (!f.matches || !f.matches('form[data-checklist-rate]')) { return; }
+    var btn = ev.submitter;
+    if (!btn || !btn.value) { return; }
+    ev.preventDefault();
+    var fd = new FormData(f);
+    fd.append('verdict', btn.value);
+    fd.append('ajax', '1');
+    fetch(f.action, { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) { throw new Error(); } return r.json(); })
+      .then(function () {
+        f.querySelectorAll('button[name="verdict"]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        toast(btn.value === 'up' ? 'Thanks: marked as right' : 'Thanks: marked as wrong. It shows on Reports');
+      })
+      .catch(function () { toast('Could not save that. Please reload and try again.', true); });
+  });
+})();
+// Enter in the checklist's note means "wrong" (the note is what's wrong), not the first button.
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('.checklist-note')) {
+    ev.preventDefault();
+    var b = ev.target.form.querySelector('button[value="down"]');
+    if (b) { b.click(); }
+  }
+});

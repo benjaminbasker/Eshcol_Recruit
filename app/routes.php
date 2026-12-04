@@ -74,6 +74,10 @@ $router->post('/roles/{id}/screen', [RoleController::class, 'screen']);
 $router->get('/roles/{id}/suitability', [RoleController::class, 'suitability']);
 $router->post('/roles/{id}/suitability', [RoleController::class, 'suitability']);
 $router->post('/suitability/settings', [RoleController::class, 'suitabilitySettings']);
+// The screening checklist (4 Dec 2026): bring back the ones screened out on one point; thumbs up / down; the model.
+$router->post('/roles/{id}/screened/bring-back', [RoleController::class, 'bringBack']);
+$router->post('/applications/{id}/checklist', [\Eshcol\Ats\Controllers\ChecklistController::class, 'rate']);
+$router->post('/settings/screening', [\Eshcol\Ats\Controllers\ChecklistController::class, 'settings']);
 
 // Categories (13 Nov 2026): field of work, seniority, where they'd work; the trial and the category test.
 $router->get('/settings/categories', [\Eshcol\Ats\Controllers\CategoryController::class, 'settings']);

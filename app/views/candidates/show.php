@@ -496,6 +496,7 @@ if ($hasMsgs):
           </section>
         <?php endif; ?>
         <?php if ($a['fit_note']): ?><p style="margin:10px 0 0"><span class="chip <?= $a['source'] === 'routed' ? 'sand' : '' ?>"><?= $a['source'] === 'routed' ? '↪ ' : '⚠ ' ?><?= e($a['fit_note']) ?></span></p><?php endif; ?>
+        <?php include __DIR__ . '/../partials/checklist.php'; ?>
         <?php $fitSvc ??= new \Eshcol\Ats\Services\FitAssessor(\Eshcol\Ats\App::get()); $f = $fitSvc->forApplication((int) $a['id']); ?>
         <?php if ($f && $f['status'] === 'done'): $reqs = $f['requirements']; ?>
           <div style="margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg-soft,#F6F2FB)">

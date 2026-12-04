@@ -308,6 +308,9 @@ final class CandidateImporter
                     $db->insert('stage_history', ['application_id' => $appId, 'from_stage_id' => $first, 'to_stage_id' => $notSuitable, 'user_id' => $userId, 'note' => mb_substr("Screened out automatically: $why", 0, 255)]);
                     Audit::log('candidate_screened_out', 'candidate', $candidateId, ['role' => $roleId, 'why' => $why]);
                     $screenedOut = true;
+                } elseif (!$fail && ($soft = (new FunctionRouting($this->app))->softMiss($cand, $cat, $role)) !== null) {
+                    // The checklist model (4 Dec 2026): one point missed stays in, with the point to check.
+                    $db->run('UPDATE applications SET fit_note = ? WHERE id = ?', [mb_substr('To check: ' . $soft, 0, 255), $appId]);
                 }
             }
         }

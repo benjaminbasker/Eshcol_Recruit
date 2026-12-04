@@ -243,7 +243,9 @@ final class FunctionRouting
      */
     public function screenFail(array $cand, ?array $cat, array $role): ?array
     {
-        // The branch rule and the tiers (21 Nov 2026).
+        if (self::model($this->app) === 'checklist') {
+            return $this->screenOut($this->misses($cand, $cat, $role));
+        }        // The branch rule and the tiers (21 Nov 2026).
         [$bv, $bwhy] = self::branchVerdict($role, $cand);
         if ($bv === 'fail') {
             return ['not_qualified', ucfirst($bwhy)];
@@ -261,6 +263,73 @@ final class FunctionRouting
             }
         }
         return $this->placeFail($cand, $cat, $role, false);
+    }
+
+    /** "checklist" (4 Dec 2026, the default) or "rules" (the old way: any one rule missed is Not suitable). Settings › Screening. */
+    public static function model(App $app): string
+    {
+        return $app->setting('screening_model', 'checklist') === 'rules' ? 'rules' : 'checklist';
+    }
+
+    /** Within this many km of the office, living in another town is a point to check, not a reason to screen out. */
+    public static function nearKm(App $app): int
+    {
+        return max(0, (int) $app->setting('screening_near_km', '100'));
+    }
+
+    /**
+     * Every screening rule the candidate misses on this position, not only the first (4 Dec 2026): the branch, B.Com and
+     * where they live. [[rule, reason, km to the office or null, hard], ...]. A branch the client doesn't take is hard:
+     * it screens out on its own (a Civil engineer on a mechanical technician post is not a near miss).
+     * @return list<array{0: string, 1: string, 2: ?int, 3: bool}>
+     */
+    public function misses(array $cand, ?array $cat, array $role): array
+    {
+        $out = [];
+        [$bv, $bwhy] = self::branchVerdict($role, $cand);
+        if ($bv === 'fail') {
+            $out[] = ['not_qualified', ucfirst($bwhy), null, true];
+        } elseif (QualificationGate::requiresBcom($this->qualCriteria((int) ($role['id'] ?? 0)))) {
+            [$qv, $qwhy] = QualificationGate::verdict($cand['qualifications'] ?? null);
+            if ($qv === 'fail') {
+                $out[] = ['not_qualified', ucfirst($qwhy) . '; this position needs B.Com', null, false];
+            }
+        }
+        if ($p = $this->placeFail($cand, $cat, $role, true)) {
+            $out[] = ['other_city', $p[1], !empty($role['id']) ? $this->kmToOffice($role, $cand) : null, false];
+        }
+        return $out;
+    }
+
+    /**
+     * The checklist model (Benjamin, 4 Dec 2026, after the AI review found suitable accountants screened out for one point):
+     * Not suitable only for two or more misses, a branch the client doesn't take, or for living far away (more than nearKm from the office, or the distance
+     * not known). One point missed on its own (a B.A. Commerce where B.Com is asked; a town 70 km away on a local post)
+     * stays in the pipeline with the point shown in red, for you to judge. [rule, reason] or null.
+     */
+    public function screenOut(array $misses): ?array
+    {
+        if (!$misses) {
+            return null;
+        }
+        if (count($misses) >= 2 || !empty($misses[0][3])) {
+            return [$misses[0][0], implode('; and ', array_map(fn ($m, $i) => $i ? lcfirst($m[1]) : $m[1], $misses, array_keys($misses)))];
+        }
+        [$rule, $why, $km] = $misses[0];
+        if ($rule === 'other_city' && ($km === null || $km > self::nearKm($this->app))) {
+            return [$rule, $why];
+        }
+        return null;
+    }
+
+    /** One point missed but kept in (the checklist model): its reason, for the note on the application. Else null. */
+    public function softMiss(array $cand, ?array $cat, array $role): ?string
+    {
+        if (self::model($this->app) !== 'checklist') {
+            return null;
+        }
+        $m = $this->misses($cand, $cat, $role);
+        return $m && !$this->screenOut($m) ? $m[0][1] : null;
     }
 
     /**
@@ -350,6 +419,61 @@ final class FunctionRouting
             Audit::log('screening_applied', 'role', $roleId, ['moved' => count($out)]);
         }
         return $out;
+    }
+
+    /**
+     * People the screening rules moved to Not suitable on a position (the note "Screened out: ..."), with what the
+     * checklist model says now: [app id => ['keep' => bool, 'misses' => [[rule, reason, km]], 'why' => reason]]. 4 Dec 2026.
+     */
+    public function screenedOut(int $roleId): array
+    {
+        $db = $this->app->db;
+        $role = $db->one('SELECT * FROM roles WHERE id = ?', [$roleId]);
+        if (!$role) {
+            return [];
+        }
+        $out = [];
+        foreach ($db->all("SELECT a.id, a.candidate_id FROM applications a JOIN stages s ON s.id = a.stage_id
+                WHERE a.role_id = ? AND s.kind = 'fail' AND a.fit_note LIKE 'Screened out%'", [$roleId]) as $a) {
+            $cand = $db->one('SELECT * FROM candidates WHERE id = ?', [$a['candidate_id']]);
+            if (!$cand) {
+                continue;
+            }
+            $misses = $this->misses($cand, $this->cat->current((int) $a['candidate_id']), $role);
+            $o = $this->screenOut($misses);
+            $out[(int) $a['id']] = ['keep' => $o === null, 'misses' => $misses, 'why' => $o[1] ?? ($misses[0][1] ?? '')];
+        }
+        return $out;
+    }
+
+    /**
+     * Brings screened-out people back to the first stage (Applied), with the point they miss noted as "To check". Only
+     * people the rules screened out on this position; nobody is emailed. Returns how many came back. Owner only (the controller checks).
+     */
+    public function bringBack(int $roleId, array $appIds, int $userId): int
+    {
+        $db = $this->app->db;
+        $first = (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1");
+        $now = $this->screenedOut($roleId);
+        $n = 0;
+        $mover = new StageMover($this->app);
+        foreach (array_unique(array_map('intval', $appIds)) as $id) {
+            if (!isset($now[$id]) || !$first) {
+                continue;
+            }
+            $a = $db->one('SELECT * FROM applications WHERE id = ? AND role_id = ?', [$id, $roleId]);
+            if (!$a) {
+                continue;
+            }
+            $mover->move($a, $first, 'Brought back from Not suitable: the screening rules screened them out on one point', $userId, true);
+            $why = $now[$id]['misses'] ? implode('; ', array_map(fn ($m) => $m[1], $now[$id]['misses'])) : '';
+            $db->run('UPDATE applications SET fit_note = ? WHERE id = ?', [$why !== '' ? mb_substr('To check: ' . $why, 0, 255) : null, $id]);
+            $n++;
+        }
+        if ($n) {
+            Audit::log('screening_brought_back', 'role', $roleId, ['n' => $n]);
+        }
+        return $n;
     }
 
     /**
@@ -447,6 +571,10 @@ final class FunctionRouting
                 if ($candPoint = Commute::pointOf($skills->canonical($part, 'location')) ?? Commute::pointOf($skills->canonical($part, 'locality'))) {
                     break;
                 }
+                // Another spelling of a district ("Kanchipuram" for Kancheepuram, 4 Dec 2026: Apsar R had no distance).
+                if (($d = Regions::district($part)) !== null && $d !== $part && ($candPoint = Commute::pointOf($skills->canonical($d, 'location')) ?? Commute::pointOf($skills->canonical($d, 'locality')))) {
+                    break;
+                }
             }
         }
         return $officePoint && $candPoint ? (int) round(Commute::km($candPoint, $officePoint)) : null;
@@ -519,7 +647,20 @@ final class FunctionRouting
             $settled = $settled || $res === 'pipeline';
             // Benjamin, 17 Nov 2026: another city on a local-only position, or not a B.Com where B.Com is needed, is
             // Not suitable straight away (no longer parked as Future requirement). Still filed in their pool below.
-            if (in_array($res, ['other_city', 'not_qualified', 'client_rejected'], true) && $notSuitable && (int) $a['stage_id'] === $first) {
+            // The checklist model (4 Dec 2026): one point missed stays in, with the point noted; see screenOut().
+            $soft = null;
+            if (in_array($res, ['other_city', 'not_qualified'], true) && self::model($this->app) === 'checklist') {
+                $full = $db->one('SELECT * FROM roles WHERE id = ?', [(int) $a['rid']]) ?: $role;
+                $out = $this->screenOut($this->misses($cand, $cat, $full));
+                if ($out) {
+                    $why = lcfirst($out[1]);
+                } else {
+                    $soft = $why;
+                }
+            }
+            if ($soft !== null) {
+                $db->run('UPDATE applications SET fit_note = ? WHERE id = ?', [mb_substr('To check: ' . $soft, 0, 255), $a['id']]);
+            } elseif (in_array($res, ['other_city', 'not_qualified', 'client_rejected'], true) && $notSuitable && (int) $a['stage_id'] === $first) {
                 $reason = ucfirst($why) . '.';
                 $db->update('applications', ['stage_id' => $notSuitable, 'stage_reason' => mb_substr($reason, 0, 255), 'stage_reason_at' => date('Y-m-d H:i:s'), 'fit_note' => mb_substr("Screened out: $why", 0, 255)], (int) $a['id']);
                 $db->insert('stage_history', ['application_id' => $a['id'], 'from_stage_id' => $first, 'to_stage_id' => $notSuitable, 'user_id' => null, 'note' => mb_substr("Screened out automatically: $why", 0, 255)]);

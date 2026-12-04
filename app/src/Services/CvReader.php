@@ -105,7 +105,7 @@ final class CvReader
         }
         $t0 = microtime(true);
         try {
-            $msg = $client->beta->messages->create(...$args);
+            $msg = AiLog::call($this->app, 'reading', $model, fn () => $client->beta->messages->create(...$args));
         } catch (\Anthropic\Core\Exceptions\AuthenticationException) {
             throw new \RuntimeException('stop:Claude refused the API key. Check it in Settings › AI analysis.');
         } catch (\Anthropic\Core\Exceptions\PermissionDeniedException) {
@@ -118,7 +118,7 @@ final class CvReader
             throw new \RuntimeException('Claude returned an error: ' . mb_substr($e->getMessage(), 0, 200));
         }
         $ms = (int) round((microtime(true) - $t0) * 1000);
-        [$cost, $in, $out] = self::costOf($this->app, $msg->usage, $model, $priceIn, $priceOut);
+        [$cost, $in, $out] = self::costOf($this->app, $msg->usage, $model, $priceIn, $priceOut, 1.0, 'reading', $t0);
         if ($msg->stopReason === 'refusal') {
             throw new \RuntimeException('Claude declined to read this CV.');
         }
@@ -148,7 +148,7 @@ final class CvReader
      * Settings › AI reading (reads, writes, and what the cache saved).
      * @return array{0: float, 1: int, 2: int} [cost in US$, all input tokens, output tokens]
      */
-    public static function costOf(App $app, object $usage, string $model, float $priceIn, float $priceOut, float $factor = 1.0): array
+    public static function costOf(App $app, object $usage, string $model, float $priceIn, float $priceOut, float $factor = 1.0, ?string $task = null, ?float $t0 = null): array
     {
         $in = (int) ($usage->inputTokens ?? 0);
         $w = (int) ($usage->cacheCreationInputTokens ?? 0);
@@ -163,6 +163,9 @@ final class CvReader
                 $app->db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = CAST(v AS UNSIGNED) + VALUES(v)', [$k, $v]);
             }
             $app->db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = CAST(v AS DECIMAL(12,5)) + VALUES(v)', ["ai_cache_saved_$ym", (string) $saved]);
+        }
+        if ($task !== null) {
+            AiLog::record($app, $task, $model, $usage, $cost, $t0, $factor < 1);
         }
         return [$cost, $in + $w + $r, $out];
     }

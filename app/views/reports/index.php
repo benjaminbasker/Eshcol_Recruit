@@ -1,5 +1,5 @@
 <?php
-/** @var string $period @var string $from @var string $to @var array $funnel @var array $sources @var array $fill @var array $claude @var array $claudeRoles @var array $money */
+/** @var string $period @var string $from @var string $to @var array $funnel @var array $sources @var array $fill @var array $claude @var array $claudeRoles @var array $aiCalls @var array $evidence @var array $ckFeedback @var array $money */
 $rs = fn ($v) => '₹' . number_format((float) $v, 0, '.', ',');
 $inr = fn ($usd) => '₹' . number_format((float) $usd * INR_PER_USD, 0, '.', ',');
 $top = max(1, (int) ($funnel[0]['n'] ?? 0));
@@ -19,9 +19,9 @@ $top = max(1, (int) ($funnel[0]['n'] ?? 0));
     <p style="margin:0"><b><?= (int) $money['placed'] ?></b> joined · fees <b><?= $rs($money['fees']) ?></b></p>
     <p class="small" style="margin:4px 0 0">Received <b><?= $rs($money['received']) ?></b> · outstanding <?= $rs($money['outstanding']) ?> · <a href="/placements">Placements</a></p></div>
   <div class="card" style="flex:1;min-width:240px"><h3>Claude this month</h3>
-    <?php $m = $claude ? $claude[count($claude) - 1] : ['reading' => 0, 'categories' => 0, 'assessments' => 0, 'n_read' => 0, 'n_assessed' => 0]; ?>
-    <p style="margin:0"><b><?= $inr($m['reading'] + $m['categories'] + $m['assessments']) ?></b> in all</p>
-    <p class="small" style="margin:4px 0 0">Reading <?= (int) $m['n_read'] ?> CVs <?= $inr($m['reading']) ?> · fields <?= $inr($m['categories']) ?> · <?= (int) $m['n_assessed'] ?> assessments <?= $inr($m['assessments']) ?></p></div>
+    <?php $m = $claude ? $claude[count($claude) - 1] : ['reading' => 0, 'categories' => 0, 'kind' => 0, 'assessments' => 0, 'other' => 0, 'total' => 0, 'n_read' => 0, 'n_assessed' => 0]; ?>
+    <p style="margin:0"><b><?= $inr($m['total']) ?></b> in all</p>
+    <p class="small" style="margin:4px 0 0">Reading <?= (int) $m['n_read'] ?> CVs <?= $inr($m['reading']) ?> · fields <?= $inr($m['categories']) ?> · kind of work <?= $inr($m['kind']) ?> · <?= (int) $m['n_assessed'] ?> assessments <?= $inr($m['assessments']) ?><?= $m['other'] > 0 ? ' · other ' . $inr($m['other']) : '' ?></p></div>
 </div>
 
 <h2><?= icon('list') ?> How far applications got</h2>
@@ -69,16 +69,55 @@ $top = max(1, (int) ($funnel[0]['n'] ?? 0));
 <h2><?= icon('sparkles') ?> What Claude cost</h2>
 <div class="card">
   <div class="table-wrap"><table class="list compact">
-    <thead><tr><th>Month</th><th>Reading CVs</th><th>Field of work</th><th>Assessments</th><th>Total</th></tr></thead>
+    <thead><tr><th>Month</th><th>Reading CVs</th><th>Field of work</th><th>Same kind of work</th><th>Assessments</th><th>Other</th><th>Total</th></tr></thead>
     <tbody><?php foreach (array_reverse($claude) as $m): ?>
       <tr><td class="nowrap"><?= e(date('M Y', strtotime($m['month'] . '-01'))) ?></td>
         <td><?= $inr($m['reading']) ?> <span class="small muted">(<?= (int) $m['n_read'] ?>)</span></td><td><?= $inr($m['categories']) ?></td>
-        <td><?= $inr($m['assessments']) ?> <span class="small muted">(<?= (int) $m['n_assessed'] ?>)</span></td><td><b><?= $inr($m['reading'] + $m['categories'] + $m['assessments']) ?></b></td></tr>
+        <td><?= $inr($m['kind']) ?> <span class="small muted">(<?= (int) $m['n_kind'] ?>)</span></td>
+        <td><?= $inr($m['assessments']) ?> <span class="small muted">(<?= (int) $m['n_assessed'] ?>)</span></td><td><?= $inr($m['other']) ?></td><td><b><?= $inr($m['total']) ?></b></td></tr>
     <?php endforeach; ?></tbody>
   </table></div>
   <?php if ($claudeRoles): ?>
     <p class="small" style="margin:12px 0 4px"><b>Assessments per position, in this period:</b></p>
     <ul class="small" style="margin:0;padding-left:18px"><?php foreach ($claudeRoles as $c): ?><li><?= e($c['title']) ?> (<?= e($c['client']) ?>): <?= (int) $c['n'] ?> assessments, <?= $inr($c['cost']) ?></li><?php endforeach; ?></ul>
   <?php endif; ?>
-  <p class="small muted" style="margin:8px 0 0">At ₹<?= (int) INR_PER_USD ?> to the US dollar. Claude's own bill (console.anthropic.com) is the final word.</p>
+  <p class="small muted" style="margin:8px 0 0">"Other" is drafting requirements from a JD, fair checks, CV analyses, rule suggestions and new terms, counted from 4 Dec 2026. At ₹<?= (int) INR_PER_USD ?> to the US dollar. Claude's own bill (console.anthropic.com) is the final word.</p>
+</div>
+
+<h2 id="ai-calls"><?= icon('sparkles') ?> Every Claude call, in this period</h2>
+<div class="card">
+  <?php if (!$aiCalls): ?>
+    <p class="muted" style="margin:0">No calls recorded in this period yet. Recording started on 4 Dec 2026.</p>
+  <?php else: $tot = ['calls' => 0, 'failed' => 0, 'cost' => 0.0]; ?>
+  <div class="table-wrap"><table class="list compact">
+    <thead><tr><th>What for</th><th>Calls</th><th>Failed</th><th>Half-price batch</th><th>Tokens in / out</th><th>Time, average / slowest</th><th>Cost</th></tr></thead>
+    <tbody><?php foreach ($aiCalls as $t): $tot['calls'] += $t['calls']; $tot['failed'] += $t['failed']; $tot['cost'] += $t['cost']; ?>
+      <tr><td><?= e($t['label']) ?></td><td><?= number_format($t['calls']) ?></td>
+        <td><?= $t['failed'] ? '<b>' . number_format($t['failed']) . '</b> (' . round($t['failed'] / $t['calls'] * 100) . '%)' : '0' ?></td>
+        <td><?= number_format($t['batch']) ?></td>
+        <td class="nowrap"><?= number_format($t['tin']) ?> / <?= number_format($t['tout']) ?></td>
+        <td class="nowrap"><?= $t['avg_s'] !== null ? e($t['avg_s'] . ' s / ' . $t['max_s'] . ' s') : '<span class="muted">batch</span>' ?></td>
+        <td><?= $inr($t['cost']) ?></td></tr>
+    <?php endforeach; ?></tbody>
+    <tfoot><tr><td><b>All</b></td><td><b><?= number_format($tot['calls']) ?></b></td><td><?= number_format($tot['failed']) ?></td><td></td><td></td><td></td><td><b><?= $inr($tot['cost']) ?></b></td></tr></tfoot>
+  </table></div>
+  <?php endif; ?>
+  <?php if ($evidence['checked']): $pct = round(($evidence['checked'] - $evidence['missing']) / $evidence['checked'] * 100, 1); ?>
+    <p style="margin:12px 0 0"><b>Evidence check:</b> <?= $pct ?>% of the CV quotes Claude gave in assessments were found in the CV (<?= number_format($evidence['checked'] - $evidence['missing']) ?> of <?= number_format($evidence['checked']) ?>).
+      <?php if ($evidence['missing']): ?><span class="small"><?= (int) $evidence['missing'] ?> not found, in <?= (int) $evidence['assessments'] ?> assessment<?= $evidence['assessments'] === 1 ? '' : 's' ?>. Each is marked on the assessment, and a "proven" one counts only as "related".</span><?php endif; ?>
+      <span class="small muted">The pilot's bar is 98%.</span></p>
+  <?php endif; ?>
+  <p class="small muted" style="margin:8px 0 0">Time is how long Claude took to answer. A half-price batch has no time of its own: it usually comes back within the hour.</p>
+</div>
+
+<h2 id="checklist-feedback"><?= icon('check') ?> Your verdict on the screening checklists, in this period</h2>
+<div class="card">
+  <?php if (!$ckFeedback['up'] && !$ckFeedback['down']): ?>
+    <p class="muted" style="margin:0">None yet. On a candidate's page, press 👍 or 👎 under the checklist for a position. The 👎 ones show here, so you can see where the screening goes wrong.</p>
+  <?php else: ?>
+    <p style="margin:0"><b><?= (int) $ckFeedback['up'] ?></b> right · <b><?= (int) $ckFeedback['down'] ?></b> wrong<?= ($ckFeedback['up'] + $ckFeedback['down']) ? ' (' . round($ckFeedback['up'] / ($ckFeedback['up'] + $ckFeedback['down']) * 100) . '% right)' : '' ?></p>
+    <?php if ($ckFeedback['downs']): ?><ul class="small" style="margin:8px 0 0;padding-left:18px"><?php foreach ($ckFeedback['downs'] as $d): ?>
+      <li><a href="/candidates/<?= (int) $d['candidate_id'] ?>#app-<?= (int) $d['application_id'] ?>"><?= e($d['full_name'] ?: 'Name not found') ?></a> on <?= e($d['title']) ?><?= $d['note'] ? ': ' . e($d['note']) : '' ?></li>
+    <?php endforeach; ?></ul><?php endif; ?>
+  <?php endif; ?>
 </div>

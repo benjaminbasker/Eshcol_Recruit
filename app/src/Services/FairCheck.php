@@ -218,7 +218,7 @@ final class FairCheck
                         continue;
                     }
                     $msg = $r->result->message;
-                    [$cst] = CvReader::costOf($this->app, $msg->usage, FitAssessor::MODEL, 2.00, 10.00, 0.5);
+                    [$cst] = CvReader::costOf($this->app, $msg->usage, FitAssessor::MODEL, 2.00, 10.00, 0.5, 'fair_check');
                     $cost += $cst;
                     $json = '';
                     foreach ($msg->content as $block) {

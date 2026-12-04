@@ -223,8 +223,9 @@ TXT;
             'system' => [['type' => 'text', 'text' => $this->system(), 'cacheControl' => ['type' => 'ephemeral']]],
             'messages' => [['role' => 'user', 'content' => $user]],
             'outputConfig' => ['format' => ['type' => 'json_schema', 'schema' => $this->schema()]]];
+        $t0 = microtime(true);
         try {
-            $msg = $client->beta->messages->create(...$args);
+            $msg = AiLog::call($this->app, 'kind_of_work', $model, fn () => $client->beta->messages->create(...$args));
         } catch (\Anthropic\Core\Exceptions\AuthenticationException) {
             throw new \RuntimeException('stop:Claude refused the API key. Check it in Settings › AI analysis.');
         } catch (\Anthropic\Core\Exceptions\PermissionDeniedException) {
@@ -238,7 +239,7 @@ TXT;
         } catch (\Anthropic\Core\Exceptions\APIStatusException $e) {
             throw new \RuntimeException('Claude returned an error: ' . mb_substr(FitAssessor::apiError($e), 0, 200));
         }
-        [$cost, $tin, $tout] = CvReader::costOf($this->app, $msg->usage, $model, $priceIn, $priceOut);
+        [$cost, $tin, $tout] = CvReader::costOf($this->app, $msg->usage, $model, $priceIn, $priceOut, 1.0, 'kind_of_work', $t0);
         $this->count($cost);
         if ($msg->stopReason === 'refusal') {
             throw new \RuntimeException('Claude declined to read this CV.');
