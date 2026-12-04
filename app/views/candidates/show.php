@@ -190,7 +190,7 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
 <?php
 $canWrite = $c['email'] && !$c['do_not_contact'] && !$c['removal_requested_at'];
 // Tabs (audit UI 7.1): the long page split into Overview, Positions, Messages, History & details and CV.
-$hasMsgs = !empty($messages) || $canWrite;
+$hasMsgs = !empty($messages) || $canWrite || !empty($waChat['items']);
 $unreadMsgs = count(array_filter($messages ?? [], fn ($mm) => $mm['direction'] === 'in' && empty($mm['read_at'])));
 $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], 'positions' => ['Positions', 'briefcase'], 'messages' => [$hasMsgs ? 'Messages' : null, 'chat'],
     'history' => ['History & details', 'clipboard'], 'cv' => ['CV', 'file']], fn ($t) => $t[0] !== null);
@@ -200,72 +200,7 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
 <nav class="tabs" data-tabs data-default="<?= $report ? 'overview' : 'positions' ?>" aria-label="Candidate sections">
   <?php foreach ($tabs as $k => [$label, $ic]): ?><a href="#tab-<?= $k ?>" data-tab="<?= $k ?>"><?= icon($ic, 'sm') ?><?= e($label) ?><?= $k === 'positions' && $apps ? ' <span class="n">' . count($apps) . '</span>' : ($k === 'messages' && $unreadMsgs ? ' <span class="n">' . $unreadMsgs . ' new</span>' : '') ?></a><?php endforeach; ?>
 </nav>
-<?php
-if ($hasMsgs):
-  $lastIn = null;
-  foreach ($messages as $mm) { if ($mm['direction'] === 'in' && $mm['source'] === 'email') { $lastIn = $mm; break; } }
-  $replyId = (int) ($_GET['reply'] ?? 0);
-  $replyTo = $replyId ? (array_values(array_filter($messages, fn ($mm) => (int) $mm['id'] === $replyId && $mm['direction'] === 'in'))[0] ?? $lastIn) : $lastIn;
-  $draft = $_SESSION['message_draft'][(int) $c['id']] ?? null;
-  unset($_SESSION['message_draft'][(int) $c['id']]);
-  $subj = $draft['subject'] ?? ($replyTo && $replyTo['subject'] ? (preg_match('/^\s*re\s*:/i', $replyTo['subject']) ? $replyTo['subject'] : 'Re: ' . $replyTo['subject']) : '');
-  $stateLabel = ['sent' => 'sent', 'pending' => 'queued', 'held' => 'waiting under Emails', 'failed' => 'not delivered', 'cancelled' => 'cancelled'];
-?>
-  <div class="tab-panel" data-panel="messages" id="tab-messages">
-  <section class="card" id="messages">
-    <h2 style="margin-bottom:10px"><?= icon('chat') ?> Messages with the candidate</h2>
-    <?php if ($canWrite): ?>
-      <details class="compose" id="compose"<?= ($replyId || $draft || $lastIn) ? ' open' : '' ?>>
-        <summary class="btn ghost small"><?= icon('mail', 'sm') ?><?= $replyTo ? 'Reply' : 'Write to ' . e(\Eshcol\Ats\Services\Questionnaires::firstName($c) ?: 'them') ?></summary>
-        <form method="post" action="/candidates/<?= (int) $c['id'] ?>/messages" style="margin-top:10px" enctype="multipart/form-data"><?= csrf() ?>
-          <?php if ($replyTo): ?><input type="hidden" name="reply_to" value="<?= (int) $replyTo['id'] ?>"><p class="small muted" style="margin:0 0 6px">Replying to their message of <?= e(nice_date($replyTo['received_at'], true)) ?>; it is quoted under your words.</p><?php endif; ?>
-          <?php $msgTemplates = (new \Eshcol\Ats\Services\CandidateMessages(\Eshcol\Ats\App::get()))->templates($c); if ($msgTemplates): ?>
-          <div class="field"><label for="msg_template">Start from a template <span class="hint">optional</span></label>
-            <select id="msg_template" data-msg-template><option value="">Blank message</option>
-              <?php foreach ($msgTemplates as $i => $t): ?><option value="<?= $i ?>" data-subject="<?= e($t['subject']) ?>" data-body="<?= e($t['body']) ?>" data-docs="<?= e(implode(',', $t['docs'])) ?>" data-app="<?= (int) $t['app'] ?>"><?= e($t['label']) ?></option><?php endforeach; ?>
-            </select><span class="hint">Fills in the subject and message and ticks the files; change anything before you send.</span></div>
-          <?php if ($waNumber && !\Eshcol\Ats\Services\Contact::silenced($c) && empty($c['whatsapp_off'])): ?>
-          <div class="field" data-wa-also hidden><label style="font-weight:normal"><input type="checkbox" name="wa_also" value="1" checked> Also send it on WhatsApp, with the files as a link</label><input type="hidden" name="wa_app" value=""></div>
-          <?php endif; ?>
-          <?php endif; ?>
-          <div class="field"><label for="msg_subject">Subject</label><input type="text" id="msg_subject" name="subject" maxlength="200" value="<?= e($subj) ?>" placeholder="A message from Eshcol Global"></div>
-          <div class="field"><label for="msg_body">Message</label><textarea id="msg_body" name="body" rows="6" maxlength="5000" required placeholder="Dear <?= e(\Eshcol\Ats\Services\Questionnaires::firstName($c) ?: 'Candidate') ?>,"><?= e($draft['body'] ?? '') ?></textarea>
-            <span class="hint">Goes from <?= e((string) \Eshcol\Ats\App::get()->setting('mail_from_email', 'resume@eshcolglobal.com')) ?> to <?= e((new \Eshcol\Ats\Services\CandidateMessages(\Eshcol\Ats\App::get()))->replyAddress($replyTo ?: null, $c)) ?>, with your signature. Their answer comes back here.</span></div>
-          <div class="field">
-            <label>Attach <span class="hint">optional</span></label>
-            <?php foreach (($attachDocs ?? []) as $d): ?>
-              <label class="pub-opt" style="display:flex;gap:8px;align-items:center;margin:0 0 6px;font-weight:normal"><input type="checkbox" name="doc[]" value="<?= (int) $d['id'] ?>"> <span><?= icon('file', 'sm') ?> <?= e($d['label']) ?></span></label>
-            <?php endforeach; ?>
-            <label class="small muted" style="display:block;margin-top:<?= ($attachDocs ?? []) ? '6px' : '0' ?>">Or a file from your computer (PDF or Word, up to 10 MB): <input type="file" name="attachment" accept=".pdf,.doc,.docx"></label>
-          </div>
-          <p class="actions"><button class="btn small" type="submit"><?= icon('send', 'sm') ?>Send</button></p>
-        </form>
-      </details>
-    <?php elseif ($c['email']): ?>
-      <p class="small muted">They are marked do not contact (or asked us not to keep their details), so no messages can be sent.</p>
-    <?php endif; ?>
-    <?php if (!$messages): ?><p class="small muted" style="margin:10px 0 0">No messages yet.</p><?php endif; ?>
-    <?php foreach ($messages as $msg): $out = $msg['direction'] === 'out'; ?>
-      <div class="cand-msg<?= $out ? ' out' : '' ?><?= $msg['read_at'] ? '' : ' new' ?><?= $msg['removal'] === 'asked' ? ' removal' : '' ?>">
-        <p class="small muted" style="margin:0 0 4px"><?= $msg['read_at'] ? '' : '<span class="chip yes">new</span> ' ?><?= e(nice_date($msg['received_at'], true)) ?> ·
-          <?php if ($out): ?><b><?= $msg['source'] === 'whatsapp' && !$msg['sent_by_name'] ? 'You (from your phone)' : 'You' . ($msg['sent_by_name'] ? ' (' . e($msg['sent_by_name']) . ')' : '') ?></b> wrote<?= $msg['source'] === 'whatsapp' ? ' on WhatsApp' : '' ?><?= $msg['email_status'] ? ' · <span class="' . ($msg['email_status'] === 'failed' ? 'text-bad' : '') . '" title="' . e((string) $msg['last_error']) . '">' . e($stateLabel[$msg['email_status']] ?? $msg['email_status']) . '</span>' : '' ?><?= $msg['subject'] ? ' · &ldquo;' . e(mb_strimwidth($msg['subject'], 0, 80, '…')) . '&rdquo;' : '' ?>
-          <?php elseif ($msg['source'] === 'whatsapp'): ?><b>On WhatsApp</b><?php if ($canWrite): ?> · <a href="/whatsapp/<?= (int) $c['id'] ?>#bottom">Reply on WhatsApp</a><?php endif; ?>
-          <?php else: ?><?= $msg['source'] === 'form' ? 'On their application form' : 'By email' . ($msg['from_email'] ? ' from ' . e($msg['from_email']) : '') ?><?= $msg['subject'] && $msg['source'] === 'email' ? ' · &ldquo;' . e(mb_strimwidth($msg['subject'], 0, 80, '…')) . '&rdquo;' : '' ?>
-            <?php if ($canWrite && $msg['source'] === 'email'): ?> · <a href="/candidates/<?= (int) $c['id'] ?>?reply=<?= (int) $msg['id'] ?>#messages">Reply to this</a><?php endif; ?><?php endif; ?></p>
-        <div class="cand-msg-body"><?= nl2br(e($msg['body'])) ?></div>
-        <?php if (!empty($msg['attachments'])): ?><p class="small muted" style="margin:6px 0 0"><?php foreach ($msg['attachments'] as $an): ?><span class="chip"><?= icon('file', 'sm') ?> <?= e($an) ?></span> <?php endforeach; ?></p><?php endif; ?>
-        <?php if ($msg['removal'] === 'asked'): ?>
-          <form method="post" action="/messages/<?= (int) $msg['id'] ?>/removal" class="actions" style="margin-top:8px;align-items:center"><?= csrf() ?>
-            <span class="small"><b>This looks like a request to remove their details.</b></span>
-            <button class="btn small" type="submit" name="decision" value="confirm">Yes, they asked to be removed</button>
-            <button class="btn ghost small" type="submit" name="decision" value="dismiss">No, it isn't</button>
-          </form>
-        <?php elseif ($msg['removal'] === 'confirmed'): ?><p class="small" style="margin:6px 0 0"><span class="chip flag">Removal request confirmed</span></p><?php endif; ?>
-      </div>
-    <?php endforeach; ?>
-  </section>
-  </div>
-<?php endif; ?>
+<?php if ($hasMsgs) { include __DIR__ . '/messages.php'; } // Email and WhatsApp apart (4 Dec 2026) ?>
 <?php if ($report): $fitTone = ['strong' => 'yes', 'possible' => 'sand', 'weak' => '']; ?>
 <div class="tab-panel" data-panel="overview" id="tab-overview">
 <section class="card" id="report">

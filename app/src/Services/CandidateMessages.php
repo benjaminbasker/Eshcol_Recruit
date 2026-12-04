@@ -275,6 +275,58 @@ final class CandidateMessages
         return $rows;
     }
 
+    /**
+     * Email (and application-form) messages grouped into conversations by subject, newest conversation first, each
+     * conversation oldest message first (4 Dec 2026: the candidate's Messages tab reads like an inbox).
+     * @param list<array> $messages thread() rows, any order
+     * @return list<array{key: string, subject: string, items: list<array>, last: array, unread: int, last_in: ?array, form: bool}>
+     */
+    public static function conversations(array $messages): array
+    {
+        $groups = [];
+        foreach ($messages as $m) {
+            if (($m['source'] ?? '') === 'whatsapp') {
+                continue;
+            }
+            $subject = trim((string) ($m['subject'] ?? ''));
+            $key = ($m['source'] ?? '') === 'form' ? 'form' : 's:' . mb_strtolower(self::baseSubject($subject));
+            $groups[$key][] = $m;
+        }
+        $out = [];
+        foreach ($groups as $key => $items) {
+            usort($items, fn ($a, $b) => [(string) $a['received_at'], (int) $a['id']] <=> [(string) $b['received_at'], (int) $b['id']]);
+            $last = end($items);
+            $lastIn = null;
+            foreach (array_reverse($items) as $m) {
+                if ($m['direction'] === 'in' && ($m['source'] ?? '') === 'email') {
+                    $lastIn = $m;
+                    break;
+                }
+            }
+            $subject = '';
+            foreach ($items as $m) {
+                if (trim((string) ($m['subject'] ?? '')) !== '') {
+                    $subject = self::baseSubject((string) $m['subject']);
+                    break;
+                }
+            }
+            $out[] = ['key' => $key, 'subject' => $key === 'form' ? 'On their application form' : ($subject !== '' ? $subject : '(no subject)'), 'items' => $items, 'last' => $last,
+                'unread' => count(array_filter($items, fn ($m) => $m['direction'] === 'in' && empty($m['read_at']))), 'last_in' => $lastIn, 'form' => $key === 'form'];
+        }
+        usort($out, fn ($a, $b) => [(string) $b['last']['received_at'], (int) $b['last']['id']] <=> [(string) $a['last']['received_at'], (int) $a['last']['id']]);
+        return $out;
+    }
+
+    /** "Re: Fwd: Interview" -> "Interview". */
+    public static function baseSubject(string $s): string
+    {
+        $s = trim($s);
+        while (preg_match('/^(re|fw|fwd|aw)\s*(\[\d+\])?\s*:\s*/iu', $s, $mm)) {
+            $s = trim(mb_substr($s, mb_strlen($mm[0])));
+        }
+        return $s;
+    }
+
     /** SQL for one channel (1 Dec 2026: WhatsApp and email have their own inboxes). */
     public static function channelSql(string $channel, string $alias): string
     {

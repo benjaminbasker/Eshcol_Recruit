@@ -275,6 +275,7 @@ final class CandidateController extends Controller
             'skills' => array_column($skills, 'skill'), 'titles' => $titles, 'notes' => $notes, 'stages' => $stages,
             'screening' => $this->screening($id),
             'messages' => $this->messages($id),
+            'waChat' => (($W = new \Eshcol\Ats\Services\WaChat($this->app)) ? ['items' => $W->conversation($id), 'open' => $W->open($id), 'lastIn' => $W->lastIn($id)] : []),
             'attachDocs' => (new \Eshcol\Ats\Services\CandidateMessages($this->app))->attachableDocs($id),
             'workHistory' => (new \Eshcol\Ats\Services\AiReading($this->app))->history($id),
             'education' => (new \Eshcol\Ats\Services\AiReading($this->app))->education($id),

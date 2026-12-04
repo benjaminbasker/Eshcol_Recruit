@@ -41,6 +41,7 @@ final class WaInboxController extends Controller
             $_SESSION['wa_draft'][$id] = (string) ($_POST['text'] ?? '');
         }
         Http::flash($err ? 'error' : 'ok', $err ?? 'Sent on WhatsApp.');
-        Http::redirect("/whatsapp/$id#bottom");
+        // Sent from the WhatsApp part of their page (4 Dec 2026): back there.
+        Http::redirect(($_POST['from'] ?? '') === 'candidate' ? "/candidates/$id#tab-whatsapp" : "/whatsapp/$id#bottom");
     }
 }

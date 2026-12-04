@@ -182,5 +182,17 @@ try {
     $db->run('DELETE FROM candidates WHERE id = ?', [$cand]);
 }
 
+echo "\nThe candidate's Email part reads like an inbox (4 Dec 2026)\n";
+$mk = fn ($id, $dir, $src, $subj, $when, $read = true) => ['id' => $id, 'direction' => $dir, 'source' => $src, 'subject' => $subj, 'body' => "b$id", 'received_at' => $when, 'read_at' => $read ? $when : null];
+$conv = \Eshcol\Ats\Services\CandidateMessages::conversations([
+    $mk(1, 'out', 'email', 'Interview', '2026-12-02 09:00:00'), $mk(2, 'in', 'email', 'RE: Interview', '2026-12-02 11:00:00'),
+    $mk(3, 'in', 'email', 'Re: Fwd: Interview', '2026-12-04 18:00:00', false), $mk(4, 'out', 'email', 'Details form', '2026-11-29 10:00:00'),
+    $mk(5, 'in', 'form', null, '2026-12-01 10:00:00'), $mk(6, 'in', 'whatsapp', null, '2026-12-05 10:00:00', false)]);
+$check('one row per subject ("Re:"/"Fwd:" ignored), WhatsApp left out', count($conv) === 3 && $conv[0]['subject'] === 'Interview' && count($conv[0]['items']) === 3);
+$check('newest conversation first, oldest message first inside it', $conv[0]['last']['id'] === 3 && $conv[0]['items'][0]['id'] === 1 && $conv[2]['subject'] === 'Details form');
+$check('unread counted, and Reply goes to their latest email', $conv[0]['unread'] === 1 && $conv[0]['last_in']['id'] === 3);
+$check('a conversation with nothing from them has no reply target (Follow up instead)', $conv[2]['last_in'] === null);
+$check('the application form note is its own row', $conv[1]['form'] && $conv[1]['subject'] === 'On their application form');
+
 echo "\n$ok passed, $bad failed\n";
 exit($bad ? 1 : 0);
