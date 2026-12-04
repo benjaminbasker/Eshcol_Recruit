@@ -226,10 +226,24 @@ final class WaBridge
                 continue;
             }
             $st = strtolower(mb_substr((string) ($j['data']['status'] ?? ''), 0, 20));
-            $db->run('UPDATE whatsapp_queue SET dlr_status = ?, dlr_at = NOW(), last_error = ? WHERE id = ?', [$st ?: null, mb_substr(trim((string) ($j['data']['error_description'] ?? '')), 0, 500) ?: null, $r['id']]);
+            $db->run('UPDATE whatsapp_queue SET dlr_status = ?, dlr_at = NOW(), last_error = ? WHERE id = ?', [$st ?: null, mb_substr(trim((($c = trim((string) ($j['data']['error_code'] ?? ''))) !== '' && $c !== '0' ? "Error $c: " : '') . trim((string) ($j['data']['error_description'] ?? '')), ': '), 0, 500) ?: null, $r['id']]);
             $n++;
         }
         return $n ? "$n delivery reports" : '';
+    }
+
+    /**
+     * How the last month's messages fared, with WABridge's reason for each failure (4 Dec 2026: the WABridge panel's
+     * DLR reports show only messages sent from the panel, not these API sends, and its dashboard showed 60% delivered).
+     * @return array{results: list<array{result: string, n: int}>, reasons: list<array{reason: string, n: int}>, total: int}
+     */
+    public function deliverySummary(int $days = 30): array
+    {
+        $db = $this->app->db;
+        $where = "created_at >= NOW() - INTERVAL " . (int) $days . " DAY AND status NOT IN ('held','cancelled','outbox','queued')";
+        $results = $db->all("SELECT COALESCE(NULLIF(dlr_status, ''), status) AS result, COUNT(*) AS n FROM whatsapp_queue WHERE $where GROUP BY result ORDER BY n DESC");
+        $reasons = $db->all("SELECT last_error AS reason, COUNT(*) AS n FROM whatsapp_queue WHERE $where AND last_error IS NOT NULL AND last_error <> '' GROUP BY last_error ORDER BY n DESC LIMIT 12");
+        return ['results' => $results, 'reasons' => $reasons, 'total' => array_sum(array_map(fn ($r) => (int) $r['n'], $results))];
     }
 
     public function recent(int $limit = 30): array

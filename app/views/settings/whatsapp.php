@@ -85,6 +85,22 @@ foreach ($wa['templates'] as $t) {
   <?php endif; ?>
 </section>
 
+<?php $sum = $wa['summary'] ?? null; if ($sum && $sum['total']): ?>
+<section class="card" style="max-width:900px" id="delivery">
+  <h2>How the last 30 days' messages fared</h2>
+  <p class="muted small">From WABridge's delivery reports (the WABridge panel's own DLR reports leave out what Recruit sends). "sent" means it never reached the phone: off, not on WhatsApp, or held back by Meta.</p>
+  <table class="list compact"><thead><tr><th>Result</th><th>Messages</th><th>Share</th></tr></thead><tbody>
+    <?php foreach ($sum['results'] as $r): ?><tr><td class="small"><?= e((string) $r['result']) ?></td><td class="small"><?= (int) $r['n'] ?></td><td class="small"><?= round(100 * (int) $r['n'] / $sum['total']) ?>%</td></tr><?php endforeach; ?>
+  </tbody></table>
+  <?php if ($sum['reasons']): ?>
+  <h3>The reasons given</h3>
+  <table class="list compact"><thead><tr><th>Reason</th><th>Messages</th></tr></thead><tbody>
+    <?php foreach ($sum['reasons'] as $r): ?><tr><td class="small"><?= e((string) $r['reason']) ?></td><td class="small"><?= (int) $r['n'] ?></td></tr><?php endforeach; ?>
+  </tbody></table>
+  <?php else: ?><p class="small">No reasons recorded for the failures.</p><?php endif; ?>
+</section>
+<?php endif; ?>
+
 <?php if ($wa['recent']): ?>
 <section class="card" style="max-width:900px">
   <h2>Recent</h2>

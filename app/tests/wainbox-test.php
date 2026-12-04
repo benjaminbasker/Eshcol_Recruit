@@ -56,6 +56,12 @@ try {
     $I->record(json_encode(['entry' => [['changes' => [['value' => ['statuses' => [['id' => "zzmsg$tag", 'status' => 'read', 'recipient_id' => '91' . $digits]]]]]]]]));
     $check('updates the sent message', $db->col('SELECT dlr_status FROM whatsapp_queue WHERE id = ?', [$qid]) === 'read');
     $check('and stays out of the replies list', !array_filter($I->recent(50), fn ($x) => $x['kind'] === 'status' && (int) $x['candidate_id'] === $cand));
+    $I->record(json_encode(['entry' => [['changes' => [['value' => ['statuses' => [['id' => "zzmsg$tag", 'status' => 'failed', 'recipient_id' => '91' . $digits,
+        'errors' => [['code' => 131049, 'title' => 'This message was not delivered to maintain healthy ecosystem engagement.']]]]]]]]]]));
+    $q = $db->one('SELECT dlr_status, last_error FROM whatsapp_queue WHERE id = ?', [$qid]);
+    $check('a failure keeps Meta\'s reason ("Error 131049: ...")', $q['dlr_status'] === 'failed' && str_starts_with((string) $q['last_error'], 'Error 131049: This message was not delivered'));
+    $sum = (new \Eshcol\Ats\Services\WaBridge($app))->deliverySummary(30);
+    $check('the 30-day summary counts it, with the reason', in_array('failed', array_column($sum['results'], 'result'), true) && array_filter($sum['reasons'], fn ($r) => str_starts_with((string) $r['reason'], 'Error 131049')));
 
     echo "WABridge's own shape (their sample, 30 Nov 2026: one entry, no \"entry\" list, their message_id alongside)\n";
     $db->run("UPDATE whatsapp_queue SET dlr_status = NULL, message_id = ? WHERE id = ?", ["8624$tag", $qid]);

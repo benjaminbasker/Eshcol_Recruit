@@ -64,8 +64,8 @@ final class WaInbox
             $n++;
             if ($it['kind'] === 'status' && $body && ($it['id'] !== null || !empty($it['ref']))) {
                 // Matched by Meta's wamid or by WABridge's own id (which is what we keep from createmessage).
-                $db->run('UPDATE whatsapp_queue SET dlr_status = ?, dlr_at = NOW() WHERE message_id IN (?, ?)',
-                    [mb_substr(strtolower($body), 0, 20), (string) ($it['id'] ?? ''), (string) ($it['ref'] ?? '')]);
+                $db->run('UPDATE whatsapp_queue SET dlr_status = ?, dlr_at = NOW(), last_error = COALESCE(?, last_error) WHERE message_id IN (?, ?)',
+                    [mb_substr(strtolower($body), 0, 20), !empty($it['error']) ? mb_substr((string) $it['error'], 0, 500) : null, (string) ($it['id'] ?? ''), (string) ($it['ref'] ?? '')]);
             }
             if ($cand && in_array($it['kind'], ['text', 'button'], true) && in_array(strtolower(trim((string) $body, " .!\t\n")), self::STOP, true)) {
                 $db->run('UPDATE candidates SET whatsapp_off = 1 WHERE id = ?', [$cand]);
@@ -117,7 +117,10 @@ final class WaInbox
                     $out[] = $this->message($m);
                 }
                 foreach ((array) ($v['statuses'] ?? []) as $s) {
-                    $out[] = ['kind' => 'status', 'from' => $s['recipient_id'] ?? null, 'body' => isset($s['status']) ? (string) $s['status'] : null, 'id' => $s['id'] ?? null, 'ref' => $ref];
+                    // Meta gives the reason for a failure in errors[] (4 Dec 2026: e.g. 131049, held back by Meta's per-person limit).
+                    $e = (array) ($s['errors'][0] ?? []);
+                    $why = $e ? trim((isset($e['code']) ? 'Error ' . $e['code'] . ': ' : '') . (string) ($e['error_data']['details'] ?? $e['message'] ?? $e['title'] ?? ''), ': ') : null;
+                    $out[] = ['kind' => 'status', 'from' => $s['recipient_id'] ?? null, 'body' => isset($s['status']) ? (string) $s['status'] : null, 'id' => $s['id'] ?? null, 'ref' => $ref, 'error' => $why ?: null];
                 }
             }
         }
