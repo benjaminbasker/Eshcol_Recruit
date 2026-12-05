@@ -33,6 +33,8 @@ final class Questionnaires
     /** Asked on every role: distance to work is a common reason people drop out. */
     public const ALWAYS = ['experience', 'location', 'locality', 'relocate'];
     /** Salary and notice: asked once, not again within 30 days once the candidate has told us. */
+    /** The highest salary answer taken as real, in lakhs; anything above is a typing slip (5 Dec 2026). */
+    public const SALARY_MAX_LPA = 99;
     private const PERSONAL = ['ctc_current' => 'ctc_current_lpa', 'ctc_expected' => 'ctc_expected_lpa', 'ctc_min' => 'ctc_min_lpa', 'notice' => 'notice_days'];
     /** Part 1 "Check your details": answer key => candidate column. Email and mobile are handled apart (they wait for approval). */
     private const DETAILS = ['full_name' => 'full_name', 'linkedin' => 'linkedin_url', 'location' => 'location', 'locality' => 'locality', 'current_company' => 'current_company',
@@ -530,8 +532,10 @@ final class Questionnaires
             if ($qq['kind'] === 'number') {
                 $v = str_replace([',', '₹', ' '], ['.', '', ''], mb_strtolower($v));
                 $v = preg_replace('/(lakhs?|lpa|lac|per annum|pa)$/', '', $v);
-                if (!is_numeric($v) || (float) $v < 0 || (float) $v > 500) {
-                    $errors[$qq['key']] = 'Please enter a number of lakhs per annum, for example 4.5.';
+                // Salaries in lakhs: 100 or more is a slip (5 Dec 2026: "400" for 4 LPA was read as 400 LPA and rejected).
+                $cap = str_starts_with((string) $qq['key'], 'ctc_') ? self::SALARY_MAX_LPA : 500;
+                if (!is_numeric($v) || (float) $v < 0 || (float) $v > $cap) {
+                    $errors[$qq['key']] = 'Please enter a number of lakhs per annum, for example 4.5' . ($cap < 500 && is_numeric($v) ? ' (for ₹4,00,000 a year, enter 4)' : '') . '.';
                     continue;
                 }
                 $v = (string) round((float) $v, 2);

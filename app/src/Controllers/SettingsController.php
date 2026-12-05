@@ -566,6 +566,10 @@ final class SettingsController extends Controller
                 }
             }
         }
-        $this->view('settings/errors', ['title' => 'Recent errors', 'entries' => $entries]);
+        // Text columns not stored as utf8mb4 (5 Dec 2026: applications.fit_note was latin1 on live and the database search
+        // failed on a note with a non-Latin character). Listed so each can be converted by an update.
+        $latin = $this->db->all("SELECT TABLE_NAME AS t, COLUMN_NAME AS c, COLLATION_NAME AS k FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND COLLATION_NAME IS NOT NULL AND COLLATION_NAME NOT LIKE 'utf8mb4%' ORDER BY TABLE_NAME, ORDINAL_POSITION");
+        $this->view('settings/errors', ['title' => 'Recent errors', 'entries' => $entries, 'latin' => $latin]);
     }
 }

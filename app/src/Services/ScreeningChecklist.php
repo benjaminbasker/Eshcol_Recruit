@@ -166,6 +166,12 @@ final class ScreeningChecklist
         if ($exp === null || $exp === '' || (float) $exp <= 0) {
             return self::line('salary', 'Expected salary', self::UNKNOWN, 'Not known; the budget is up to ' . lpa($budget) . '.');
         }
+        // 100 LPA or more is a typing slip ("400" for 4 LPA, 5 Dec 2026): to check, never a reason to turn someone down.
+        foreach ([$exp, $cand['ctc_min_lpa'] ?? null] as $v) {
+            if ($v !== null && $v !== '' && (float) $v > Questionnaires::SALARY_MAX_LPA) {
+                return self::line('salary', 'Expected salary', self::CHECK, lpa((float) $v) . ' looks like a typing slip (lakhs per annum); ask them. The budget is up to ' . lpa($budget) . '.');
+            }
+        }
         $e = (float) $exp;
         $min = $cand['ctc_min_lpa'] ?? null;
         // The lowest they would take counts, with 20% leeway over the budget (Benjamin, 4 Dec 2026): above the budget is to check, not a miss.

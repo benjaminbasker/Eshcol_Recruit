@@ -160,6 +160,14 @@ $h->whatsAppDetailsReminders(10);
 $check('with the final email: the second WhatsApp', $waN() === 2);
 $check('B10: nothing declined, nothing retried', $h->retryDeclined() === '');
 
+echo "\nSalary typing slips (5 Dec 2026)\n";
+$slip = ScreeningChecklist::salaryLine(['ctc_expected_lpa' => 400, 'ctc_min_lpa' => null], 4.2);
+$check('"400" LPA is a slip to check, never a miss', $slip['state'] === ScreeningChecklist::CHECK && str_contains($slip['text'], 'typing slip'), json_encode($slip));
+$check('a real 7.25 LPA against 4.2 is still a miss', ScreeningChecklist::salaryLine(['ctc_expected_lpa' => 7.25, 'ctc_min_lpa' => null], 4.2)['state'] === ScreeningChecklist::MISS);
+$typo = $person('Typo', ['ctc_expected_lpa' => 400, 'notice_days' => 15]);
+$aTypo = $apply($typo, $roleB);
+$check('…so the application is left for you, not turned down', $review->decide($aTypo, []) === null && $stageOf($aTypo) === $first);
+
 echo "\nB4 Interview-time reminders\n";
 $token = 'zz' . bin2hex(random_bytes(8));
 $db->insert('interview_slots', ['role_id' => $roleB, 'round' => 1, 'kind' => 'phone', 'starts_at' => date('Y-m-d 11:00:00', strtotime('+3 days')), 'duration_min' => 30, 'source' => 'you']);
