@@ -34,6 +34,8 @@ final class FieldInventory
     public const CHECK_CVS = 600;
     public const REFRESH_AFTER_CVS = 100;
     public const MAX_FILES = 4;
+    /** Room for Claude's pick of sectors and qualifications: 500 was cut short on live (5 Dec 2026); only what is used is paid for. */
+    public const PICK_TOKENS = 2000;
     public const MIN_FIELD_CVS = 10;
     private const FILE_CHARS = 18000;
     private const CV_CHARS = 2200;
@@ -88,7 +90,7 @@ final class FieldInventory
         return (int) $this->app->db->col('SELECT COUNT(DISTINCT candidate_id) FROM candidate_categories WHERE is_current = 1 AND function_code = ?', [$code]);
     }
 
-    /** Fields to build tonight: in use and never built, or 100 more CVs since the last build. */
+    /** Fields to build tonight: in use and never built, 100 more CVs since the last build, or the official files failed last time (tried again next night). */
     public function due(): array
     {
         $out = [];
@@ -96,7 +98,9 @@ final class FieldInventory
             $run = $this->app->db->one('SELECT * FROM field_inventory_runs WHERE function_code = ?', [$code]);
             $n = $this->cvsInField($code);
             if (!$run || ($run['status'] !== 'done' && strtotime((string) $run['last_run_at']) < time() - 6 * 86400)
-                || ($run['status'] === 'done' && $n >= (int) $run['cvs_in_field'] + self::REFRESH_AFTER_CVS)) {
+                || ($run['status'] === 'done' && $n >= (int) $run['cvs_in_field'] + self::REFRESH_AFTER_CVS)
+                || ($run['status'] === 'done' && (int) $run['nqr_files'] === 0 && str_contains((string) $run['message'], 'Official files:')
+                    && strtotime((string) $run['last_run_at']) < time() - 20 * 3600)) {
                 $out[$code] = $name;
             }
         }
@@ -280,8 +284,8 @@ final class FieldInventory
         $hint = (string) $db->col('SELECT hint FROM functions WHERE code = ?', [$code]);
         $pickS = $this->ask('nqr_sectors', "Field: $name ($hint)\nPositions in this field: " . implode('; ', $titles)
             . "\n\nSectors of India's National Qualifications Register (id: name):\n" . implode("\n", array_map(fn ($k, $v) => "$k: $v", array_keys($sectors), $sectors))
-            . "\n\nPick the 1 to 3 sectors whose qualifications best describe the skills of people in these positions.",
-            ['type' => 'object', 'properties' => ['ids' => ['type' => 'array', 'items' => ['type' => 'integer']]], 'required' => ['ids'], 'additionalProperties' => false], 500);
+            . "\n\nPick the 1 to 3 sectors whose qualifications best describe the skills of people in these positions. Answer with their ids only, at most 3.",
+            ['type' => 'object', 'properties' => ['ids' => ['type' => 'array', 'items' => ['type' => 'integer']]], 'required' => ['ids'], 'additionalProperties' => false], self::PICK_TOKENS);
         $quals = [];
         foreach (array_slice(array_values(array_filter((array) ($pickS['ids'] ?? []), fn ($i) => isset($sectors[(int) $i]))), 0, 3) as $sid) {
             foreach ($this->sectorQualifications((int) $sid) as $qid => $q) {
@@ -293,8 +297,8 @@ final class FieldInventory
         }
         $pickQ = $this->ask('nqr_qualifications', "Field: $name ($hint)\nPositions in this field: " . implode('; ', $titles)
             . "\n\nQualifications (id: title, NSQF level, sector):\n" . implode("\n", array_map(fn ($k, $q) => "$k: {$q['title']}, level " . ($q['level'] ?? '?') . ", {$q['sector']}", array_keys($quals), $quals))
-            . "\n\nPick up to " . self::MAX_FILES . " qualifications whose skills are closest to these positions (the work itself, at a similar level). None if nothing fits.",
-            ['type' => 'object', 'properties' => ['ids' => ['type' => 'array', 'items' => ['type' => 'integer']]], 'required' => ['ids'], 'additionalProperties' => false], 500);
+            . "\n\nPick up to " . self::MAX_FILES . " qualifications whose skills are closest to these positions (the work itself, at a similar level). None if nothing fits. Answer with their ids only, at most " . self::MAX_FILES . ".",
+            ['type' => 'object', 'properties' => ['ids' => ['type' => 'array', 'items' => ['type' => 'integer']]], 'required' => ['ids'], 'additionalProperties' => false], self::PICK_TOKENS);
         $out = [];
         foreach (array_slice(array_values(array_filter((array) ($pickQ['ids'] ?? []), fn ($i) => isset($quals[(int) $i]))), 0, self::MAX_FILES) as $qid) {
             $q = $quals[(int) $qid];

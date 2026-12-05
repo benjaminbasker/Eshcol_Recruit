@@ -142,6 +142,15 @@ $check('not due again until 100 more CVs', !isset($fi->due()['ZZT']));
 $calls = [];
 $fi->build('ZZT');
 $check('a rebuild uses the kept file, no download again', !array_filter($calls, fn ($u) => str_ends_with($u, '.pdf')));
+// Live, 5 Dec 2026: Claude's pick of sectors was cut short, so a field was built with 0 official files. It is tried again the next night.
+$keep = $db->one("SELECT nqr_files, message, last_run_at FROM field_inventory_runs WHERE function_code = 'ZZT'");
+$db->run("UPDATE field_inventory_runs SET nqr_files = 0, message = '0 official file(s). Official files: The answer was cut short.', last_run_at = ? WHERE function_code = 'ZZT'", [date('Y-m-d H:i:s', time() - 21 * 3600)]);
+$check('official files failed last night: built again tonight', isset($fi->due()['ZZT']));
+$db->run("UPDATE field_inventory_runs SET last_run_at = NOW() WHERE function_code = 'ZZT'");
+$check('but not again within the same night', !isset($fi->due()['ZZT']));
+$db->run("UPDATE field_inventory_runs SET nqr_files = 0, message = '0 official file(s).', last_run_at = ? WHERE function_code = 'ZZT'", [date('Y-m-d H:i:s', time() - 21 * 3600)]);
+$check('no official file fits (no error): not built again', !isset($fi->due()['ZZT']));
+$db->run("UPDATE field_inventory_runs SET nqr_files = ?, message = ?, last_run_at = ? WHERE function_code = 'ZZT'", [$keep['nqr_files'], $keep['message'], $keep['last_run_at']]);
 
 echo "New positions take their words from the inventory\n";
 FI::forget();
