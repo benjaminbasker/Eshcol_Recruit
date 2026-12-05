@@ -1408,3 +1408,23 @@ body.public { background: var(--bg); }
 .req-list li { margin: 0 0 6px; }
 .req-words { display: block; margin: 2px 0 0 4px; }
 .req-words summary { cursor: pointer; }
+/* The client agreement (5 Dec 2026): the text as the client reads it, on your preview and on their page. */
+.agr{font-size:15px;line-height:1.6;color:var(--ink,#2A2238);max-width:780px}
+.agr .agr-title{font-size:20px;letter-spacing:.06em;text-align:center;margin:4px 0 18px;color:#320A67}
+.agr h2{font-size:16px;margin:20px 0 6px;color:#320A67}
+.agr p{margin:0 0 9px}
+.agr .cl{padding-left:2.6em;text-indent:-2.6em}
+.agr .cl .n{display:inline-block;width:2.6em;text-indent:0;font-weight:600;color:#573A73}
+.agr .sigs{width:100%;border-collapse:collapse;margin-top:12px}
+.agr .sigs td{width:50%;vertical-align:top;padding:0 18px 0 0}
+.agr .sigs .for{font-weight:700}
+.agr .sigs .line{border-bottom:1px solid #9A90AB;height:28px;margin-bottom:8px}
+.agr .sigs p{margin:0 0 3px}
+.agr .sched{text-align:center;margin-top:26px}
+.agr .schedule{width:100%;border-collapse:collapse;margin-top:8px}
+.agr .schedule td{border:1px solid #DCD3E8;padding:8px 10px;vertical-align:top}
+.agr .schedule .k{width:34%;background:#F4EFFB;font-weight:700;color:#320A67}
+.agr-box{border:1px solid #E7E2EF;border-radius:10px;padding:18px 22px;background:#fff;max-height:none}
+@media (max-width:640px){.agr .sigs td{display:block;width:auto;padding:0 0 14px}.agr .cl{padding-left:0;text-indent:0}.agr .cl .n{width:auto;margin-right:.4em}}
+/* Inside the agreement's own text, headings read as in the PDF (no gold band): it is a legal document, not a page. */
+.page .agr h1, .page .agr h2, .pub-main .agr h1, .pub-main .agr h2 { background: none; padding: 0; border-radius: 0; }

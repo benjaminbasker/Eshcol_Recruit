@@ -150,6 +150,8 @@ $lead = (int) $db->col('SELECT id FROM questionnaires WHERE application_id = ? A
 $waN = fn () => (int) $db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE related_type = 'details_reminder' AND related_id = ?", [$lead]);
 $h->whatsAppDetailsReminders(10);
 $check('before the day-2 email reminder: no WhatsApp', $waN() === 0);
+$ageWa = fn () => $db->run('UPDATE whatsapp_queue SET created_at = NOW() - INTERVAL 21 HOUR WHERE candidate_id = ?', [$dbAdd]); // a day between steps
+$ageWa();
 $db->run('UPDATE questionnaires SET reminded_at = NOW(), expires_at = NOW() + INTERVAL 10 DAY WHERE id = ?', [$lead]);
 $h->whatsAppDetailsReminders(10);
 $check('with the day-2 email reminder: one WhatsApp, their own link', $waN() === 1);
@@ -157,7 +159,26 @@ $h->whatsAppDetailsReminders(10);
 $check('not twice for the same reminder', $waN() === 1);
 $db->run('UPDATE questionnaires SET final_at = NOW() WHERE id = ?', [$lead]);
 $h->whatsAppDetailsReminders(10);
-$check('with the final email: the second WhatsApp', $waN() === 2);
+$check('never two details WhatsApps within a day', $waN() === 1);
+$ageWa();
+$h->whatsAppDetailsReminders(10);
+$check('with the final email, a day on: the second WhatsApp', $waN() === 2);
+// 5 Dec 2026 (Hashar Basha): reminders emailed days ago are not caught up; nor anyone who has given their details.
+$late = $person('Late', []);
+$aLate = $apply($late, $roleB, 'database');
+$db->run('UPDATE whatsapp_queue SET created_at = NOW() - INTERVAL 30 DAY WHERE candidate_id = ?', [$late]);
+$db->run('UPDATE questionnaires SET created_at = NOW() - INTERVAL 40 DAY WHERE candidate_id = ?', [$late]);
+$h->askDatabaseAdds(10);
+$qLate = (int) $db->col('SELECT id FROM questionnaires WHERE application_id = ? AND parent_id IS NULL ORDER BY id DESC LIMIT 1', [$aLate]);
+$db->run('UPDATE whatsapp_queue SET created_at = NOW() - INTERVAL 30 DAY WHERE candidate_id = ?', [$late]);
+$lateN = fn () => (int) $db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE related_type = 'details_reminder' AND related_id = ?", [$qLate]);
+$db->run('UPDATE questionnaires SET reminded_at = NOW() - INTERVAL 4 DAY, final_at = NOW() - INTERVAL 2 DAY, expires_at = NOW() + INTERVAL 5 DAY WHERE id = ?', [$qLate]);
+$h->whatsAppDetailsReminders(10);
+$check('email reminders sent days ago: no WhatsApp catch-up', $qLate > 0 && $lateN() === 0);
+$db->run('UPDATE questionnaires SET final_at = NOW() WHERE id = ?', [$qLate]);
+$db->run('UPDATE candidates SET ctc_expected_lpa = 4, notice_days = 30 WHERE id = ?', [$late]);
+$h->whatsAppDetailsReminders(10);
+$check('salary and notice already given: no reminder', $lateN() === 0);
 $check('B10: nothing declined, nothing retried', $h->retryDeclined() === '');
 
 echo "\nSalary typing slips (5 Dec 2026)\n";
@@ -167,6 +188,13 @@ $check('a real 7.25 LPA against 4.2 is still a miss', ScreeningChecklist::salary
 $typo = $person('Typo', ['ctc_expected_lpa' => 400, 'notice_days' => 15]);
 $aTypo = $apply($typo, $roleB);
 $check('…so the application is left for you, not turned down', $review->decide($aTypo, []) === null && $stageOf($aTypo) === $first);
+
+echo "\nQuestions on the application form: answered by any email after them (5 Dec 2026)\n";
+$q1 = ['id' => 1, 'direction' => 'in', 'source' => 'form', 'subject' => null, 'body' => 'Do you provide accommodation?', 'received_at' => '2026-12-05 18:05:00', 'read_at' => '2026-12-05 18:10:00'];
+$toAnswer = fn (array $msgs) => array_column(CandidateMessages::conversations($msgs), 'to_answer', 'key')['form'] ?? null;
+$check('a question nobody has answered is "to answer"', $toAnswer([$q1]) === true);
+$check('an email of ours after it, on any subject, answers it', $toAnswer([$q1, ['id' => 2, 'direction' => 'out', 'source' => 'email', 'subject' => 'On the application form: Admin & HR Executive', 'body' => 'No.', 'received_at' => '2026-12-05 18:30:00', 'read_at' => null]]) === false);
+$check('an email of ours from before the question does not', $toAnswer([$q1, ['id' => 3, 'direction' => 'out', 'source' => 'email', 'subject' => 'Thank you', 'body' => 'Hi', 'received_at' => '2026-12-05 09:00:00', 'read_at' => null]]) === true);
 
 echo "\nB4 Interview-time reminders\n";
 $token = 'zz' . bin2hex(random_bytes(8));
@@ -212,6 +240,44 @@ $check('no times on the position: nobody invited', $h->interviewInvites(10) === 
 $db->insert('interview_slots', ['role_id' => $roleB, 'round' => 1, 'kind' => 'phone', 'starts_at' => date('Y-m-d 15:00:00', strtotime('+4 days')), 'duration_min' => 30, 'source' => 'client']);
 $h->interviewInvites(10);
 $check('times added later: invited at the next run', count($ivOf($aLater)) === 1);
+
+echo "\nScreening vs you (5 Dec 2026)\n";
+[$revOf, $revRows] = $review->reversals(date('Y-m-d'), date('Y-m-d'));
+$mine = array_filter($revRows, fn ($x) => in_array((int) $x['application_id'], [$aGood, $aDear], true));
+$check('decisions nobody changed are counted as kept', $revOf >= 2 && !$mine);
+$uidOwner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' AND is_active = 1 ORDER BY id LIMIT 1");
+$failStage = (int) \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::NOT_SUITABLE);
+$db->insert('stage_history', ['application_id' => $aGood, 'from_stage_id' => $second, 'to_stage_id' => $failStage, 'user_id' => $uidOwner, 'note' => 'Not the right background', 'created_at' => date('Y-m-d H:i:s', time() + 5)]);
+$db->insert('stage_history', ['application_id' => $aDear, 'from_stage_id' => $failStage, 'to_stage_id' => $first, 'user_id' => $uidOwner, 'note' => 'Brought back', 'created_at' => date('Y-m-d H:i:s', time() + 5)]);
+[, $revRows] = $review->reversals(date('Y-m-d'), date('Y-m-d'));
+$byApp = array_column($revRows, null, 'application_id');
+$check('one Recruit approved and you turned down is listed', ($byApp[$aGood]['recruit'] ?? '') === 'approved' && ($byApp[$aGood]['now'] ?? '') !== '');
+$check('one Recruit turned down and you brought back is listed', ($byApp[$aDear]['recruit'] ?? '') === 'not suitable');
+
+echo "\nC2 Recruit's shortlist for you\n";
+$review = (int) \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::REVIEW);
+$roleP = $mkRole($otherClient, 'Zz Auto Picks');
+$atReview = function (string $name, array $f) use ($person, $apply, $db, $roleP, $review): int {
+    $a = $apply($person($name, array_diff_key($f, ['_score' => 1])), $roleP);
+    $db->run('UPDATE applications SET stage_id = ?, score = ? WHERE id = ?', [$review, $f['_score'] ?? 70, $a]);
+    return $a;
+};
+$pBest = $atReview('Best', ['ctc_min_lpa' => 4.0, 'ctc_expected_lpa' => 4.5, 'notice_days' => 15, '_score' => 90]);
+$pGood = $atReview('Good2', ['ctc_min_lpa' => 4.0, 'ctc_expected_lpa' => 4.5, 'notice_days' => 15, '_score' => 60]);
+$pDear = $atReview('Dear2', ['ctc_min_lpa' => 9.0, 'ctc_expected_lpa' => 9.5, 'notice_days' => 15, '_score' => 95]);
+$pSent = $atReview('Sent2', ['ctc_min_lpa' => 4.0, 'ctc_expected_lpa' => 4.5, 'notice_days' => 15, '_score' => 99]);
+$slP = $db->insert('shortlists', ['role_id' => $roleP, 'token_hash' => hash('sha256', "zzp$tag"), 'token_enc' => 'x', 'to_email' => "c.$tag@clients.test", 'expires_at' => date('Y-m-d H:i:s', strtotime('+7 days'))]);
+$db->insert('shortlist_items', ['shortlist_id' => $slP, 'application_id' => $pSent, 'profile' => '{}']);
+\Eshcol\Ats\Services\RecruitShortlist::forget();
+$picks = (new \Eshcol\Ats\Services\RecruitShortlist($app))->picks($roleP);
+$ids = array_column($picks, 'application_id');
+$check('approved, nothing missing: picked, best score first', $ids === [$pBest, $pGood], json_encode($ids));
+$check('a miss on the checklist (salary far over budget): not picked, whatever the score', !in_array($pDear, $ids, true));
+$check('already sent to the client once: not picked again', !in_array($pSent, $ids, true));
+$check('each pick says why', str_starts_with($picks[0]['why'] ?? '', 'Meets '));
+$check('three per opening, at least 3, at most 10', \Eshcol\Ats\Services\RecruitShortlist::size(['positions' => 1]) === 3 && \Eshcol\Ats\Services\RecruitShortlist::size(['positions' => 5]) === 10);
+$check('nothing is sent to anyone by picking', !$db->col('SELECT 1 FROM email_queue WHERE candidate_id IN (SELECT candidate_id FROM applications WHERE id IN (?, ?))', [$pBest, $pGood]));
+$db->run('DELETE FROM shortlists WHERE id = ?', [$slP]);
 
 // Tidy up.
 $db->run('DELETE FROM interviews WHERE application_id IN (?, ?, ?, ?)', [$aGood, $aPicked, $aHeld, $aLater]);

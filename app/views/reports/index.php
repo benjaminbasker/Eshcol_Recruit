@@ -129,6 +129,17 @@ $top = max(1, (int) ($funnel[0]['n'] ?? 0));
     <p class="small muted" style="margin:0">None in this period.</p>
   <?php else: $ap = count(array_filter($autoReview, fn ($x) => str_contains((string) $x['note'], 'nothing flagged'))); ?>
     <p style="margin:0 0 8px"><b><?= $ap ?></b> approved · <b><?= count($autoReview) - $ap ?></b> not suitable</p>
+    <?php // Screening vs you (5 Dec 2026): how often a decision of Recruit's was changed by hand afterwards.
+      [$revOf, $revRows] = $reversals ?? [0, []]; ?>
+    <div class="card sand" style="margin:0 0 10px" id="screening-vs-you">
+      <p style="margin:0"><b>Screening vs you:</b> <?= $revOf ? 'you kept <b>' . ($revOf - count($revRows)) . ' of ' . $revOf . '</b> of Recruit\'s decisions' . ($revRows ? ' and changed <b>' . count($revRows) . '</b>' : '') . '.' : 'nothing to compare yet.' ?></p>
+      <?php if ($revRows): ?>
+        <ul class="small" style="margin:6px 0 0;padding-left:18px"><?php foreach (array_slice($revRows, 0, 30) as $x): ?>
+          <li><a href="/candidates/<?= (int) $x['candidate_id'] ?>#app-<?= (int) $x['application_id'] ?>"><?= e($x['full_name']) ?></a> · <?= e($x['title']) ?>: Recruit <b><?= e($x['recruit']) ?></b>, now <b><?= e($x['now']) ?></b><?= $x['by'] !== '' ? ' (' . e($x['by']) . ')' : '' ?><?= $x['changed_note'] !== '' ? ' <span class="muted">· ' . e(mb_strimwidth($x['changed_note'], 0, 90, '…')) . '</span>' : '' ?></li>
+        <?php endforeach; ?></ul>
+        <p class="small muted" style="margin:6px 0 0">If the same reason keeps coming up here, tell me and the rule can be changed.</p>
+      <?php endif; ?>
+    </div>
     <div class="table-wrap"><table class="list compact">
       <thead><tr><th>When</th><th>Candidate</th><th>Position</th><th>Decision</th></tr></thead>
       <tbody><?php foreach (array_slice($autoReview, 0, 100) as $x): ?>

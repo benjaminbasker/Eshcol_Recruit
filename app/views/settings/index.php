@@ -305,7 +305,7 @@
 <section class="card" id="dictionary">
   <h2>Skills dictionary</h2>
   <p class="small muted">How the app recognises skills, qualifications and places in CVs: <?= array_sum($areas) ?> skills and qualifications in <?= count($areas) ?> areas, plus places and job titles. Each line is one name with every way people write it. When the app misses something, add it here.</p>
-  <p class="small" style="margin-top:-4px"><a class="btn small<?= $newWords ? '' : ' ghost' ?>" href="/settings/new-words">New words from CVs<?= $newWords ? ' (' . (int) $newWords . ')' : '' ?></a>
+  <p class="small" style="margin-top:-4px"><a class="btn small<?= $newWords ? '' : ' ghost' ?>" href="/settings/new-words">New words from CVs<?= $newWords ? ' (' . (int) $newWords . ')' : '' ?></a> <a class="btn small ghost" href="/settings/skills-inventory">Skills inventory</a>
     <span class="muted">Job titles and software Claude found in CVs that the dictionary doesn't know yet: add them, or ignore.</span></p>
   <?php if ($onet['titles'] || $onet['software']): ?>
     <p class="small muted">Also <?= number_format($onet['titles']) ?> job titles and <?= number_format($onet['software']) ?> software names from O*NET, for engineering, plant and construction, HR, admin, procurement, quality, IT, finance and sales. They show when you search. <span title="Includes information from the O*NET 30.3 Database by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under the CC BY 4.0 licence. O*NET® is a trademark of USDOL/ETA. Eshcol has selected and modified part of this information; USDOL/ETA has not approved, endorsed or tested these modifications.">Credit: O*NET 30.3 Database, USDOL/ETA, CC BY 4.0.</span></p>

@@ -300,6 +300,31 @@ final class RoleController extends Controller
         Http::redirect("/roles/$id#looking-for");
     }
 
+    /**
+     * Recruit's shortlist for you (audit C2): the ticked picks move to Shortlisted, ready for "Send to client". Only
+     * current picks can be moved this way; nobody is messaged.
+     */
+    public function recruitPicks(int $id): never
+    {
+        $this->role($id);
+        $ticked = array_map('intval', (array) ($_POST['apps'] ?? []));
+        $picks = array_column((new \Eshcol\Ats\Services\RecruitShortlist($this->app))->picks($id), null, 'application_id');
+        $to = \Eshcol\Ats\Services\Stages::id($this->app, \Eshcol\Ats\Services\Stages::SHORTLISTED);
+        $mover = new \Eshcol\Ats\Services\StageMover($this->app);
+        $n = 0;
+        foreach ($ticked as $appId) {
+            if (!$to || !isset($picks[$appId])) {
+                continue;
+            }
+            $a = $this->db->one('SELECT * FROM applications WHERE id = ?', [$appId]);
+            $mover->move($a, $to, "From Recruit's shortlist", (int) Auth::user()['id'], (Auth::user()['role'] ?? '') === 'owner');
+            $n++;
+        }
+        Http::flash($n ? 'ok' : 'info', $n ? "$n moved to Shortlisted. Send them to the client from the Shortlisted panel when you are ready." : 'Nobody was ticked.');
+        $back = (string) ($_POST['back'] ?? '');
+        Http::redirect(preg_match('#^/(?![/\\])[^\s]*$#', $back) ? $back : "/roles/$id?who=short#tab-pipeline");
+    }
+
     /** Candidates already on file who fit this role, best first. */
     public function matches(int $id): never
     {

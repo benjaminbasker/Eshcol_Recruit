@@ -35,6 +35,15 @@
     <?php endif; ?>
   </section>
   <aside>
+    <?php if ($agreements !== null): $history = $agreements; $inForce = array_values(array_filter($agreements, fn ($h) => in_array($h['status'], ['accepted', 'signed'], true)))[0] ?? null; ?>
+    <div class="card" id="agreement">
+      <h3>Agreement <span class="small muted">only you see this</span></h3>
+      <?php if ($inForce): ?><p class="small" style="margin:0 0 8px"><span class="chip yes">In force</span> <?= $inForce['status'] === 'accepted' ? 'accepted online by ' . e($inForce['accepted_name']) . ' on ' . e(nice_date($inForce['accepted_at'])) : 'signed copy, ' . e(nice_date($inForce['accepted_at'])) ?></p>
+      <?php elseif (!$agreements): ?><p class="small muted" style="margin:0 0 8px">Not sent yet.</p><?php endif; ?>
+      <?php if ($agreements): include __DIR__ . '/_agreement_history.php'; endif; ?>
+      <p style="margin:8px 0 0"><a class="btn ghost small" href="/clients/<?= (int) $client['id'] ?>/agreement"><?= $agreements ? 'Preview, send again or upload' : 'Preview and send the agreement' ?></a></p>
+    </div>
+    <?php endif; ?>
     <div class="card">
       <h3>For interview letters</h3>
       <p class="small" style="margin:0"><b>Website:</b> <?= $client['website'] ? '<a href="' . e($client['website']) . '" target="_blank" rel="noopener">' . e(preg_replace('#^https?://(www\.)?#', '', rtrim($client['website'], '/'))) . '</a>' : '<span class="muted">not set</span>' ?><br>

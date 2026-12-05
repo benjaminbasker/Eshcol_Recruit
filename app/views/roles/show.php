@@ -32,6 +32,7 @@ $rankScore = fn (array $a): ?int => \Eshcol\Ats\Services\KeyFacts::rankScore($a,
 ['responded' => $responded, 'waiting' => $waitingList, 'closed' => $closedOut] = \Eshcol\Ats\Services\KeyFacts::replyLists($all, $kfMap, $fit['rows'], $isShort);
 // The main tab: Responded opens first when nothing else was asked for and someone has responded.
 $shortN = $isPool ? 0 : count((new \Eshcol\Ats\Services\Shortlists(\Eshcol\Ats\App::get()))->shortlistedOn((int) $role['id']));
+$picksTab = $isPool ? 0 : count((new \Eshcol\Ats\Services\RecruitShortlist(\Eshcol\Ats\App::get()))->picks((int) $role['id']));
 $foundN = count($found['fits'] ?? []);
 $who = in_array($_GET['who'] ?? '', ['responded', 'waiting', 'short', 'found'], true) ? $_GET['who']
     : (!$isPool && !isset($_GET['view']) && !$stageFilter && $responded ? 'responded' : '');
@@ -256,14 +257,15 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
     <a href="<?= $tabUrl('responded') ?>" class="w-resp<?= $who === 'responded' ? ' on' : '' ?><?= $responded ? '' : ' zero' ?>"<?= $who === 'responded' ? ' aria-current="page"' : '' ?>>✓ Responded, ranked <b>(<?= count($responded) ?>)</b></a>
     <a href="<?= $tabUrl('waiting') ?>" class="w-wait<?= $who === 'waiting' ? ' on' : '' ?><?= $waitingList ? '' : ' zero' ?>"<?= $who === 'waiting' ? ' aria-current="page"' : '' ?>>✉ Yet to respond, ranked <b>(<?= count($waitingList) ?>)</b></a>
     <?php if (!$isPool): ?>
-      <a href="<?= $tabUrl('short') ?>" class="w-short<?= $who === 'short' ? ' on' : '' ?><?= $shortN ? '' : ' zero' ?>"<?= $who === 'short' ? ' aria-current="page"' : '' ?>>✓ Shortlisted <b>(<?= $shortN ?>)</b></a>
+      <a href="<?= $tabUrl('short') ?>" class="w-short<?= $who === 'short' ? ' on' : '' ?><?= $shortN || $picksTab ? '' : ' zero' ?>"<?= $who === 'short' ? ' aria-current="page"' : '' ?>>✓ Shortlisted <b>(<?= $shortN ?>)</b><?= $picksTab ? ' · <b>' . $picksTab . ' picked by Recruit</b>' : '' ?></a>
       <?php if (!empty($found)): ?><a href="<?= $tabUrl('found') ?>" class="w-found<?= $who === 'found' ? ' on' : '' ?><?= $foundN ? '' : ' zero' ?>"<?= $who === 'found' ? ' aria-current="page"' : '' ?>>🔍 Found in database <b>(<?= $foundN ?>)</b></a><?php endif; ?>
     <?php endif; ?>
     <a href="/roles/<?= (int) $role['id'] ?>?view=board#tab-pipeline" class="w-all<?= !$who ? ' on' : '' ?>"<?= !$who ? ' aria-current="page"' : '' ?>>Everyone, by stage <b>(<?= $total ?>)</b></a>
   </nav>
   <?php if ($who === 'short'): ?>
+    <?php include __DIR__ . '/_recruit_picks.php'; ?>
     <?php include __DIR__ . '/_shortlisted.php'; ?>
-    <?php if (!$shortN): ?><div class="card empty">Nobody is shortlisted yet. Move someone to Shortlisted and they appear here, ready to send to the client.</div><?php endif; ?>
+    <?php if (!$shortN && empty($picksN)): ?><div class="card empty">Nobody is shortlisted yet. Move someone to Shortlisted and they appear here, ready to send to the client.</div><?php endif; ?>
   <?php elseif ($who === 'found'): ?>
     <?php if (!empty($found) && ($found['fits'] || $found['elsewhere'])) { include __DIR__ . '/_found.php'; } else { echo '<div class="card empty">Nobody else on file fits this position\'s field, experience and location right now.</div>'; } ?>
   <?php elseif (!$apps && !$below && !$stageFilter): ?>

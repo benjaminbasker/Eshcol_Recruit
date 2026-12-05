@@ -15,7 +15,7 @@ $tomorrow = date('Y-m-d', strtotime('+1 day'));
 $dayLabel = fn (string $d) => $d === $today ? 'Today' : ($d === $tomorrow ? 'Tomorrow' : date('D j M', strtotime($d)));
 
 // The to-do list, grouped (most urgent kinds first). Applications to review become one line.
-$kinds = ['star' => 'Client decisions', 'clipboard' => 'Interviews', 'clock' => 'Interviews', 'alert' => 'Messages', 'chat' => 'Messages',
+$kinds = ['star' => 'Client decisions', 'file' => 'Client decisions', 'clipboard' => 'Interviews', 'clock' => 'Interviews', 'alert' => 'Messages', 'chat' => 'Messages',
     'check' => 'Applications to review', 'list' => 'Applications to review', 'send' => 'Shortlists to send',
     'mail' => 'Contact details to check', 'x' => 'No longer interested'];
 $groups = [];

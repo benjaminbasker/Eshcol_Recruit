@@ -58,7 +58,7 @@ final class Mailer
      * the shortlist email and the interview emails to the client. Not the portal sign-in link: whoever clicks it is
      * signed in as the client, so it goes to the client alone.
      */
-    public const CLIENT_KINDS = ['shortlist', 'client_interview'];
+    public const CLIENT_KINDS = ['shortlist', 'client_interview', 'agreement'];
     public const CLIENT_CC_DEFAULT = 'benjamin@eshcolglobal.com';
 
     /** The address copied on every client email (setting client_cc; '' to turn it off). */

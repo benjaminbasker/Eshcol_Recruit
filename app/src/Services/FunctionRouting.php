@@ -702,7 +702,9 @@ final class FunctionRouting
             WHERE a.candidate_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold') AND s.kind = 'active'
               AND (a.stage_id <> ? OR a.source IN ('routed','database')) LIMIT 1", [$candidateId, $first]);
         foreach ($applied as $a) {
-            $role = ['id' => (int) $a['rid']] + $a;
+            // The whole position (5 Dec 2026): the partial row above had no engineering branches, tiers or experience by
+            // qualification, so those rules were not applied when a CV first arrived.
+            $role = $db->one('SELECT * FROM roles WHERE id = ?', [(int) $a['rid']]) ?: ['id' => (int) $a['rid']] + $a;
             [$res, $why] = $this->decide($cand, $cat, $role);
             $settled = $settled || $res === 'pipeline';
             // Benjamin, 17 Nov 2026: another city on a local-only position, or not a B.Com where B.Com is needed, is

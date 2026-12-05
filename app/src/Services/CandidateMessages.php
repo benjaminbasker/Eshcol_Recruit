@@ -298,6 +298,16 @@ final class CandidateMessages
             $key = ($m['source'] ?? '') === 'form' ? 'form' : 's:' . mb_strtolower(self::baseSubject($subject));
             $groups[$key][] = $m;
         }
+        // The newest email we sent, on any subject: a question on the form is answered by any email after it (5 Dec 2026:
+        // the answer to Hashar Basha went under its own subject and the question stayed "to answer").
+        $lastOutAt = '';
+        foreach ($groups as $items) {
+            foreach ($items as $m) {
+                if ($m['direction'] === 'out' && (string) $m['received_at'] > $lastOutAt) {
+                    $lastOutAt = (string) $m['received_at'];
+                }
+            }
+        }
         $out = [];
         foreach ($groups as $key => $items) {
             usort($items, fn ($a, $b) => [(string) $a['received_at'], (int) $a['id']] <=> [(string) $b['received_at'], (int) $b['id']]);
@@ -317,7 +327,9 @@ final class CandidateMessages
                 }
             }
             $out[] = ['key' => $key, 'subject' => $key === 'form' ? 'On their application form' : ($subject !== '' ? $subject : '(no subject)'), 'items' => $items, 'last' => $last,
-                'unread' => count(array_filter($items, fn ($m) => $m['direction'] === 'in' && empty($m['read_at']))), 'last_in' => $lastIn, 'form' => $key === 'form'];
+                'unread' => count(array_filter($items, fn ($m) => $m['direction'] === 'in' && empty($m['read_at']))), 'last_in' => $lastIn, 'form' => $key === 'form',
+                // Waiting for your answer: the last word is theirs (for a form question, no email of ours since).
+                'to_answer' => $lastIn !== null && $last['direction'] === 'in' && ($key !== 'form' || $lastOutAt < (string) $lastIn['received_at'])];
         }
         usort($out, fn ($a, $b) => [(string) $b['last']['received_at'], (int) $b['last']['id']] <=> [(string) $a['last']['received_at'], (int) $a['last']['id']]);
         return $out;

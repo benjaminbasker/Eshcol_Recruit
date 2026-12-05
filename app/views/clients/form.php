@@ -62,6 +62,10 @@ $editing = !empty($c['id']);
       <div class="field"><label for="payment_terms_days">Payment terms <span class="hint">days</span></label><input type="number" min="0" id="payment_terms_days" name="payment_terms_days" value="<?= e($c['payment_terms_days'] ?? '') ?>"></div>
       <div class="field"><label for="replacement_days">Replacement guarantee <span class="hint">days</span></label><input type="number" min="0" id="replacement_days" name="replacement_days" value="<?= e($c['replacement_days'] ?? '') ?>"></div>
     </div>
+    <div class="row">
+      <div class="field"><label for="fee_protection_months">Fee protection <span class="hint">months, for the agreement (12 if blank)</span></label><input type="number" min="1" max="60" id="fee_protection_months" name="fee_protection_months" value="<?= e($c['fee_protection_months'] ?? '') ?>"></div>
+      <div class="field"><label for="replacement_timeline">Replacement timeline <span class="hint">for the agreement</span></label><input type="text" maxlength="160" id="replacement_timeline" name="replacement_timeline" value="<?= e($c['replacement_timeline'] ?? '') ?>" placeholder="<?= e(\Eshcol\Ats\Services\ClientAgreements::DEFAULT_TIMELINE) ?>"></div>
+    </div>
     <p class="hint" style="margin:0">Only you and your recruiters ever see this. It is never shown to clients or candidates.</p>
   </fieldset>
   <div class="field"><label for="notes">Notes</label><textarea id="notes" name="notes"><?= e($c['notes'] ?? '') ?></textarea></div>

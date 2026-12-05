@@ -121,6 +121,32 @@ final class AutoReview
         return 'approved';
     }
 
+    /**
+     * Screening vs you (5 Dec 2026): Recruit's decisions in the period that were later changed by hand, i.e. one it
+     * approved that was then turned down, or one it turned down that was brought back. The measure of whether the rules
+     * can be trusted. Returns [decided, changed rows].
+     * @return array{0:int, 1:list<array>}
+     */
+    public function reversals(string $from, string $to): array
+    {
+        $db = $this->app->db;
+        $decided = $this->recent($from, $to, 2000);
+        $out = [];
+        foreach ($decided as $d) {
+            $approved = str_contains((string) $d['note'], 'nothing flagged');
+            $later = $db->one("SELECT h.created_at, h.note, s.kind, s.name AS stage, u.name AS by_name FROM stage_history h JOIN stages s ON s.id = h.to_stage_id
+                LEFT JOIN users u ON u.id = h.user_id
+                WHERE h.application_id = ? AND h.created_at >= ? AND (h.note IS NULL OR h.note NOT LIKE ?)
+                  AND " . ($approved ? "s.kind = 'fail'" : "s.kind = 'active'") . " ORDER BY h.id LIMIT 1",
+                [$d['application_id'], $d['created_at'], self::TAG . ':%']);
+            if ($later) {
+                $out[] = $d + ['recruit' => $approved ? 'approved' : 'not suitable', 'now' => $later['stage'], 'changed_at' => $later['created_at'],
+                    'changed_note' => (string) $later['note'], 'by' => (string) $later['by_name']];
+            }
+        }
+        return [count($decided), $out];
+    }
+
     /** Decisions Recruit made between two dates, newest first, for Reports. */
     public function recent(string $from, string $to, int $limit = 300): array
     {

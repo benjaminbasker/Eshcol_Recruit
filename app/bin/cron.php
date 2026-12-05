@@ -114,6 +114,11 @@ $tasks = [
     'requirement_words' => [fn () => \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\RequirementTerms($app))->runMissing(3);
     }],
+    // The skills inventory for every field open positions are in (5 Dec 2026): official NQR files + our own CVs,
+    // every wording checked against our CVs. Fields never built, or with 100 more CVs since; two a night.
+    'field_inventory' => [fn () => $dueDaily('field_inventory', 1) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\FieldInventory($app))->runDue(2);
+    }],
     // Is each application the same kind of work as its position? (Claude Haiku, the whole CV against the whole job description; 27 Nov 2026)
     'suitability' => [fn () => \Eshcol\Ats\Services\SuitabilityCheck::mode($app) !== 'off' && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\SuitabilityCheck($app))->runBatch(40, 60);

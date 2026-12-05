@@ -123,6 +123,23 @@ TXT;
         if (!$reqs) {
             return 0;
         }
+        // The field's skills inventory first (5 Dec 2026): free, and the same words for the same skill everywhere.
+        // Claude writes words only for requirements the inventory has nothing for (at least 3 wordings).
+        $inv = new FieldInventory($this->app);
+        $fromInventory = 0;
+        foreach ($reqs as $i => $q) {
+            $w = $inv->wordsForRole($role, (string) $q['value']);
+            if (count($w) >= 3) {
+                $this->save((string) $q['value'], $w, 'inventory', $roleId, null);
+                unset($reqs[$i]);
+                $fromInventory++;
+            }
+        }
+        $reqs = array_values($reqs);
+        if (!$reqs) {
+            Audit::log('requirement_words', 'role', $roleId, ['requirements' => $fromInventory, 'from_inventory' => $fromInventory]);
+            return $fromInventory;
+        }
         if (!$this->client && !CvReader::available($this->app)) {
             throw new \RuntimeException('stop:No Claude API key. Add it in Settings › AI analysis.');
         }
@@ -182,8 +199,8 @@ TXT;
             $this->save((string) $reqs[$i]['value'], $terms, 'ai', $roleId, (string) $msg->model);
             $n++;
         }
-        Audit::log('requirement_words', 'role', $roleId, ['requirements' => $n]);
-        return $n;
+        Audit::log('requirement_words', 'role', $roleId, ['requirements' => $n + $fromInventory, 'from_inventory' => $fromInventory]);
+        return $n + $fromInventory;
     }
 
     /** Tidies Claude's terms: lower case, 1 to 5 words, no empty or duplicate ones, at most MAX_TERMS. Pure: tested directly. */

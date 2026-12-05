@@ -282,6 +282,18 @@ final class DashboardController extends Controller
             $out[] = ['icon' => 'clock', 'tone' => 'warn', 'title' => "{$r['full_name']} hasn't picked an interview time",
                       'sub' => $r['title'] . ' · reminded twice by Recruit; a call may do it', 'url' => "/candidates/{$r['candidate_id']}#interviews", 'cta' => 'Follow up'];
         }
+        // The client agreement (5 Dec 2026): sent over a week ago, not accepted, and the client has an open position. Owner only.
+        if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner') {
+            foreach ((new \Eshcol\Ats\Services\ClientAgreements($this->app))->waiting() as $r) {
+                $out[] = ['icon' => 'file', 'tone' => 'warn', 'title' => "Agreement not yet accepted: {$r['client']}",
+                          'sub' => 'Sent to ' . $r['signatory_name'] . ' on ' . nice_date($r['sent_at']), 'url' => "/clients/{$r['client_id']}#agreement", 'cta' => 'Open'];
+            }
+        }
+        // Recruit's shortlist for you (audit C2, 5 Dec 2026): the best approved candidates on a position, to review.
+        foreach (array_slice((new \Eshcol\Ats\Services\RecruitShortlist($this->app))->waiting($this->scope), 0, 5) as $r) {
+            $out[] = ['icon' => 'send', 'tone' => '', 'title' => "Recruit's shortlist for {$r['title']}: {$r['count']} to review",
+                      'sub' => $r['client'] . ' · the best approved candidates; you decide who is shortlisted', 'url' => "/roles/{$r['id']}?who=short#recruit-picks", 'cta' => 'Review'];
+        }
         // Shortlists prepared but not sent.
         foreach ($this->db->all("
             SELECT s.id, r.title, cl.name AS client FROM shortlists s JOIN roles r ON r.id = s.role_id JOIN clients cl ON cl.id = r.client_id

@@ -25,6 +25,6 @@ final class ReportController extends Controller
             'claude' => $r->claudeByMonth(), 'claudeRoles' => $r->claudeByRole($from, $to),
             'aiCalls' => \Eshcol\Ats\Services\AiLog::byTask($this->app, $from, $to), 'evidence' => $r->evidence($from, $to),
             'ckFeedback' => (new \Eshcol\Ats\Services\ScreeningChecklist($this->app))->feedbackSummary($from, $to),
-            'autoReview' => (new \Eshcol\Ats\Services\AutoReview($this->app))->recent($from, $to), 'money' => $pl->totals($pl->all(), $from, $to)]);
+            'autoReview' => (new \Eshcol\Ats\Services\AutoReview($this->app))->recent($from, $to), 'reversals' => (new \Eshcol\Ats\Services\AutoReview($this->app))->reversals($from, $to), 'money' => $pl->totals($pl->all(), $from, $to)]);
     }
 }

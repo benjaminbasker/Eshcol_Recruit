@@ -53,6 +53,8 @@ $router->get('/roles/{id}/edit', [RoleController::class, 'edit']);
 $router->post('/roles/{id}', [RoleController::class, 'update']);
 $router->post('/roles/{id}/rescore', [RoleController::class, 'rescore']);
 $router->post('/roles/{id}/words', [RoleController::class, 'words']);
+// Recruit's shortlist for you (audit C2, 5 Dec 2026): the ones you agree with move to Shortlisted.
+$router->post('/roles/{id}/recruit-picks', [RoleController::class, 'recruitPicks']);
 $router->get('/roles/{id}/matches', [RoleController::class, 'matches']);
 $router->get('/roles/{id}/post', [\Eshcol\Ats\Controllers\PostingController::class, 'show']);
 $router->post('/roles/{id}/add/{cid}', [RoleController::class, 'addCandidate']);
@@ -379,3 +381,15 @@ $router->post('/roles/{id}/restore', [RoleController::class, 'restore']);
 $router->get('/whatsapp', [\Eshcol\Ats\Controllers\WaInboxController::class, 'index']);
 $router->get('/whatsapp/{id}', [\Eshcol\Ats\Controllers\WaInboxController::class, 'chat']);
 $router->post('/whatsapp/{id}', [\Eshcol\Ats\Controllers\WaInboxController::class, 'send']);
+// The client agreement (5 Dec 2026): your side (owner only), and the client's personal link to read and accept it.
+$router->get('/clients/{id}/agreement', [\Eshcol\Ats\Controllers\AgreementController::class, 'show']);
+$router->get('/clients/{id}/agreement/pdf', [\Eshcol\Ats\Controllers\AgreementController::class, 'pdf']);
+$router->post('/clients/{id}/agreement/send', [\Eshcol\Ats\Controllers\AgreementController::class, 'send']);
+$router->post('/clients/{id}/agreement/upload', [\Eshcol\Ats\Controllers\AgreementController::class, 'upload']);
+$router->get('/agreement/{token}', [\Eshcol\Ats\Controllers\AgreementController::class, 'open'], public: true);
+$router->post('/agreement/{token}', [\Eshcol\Ats\Controllers\AgreementController::class, 'accept'], public: true);
+$router->get('/agreement/{token}/pdf', [\Eshcol\Ats\Controllers\AgreementController::class, 'clientPdf'], public: true);
+// The skills inventory for every field (5 Dec 2026), with the official NQR qualification files.
+$router->get('/settings/skills-inventory', [\Eshcol\Ats\Controllers\SkillsInventoryController::class, 'index']);
+$router->get('/settings/skills-inventory/nqr/{id}', [\Eshcol\Ats\Controllers\SkillsInventoryController::class, 'nqrFile']);
+$router->post('/settings/skills-inventory/take-out', [\Eshcol\Ats\Controllers\SkillsInventoryController::class, 'takeOut']);

@@ -49,7 +49,9 @@ final class ClientController extends Controller
         // Offers and joiners for this client, with the offer details (1 Dec 2026). Money is the owner's only.
         $placements = (Auth::user()['role'] ?? '') === 'owner' ? $this->db->all('SELECT p.*, r.title, r.code FROM placements p JOIN roles r ON r.id = p.role_id WHERE p.client_id = ? ORDER BY FIELD(p.status, "offer", "joined", "left", "withdrew"), COALESCE(p.joined_on, p.expected_join, p.offer_date) DESC', [$id]) : [];
         $this->view('clients/show', ['title' => $client['name'], 'client' => $client, 'contacts' => $contacts, 'roles' => $roles, 'placements' => $placements,
-            'docs' => (new \Eshcol\Ats\Services\Documents($this->app))->for('client', $id)]);
+            'docs' => (new \Eshcol\Ats\Services\Documents($this->app))->for('client', $id),
+            // The client agreement (5 Dec 2026), the owner's only.
+            'agreements' => (Auth::user()['role'] ?? '') === 'owner' ? (new \Eshcol\Ats\Services\ClientAgreements($this->app))->forClient($id) : null]);
     }
 
     public function edit(int $id): never
@@ -144,6 +146,8 @@ final class ClientController extends Controller
             'fee_value' => $this->num('fee_value'),
             'payment_terms_days' => ($v = $this->num('payment_terms_days')) !== null ? (int) $v : null,
             'replacement_days' => ($v = $this->num('replacement_days')) !== null ? (int) $v : null,
+            'fee_protection_months' => ($v = $this->num('fee_protection_months')) !== null && $v >= 1 ? min(60, (int) $v) : null,
+            'replacement_timeline' => $this->str('replacement_timeline', 160),
             'notes' => $this->str('notes', 5000),
         ];
         $contact = [
