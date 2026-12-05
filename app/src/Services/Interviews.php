@@ -802,6 +802,35 @@ final class Interviews
         ];
     }
 
+    /**
+     * "Please choose your interview time": the invitation again, with the same link (5 Dec 2026, audit B4). Sent at 24
+     * and 48 hours by the scheduled job, as email and WhatsApp (interview_choose_time, its button opens the same link).
+     */
+    public function pickReminder(array $iv, array $a, string $token): void
+    {
+        $first = $this->firstName($a);
+        $link = $this->link((int) $iv['id']);
+        $times = [];
+        foreach ($this->openSlots((int) $a['role_id'], (int) $iv['round']) as $s) {
+            $times[] = date('l j F, g:i A', strtotime($s['starts_at']));
+        }
+        if ($a['email']) {
+            $this->designed('interview', $a, "Reminder: choose your interview time: {$a['title']}", [
+                'preheader' => $a['client_display'] . ' is waiting for your interview time.',
+                'eyebrow' => 'A gentle reminder',
+                'headline' => $first !== '' ? "Please choose your time, $first." : 'Please choose your interview time.',
+                'sub' => $a['client_display'] . ' would like to interview you for ' . self::roleLine($a) . '. You haven\'t chosen a time yet.',
+                'action' => ['kicker' => 'It takes a few seconds',
+                    'paras' => [['Times are booked first come, first served.', 'Times are booked first come, first served.']],
+                    'list' => array_slice($times, 0, 8), 'buttons' => [['Choose my time', $link]],
+                    'small' => 'None of these work? Open the link and tell us, and we will ask for other times.'],
+            ], $this->sender((int) $iv['created_by']), ['interview' => (int) $iv['id'], 'pick_reminder' => true], [], 10, null);
+        }
+        (new WaBridge($this->app))->toCandidate((int) $a['candidate_id'], 'interview_choose_time', [$first !== '' ? $first : 'there', $a['client_display'], $a['title']],
+            'interview', (int) $iv['id'], null, [$token]);
+        Audit::log('interview_pick_reminder', 'candidate', (int) $a['candidate_id'], ['interview' => (int) $iv['id']]);
+    }
+
     /** WhatsApp alongside the interview email: the template interview_invite (fixed or moved), or interview_reminder. */
     private function whatsApp(int $interviewId, array $a, bool $reminder = false, ?int $movedFrom = null): void
     {

@@ -53,6 +53,8 @@ final class FitAssessor
     }
     private const MAX_CV_CHARS = 30000;
     public const DECLINED = 'Claude declined to assess this CV in the half-price batch.';
+    /** Tried again at the full price by itself (5 Dec 2026, audit B10) and declined again: this one comes to you. */
+    public const DECLINED_AGAIN = 'Declined again at the full price.';
 
     public function __construct(private readonly App $app, private readonly ?Client $client = null)
     {

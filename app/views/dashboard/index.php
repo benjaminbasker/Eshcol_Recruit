@@ -17,7 +17,7 @@ $dayLabel = fn (string $d) => $d === $today ? 'Today' : ($d === $tomorrow ? 'Tom
 // The to-do list, grouped (most urgent kinds first). Applications to review become one line.
 $kinds = ['star' => 'Client decisions', 'clipboard' => 'Interviews', 'clock' => 'Interviews', 'alert' => 'Messages', 'chat' => 'Messages',
     'check' => 'Applications to review', 'list' => 'Applications to review', 'send' => 'Shortlists to send',
-    'mail' => 'Contact changes to approve', 'x' => 'No longer interested'];
+    'mail' => 'Contact details to check', 'x' => 'No longer interested'];
 $groups = [];
 foreach ($todo as $t) {
     $groups[$kinds[$t['icon']] ?? 'Other'][] = $t;
@@ -35,7 +35,7 @@ if (!empty($groups['Applications to review'])) {
     $groups['Applications to review'] = [['icon' => 'check', 'title' => ($reviewCount >= 200 ? '200+' : $reviewCount) . ' completed application' . ($reviewCount === 1 ? '' : 's') . ' waiting for your review',
         'sub' => 'One after another, oldest first' . ($flagged ? " · $flagged of the first 10 have points to check" : ''), 'url' => $items[0]['url'], 'cta' => 'Start reviewing', 'count' => $reviewCount]];
 }
-$order = array_flip(['Client decisions', 'Interviews', 'Messages', 'Applications to review', 'Shortlists to send', 'Contact changes to approve', 'No longer interested', 'Other']);
+$order = array_flip(['Client decisions', 'Interviews', 'Messages', 'Applications to review', 'Shortlists to send', 'Contact details to check', 'Other']);
 uksort($groups, fn ($a, $b) => ($order[$a] ?? 99) <=> ($order[$b] ?? 99));
 $waiting = count($todo) - count(array_filter($todo, fn ($t) => $t['icon'] === 'check' || $t['icon'] === 'list'));
 $reviewLabel = $reviewCount >= 200 ? '200+' : (string) $reviewCount; // the list is capped at 200

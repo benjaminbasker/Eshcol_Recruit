@@ -89,6 +89,26 @@ $tasks = [
         $left = (int) (200 - (microtime(true) - $tickStart));
         return (new \Eshcol\Ats\Services\Categoriser($app))->runBatch($readingIdle ? 80 : 40, max(15, min($readingIdle ? 150 : 60, $left)));
     }],
+    // Completed applications decided by Recruit (5 Dec 2026, audit B1): nothing flagged → approved, a hard rule failed →
+    // Not suitable with the reason; points to check stay for you.
+    'auto_review' => [fn () => $dueEvery('auto_review', 15) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $line = (new \Eshcol\Ats\Services\AutoReview($app))->run(300);
+        // C3: people ready for an interview round are invited as soon as the position has the client's times.
+        $inv = (new \Eshcol\Ats\Services\AutoHousekeeping($app))->interviewInvites();
+        return implode('; ', array_filter([$line, $inv]));
+    }],
+    // The routine steps Recruit does by itself (5 Dec 2026, audit B2-B10). Messages only 9 am to 7 pm.
+    'auto_steps' => [fn () => $dueEvery('auto_steps', 60) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $h = new \Eshcol\Ats\Services\AutoHousekeeping($app);
+        $lines = array_filter([$h->askDatabaseAdds(), $h->whatsAppDetailsReminders(), $h->interviewPickReminders(), $h->heldEmails(), $h->removals(), $h->retention(),
+            \Eshcol\Ats\Services\FitAssessor::enabled($app) ? $h->retryDeclined() : '']);
+        return implode('; ', $lines);
+    }],
+    // New emails and mobiles candidates gave: saved by themselves unless another person already has them (5 Dec 2026).
+    'contact_changes' => [fn () => !(new \Eshcol\Ats\Services\Migrator($app))->pending() && (bool) $app->db->col("SELECT 1 FROM candidates WHERE pending_contact IS NOT NULL AND pending_contact NOT LIKE '%\"clash\"%' LIMIT 1"), function () use ($app) {
+        $n = (new \Eshcol\Ats\Services\Questionnaires($app))->autoAcceptContacts();
+        return "$n new email(s) or mobile(s) saved";
+    }],
     // Matching words for new requirements (5 Dec 2026): Claude writes how CVs say each must-have, once per position;
     // plain code then matches every CV against them. Positions are scored again afterwards.
     'requirement_words' => [fn () => \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
@@ -214,7 +234,9 @@ $tasks = [
     }],
     // The morning sweep (23 Nov 2026): "Add all relevant" for each position that has it on, so an application whose
     // email named no position is still found. Claude's assessments follow in the fit task.
-    'db_sweep' => [fn () => $dueDaily('db_sweep', \Eshcol\Ats\Services\DatabaseSweep::HOUR) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+    // Every hour from 7 am to 9 pm on every open position (5 Dec 2026), not once a morning on the ticked ones.
+    'db_sweep' => [fn () => ($force === 'db_sweep' || ((int) date('G') >= \Eshcol\Ats\Services\DatabaseSweep::HOUR && (int) date('G') <= \Eshcol\Ats\Services\DatabaseSweep::LAST_HOUR
+            && substr((string) $last('db_sweep'), 0, 13) !== date('Y-m-d H'))) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         $uid = (int) $app->db->col("SELECT id FROM users WHERE role = 'owner' AND is_active = 1 ORDER BY id LIMIT 1");
         return $uid ? (new \Eshcol\Ats\Services\DatabaseSweep($app))->runDaily($uid) : 'no owner to add them as';
     }],

@@ -1,5 +1,5 @@
 <?php
-/** @var string $period @var string $from @var string $to @var array $funnel @var array $sources @var array $fill @var array $claude @var array $claudeRoles @var array $aiCalls @var array $evidence @var array $ckFeedback @var array $money */
+/** @var string $period @var string $from @var string $to @var array $funnel @var array $sources @var array $fill @var array $claude @var array $claudeRoles @var array $aiCalls @var array $evidence @var array $ckFeedback @var array $money @var array $autoReview */
 $rs = fn ($v) => '₹' . number_format((float) $v, 0, '.', ',');
 $inr = fn ($usd) => '₹' . number_format((float) $usd * INR_PER_USD, 0, '.', ',');
 $top = max(1, (int) ($funnel[0]['n'] ?? 0));
@@ -119,5 +119,24 @@ $top = max(1, (int) ($funnel[0]['n'] ?? 0));
     <?php if ($ckFeedback['downs']): ?><ul class="small" style="margin:8px 0 0;padding-left:18px"><?php foreach ($ckFeedback['downs'] as $d): ?>
       <li><a href="/candidates/<?= (int) $d['candidate_id'] ?>#app-<?= (int) $d['application_id'] ?>"><?= e($d['full_name'] ?: 'Name not found') ?></a> on <?= e($d['title']) ?><?= $d['note'] ? ': ' . e($d['note']) : '' ?></li>
     <?php endforeach; ?></ul><?php endif; ?>
+  <?php endif; ?>
+</div>
+<?php // Decided by Recruit (5 Dec 2026, audit B1): completed applications approved or turned down by the rules, for a weekly glance. ?>
+<div class="card" id="decided-by-recruit">
+  <h2>Decided by Recruit</h2>
+  <p class="small muted" style="margin:0 0 8px">Completed applications Recruit approved (nothing flagged, checklist all green) or marked Not suitable (a hard rule failed), in this period. Change the stage on their page if one is wrong.</p>
+  <?php if (empty($autoReview)): ?>
+    <p class="small muted" style="margin:0">None in this period.</p>
+  <?php else: $ap = count(array_filter($autoReview, fn ($x) => str_contains((string) $x['note'], 'nothing flagged'))); ?>
+    <p style="margin:0 0 8px"><b><?= $ap ?></b> approved · <b><?= count($autoReview) - $ap ?></b> not suitable</p>
+    <div class="table-wrap"><table class="list compact">
+      <thead><tr><th>When</th><th>Candidate</th><th>Position</th><th>Decision</th></tr></thead>
+      <tbody><?php foreach (array_slice($autoReview, 0, 100) as $x): ?>
+        <tr><td class="small" style="white-space:nowrap"><?= e(nice_date($x['created_at'], true)) ?></td>
+          <td><a href="/candidates/<?= (int) $x['candidate_id'] ?>#app-<?= (int) $x['application_id'] ?>"><?= e($x['full_name'] ?: 'Name not found') ?></a></td>
+          <td class="small"><?= e($x['title']) ?></td>
+          <td class="small"><b><?= e($x['stage']) ?></b><br><span class="muted"><?= e(preg_replace('/^' . preg_quote(\Eshcol\Ats\Services\AutoReview::TAG, '/') . ':\s*/', '', (string) $x['note'])) ?></span></td></tr>
+      <?php endforeach; ?></tbody>
+    </table></div>
   <?php endif; ?>
 </div>

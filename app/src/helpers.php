@@ -185,6 +185,17 @@ function ref_candidate(int|string $id): string
     return 'EG-' . (10000 + (int) $id);
 }
 
+/**
+ * Our name for a candidate's CV file (5 Dec 2026, Benjamin: a CV from Apna showed "Bhuvaneswari. S_Resume_Apna.pdf"):
+ * "EG-11632 Bhuvaneswari S - Eshcol Global.pdf", the same as the branded CV sent to clients. Shown and downloaded under
+ * this name from the moment it arrives; the name it came with is kept underneath (it tells which job site sent it).
+ */
+function cv_display_name(int|string $candidateId, ?string $fullName, string $ext): string
+{
+    $name = trim((string) preg_replace('/[^\pL\pN .()-]+/u', ' ', ref_candidate($candidateId) . ' ' . (trim((string) $fullName) !== '' ? $fullName : 'Candidate')));
+    return preg_replace('/\s+/', ' ', $name) . ' - Eshcol Global.' . strtolower($ext ?: 'pdf');
+}
+
 function ref_shortlist(int|string $id): string
 {
     return sprintf('SL-%04d', (int) $id);

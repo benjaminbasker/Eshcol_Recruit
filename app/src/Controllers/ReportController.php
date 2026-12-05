@@ -24,6 +24,7 @@ final class ReportController extends Controller
             'funnel' => $r->funnel($from, $to), 'sources' => $r->sources($from, $to), 'fill' => $r->timeToFill($from, $to),
             'claude' => $r->claudeByMonth(), 'claudeRoles' => $r->claudeByRole($from, $to),
             'aiCalls' => \Eshcol\Ats\Services\AiLog::byTask($this->app, $from, $to), 'evidence' => $r->evidence($from, $to),
-            'ckFeedback' => (new \Eshcol\Ats\Services\ScreeningChecklist($this->app))->feedbackSummary($from, $to), 'money' => $pl->totals($pl->all(), $from, $to)]);
+            'ckFeedback' => (new \Eshcol\Ats\Services\ScreeningChecklist($this->app))->feedbackSummary($from, $to),
+            'autoReview' => (new \Eshcol\Ats\Services\AutoReview($this->app))->recent($from, $to), 'money' => $pl->totals($pl->all(), $from, $to)]);
     }
 }

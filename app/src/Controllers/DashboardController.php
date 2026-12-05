@@ -46,10 +46,7 @@ final class DashboardController extends Controller
         // Owner-only health warnings: things that quietly go wrong if nobody looks.
         $alerts = [];
         if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner') {
-            $due = (new \Eshcol\Ats\Services\Retention($this->app))->dueCount();
-            if ($due) {
-                $alerts[] = ['info', "$due candidate" . ($due > 1 ? 's have' : ' has') . ' reached the end of the keeping period. <a href="/settings#retention">Review them</a>.'];
-            }
+            // The end of the keeping period: deleted by the scheduled job (5 Dec 2026, audit B8).
             $beat = $this->app->setting('cron_heartbeat');
             if (!$this->app->isLocal() && (!$beat || strtotime($beat) < time() - 86400)) {
                 $alerts[] = ['error', 'Scheduled jobs (backups, clean-up) have not run in the last day. Check the cron job in cPanel.'];
@@ -63,10 +60,11 @@ final class DashboardController extends Controller
                     . 'Claude said: ' . e(preg_replace('/^\S+ \S+ /', '', $ba[1])) . '. Nothing is charged; the app tries again every five minutes. '
                     . 'For results now, press "Assess now" on the role\'s Claude tab (full price).'];
             }
-            $declined = (int) $this->db->col("SELECT COUNT(*) FROM fit_assessments WHERE status = 'failed' AND error = ?", [\Eshcol\Ats\Services\FitAssessor::DECLINED]);
+            // Declined in the batch is tried again at the full price by itself (audit B10); only a second refusal is shown.
+            $declined = (int) $this->db->col("SELECT COUNT(*) FROM fit_assessments WHERE status = 'failed' AND error LIKE ?", [\Eshcol\Ats\Services\FitAssessor::DECLINED_AGAIN . '%']);
             if ($declined) {
-                $rid = (int) $this->db->col("SELECT role_id FROM fit_assessments WHERE status = 'failed' AND error = ? ORDER BY id DESC LIMIT 1", [\Eshcol\Ats\Services\FitAssessor::DECLINED]);
-                $alerts[] = ['info', "Claude declined to assess $declined CV" . ($declined > 1 ? 's' : '') . ' in the half-price batch. <a href="/roles/' . $rid . '#tab-claude">See them</a> (under "Claude could not assess"; "Assess now" tries again at the full price).'];
+                $rid = (int) $this->db->col("SELECT role_id FROM fit_assessments WHERE status = 'failed' AND error LIKE ? ORDER BY id DESC LIMIT 1", [\Eshcol\Ats\Services\FitAssessor::DECLINED_AGAIN . '%']);
+                $alerts[] = ['info', "Claude declined to assess $declined CV" . ($declined > 1 ? 's' : '') . ', in the batch and again at the full price. <a href="/roles/' . $rid . '#tab-claude">See them</a> (under "Claude could not assess"; "Assess now" tries again at the full price).'];
             }
             // Scheduled jobs that failed twice in a row (B8, 14 Nov 2026).
             if (!(new \Eshcol\Ats\Services\Migrator($this->app))->pending()) {
@@ -87,17 +85,9 @@ final class DashboardController extends Controller
             }
             // Categories (13 Nov 2026): people on file who fit an open position, and unsure categories to check.
             if (\Eshcol\Ats\Services\Categoriser::mode($this->app) !== 'off' && !(new \Eshcol\Ats\Services\Migrator($this->app))->pending()) {
-                $routing = new \Eshcol\Ats\Services\FunctionRouting($this->app);
-                foreach ($this->db->all("SELECT * FROM roles WHERE status = 'open' AND is_pool = 0 ORDER BY id") as $r) {
-                    $n = count($routing->suggestions($r, 500)['fits']);
-                    if ($n) {
-                        $alerts[] = ['info', '<b>' . e($r['title']) . "</b>: $n " . ($n > 1 ? 'people' : 'person') . ' in your database fit by field, experience and location. <a href="/roles/' . (int) $r['id'] . '#found">See them</a>.'];
-                    }
-                }
-                $check = (int) $this->db->col('SELECT COUNT(*) FROM candidate_categories WHERE is_current = 1 AND needs_review = 1 AND reviewed_at IS NULL');
-                if ($check) {
-                    $alerts[] = ['info', "$check categor" . ($check > 1 ? 'ies' : 'y') . ' Claude was unsure of. <a href="/settings/categories#check">Check them</a>.'];
-                }
+                // People on file who fit a position are added by the hourly sweep (5 Dec 2026), so they are no longer listed here.
+
+                // Categories Claude was unsure of: Claude's guess is used (5 Dec 2026, audit B5); the page stays for spot checks.
             }
             // Placements (B9): calls before joining, invoices to raise in Zoho Books, overdue payments, check-ins.
             if (!(new \Eshcol\Ats\Services\Migrator($this->app))->pending()) {
@@ -156,7 +146,7 @@ final class DashboardController extends Controller
         }
         $removals = (int) $this->db->col('SELECT COUNT(*) FROM candidates WHERE removal_requested_at IS NOT NULL');
         if ($removals && (\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner') {
-            $alerts[] = ['info', "$removals candidate" . ($removals > 1 ? 's' : '') . ' asked us not to keep their details. <a href="/candidates?removal=1">Review</a>.'];
+            // Those not in a live process are deleted by themselves after 7 days (5 Dec 2026, audit B7); only the held ones are shown.
             // 24 Nov 2026: those in a live process were told "within 30 days".
             if ($heldRm = (new \Eshcol\Ats\Services\SelfRemoval($this->app))->heldList()) {
                 $by = $heldRm[0]['close_by'];
@@ -164,10 +154,7 @@ final class DashboardController extends Controller
                     . ' in a live process with a client. Tell the client they have withdrawn, then delete them: the first by <b>' . e(date('j M', strtotime($by))) . '</b>. <a href="/candidates?removal=1">Review</a>.'];
             }
         }
-        $held = (int) $this->db->col("SELECT COUNT(*) FROM email_queue WHERE status = 'held'");
-        if ($held) {
-            $alerts[] = ['info', "$held thank-you email" . ($held > 1 ? 's wait' : ' waits') . ' for you to check the address. <a href="/emails">Check now</a>.'];
-        }
+        // Emails held for the address are sent or dropped by themselves within the hour (5 Dec 2026, audit B6).
         $mailer = new \Eshcol\Ats\Services\Mailer($this->app);
         if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner') {
             if ($p = $mailer->keyProblem()) {
@@ -290,9 +277,10 @@ final class DashboardController extends Controller
         foreach ($this->db->all("
             SELECT i.id, a.candidate_id, c.full_name, r.title
             FROM interviews i JOIN applications a ON a.id = i.application_id JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id
-            WHERE i.status = 'choosing' AND i.created_at < NOW() - INTERVAL 1 DAY AND {$this->scope} ORDER BY i.created_at LIMIT 5") as $r) {
+            WHERE i.status = 'choosing' AND i.pick_reminders >= 2 AND i.pick_reminded_at < NOW() - INTERVAL 1 DAY AND {$this->scope} ORDER BY i.created_at LIMIT 5") as $r) {
+            // Recruit sent the invitation again at 24 and 48 hours (5 Dec 2026); only after both does it come to you.
             $out[] = ['icon' => 'clock', 'tone' => 'warn', 'title' => "{$r['full_name']} hasn't picked an interview time",
-                      'sub' => $r['title'] . ' · a quick WhatsApp usually does it', 'url' => "/candidates/{$r['candidate_id']}#interviews", 'cta' => 'Follow up'];
+                      'sub' => $r['title'] . ' · reminded twice by Recruit; a call may do it', 'url' => "/candidates/{$r['candidate_id']}#interviews", 'cta' => 'Follow up'];
         }
         // Shortlists prepared but not sent.
         foreach ($this->db->all("
@@ -314,18 +302,22 @@ final class DashboardController extends Controller
             $out[] = ['icon' => 'list', 'tone' => '', 'title' => (count($pending) - 10) . ' more completed applications to review', 'sub' => 'Review goes through them one after another', 'url' => CandidateController::reviewUrl($pending[10]) . '&from=dashboard' . ($pending[10]['application_id'] ? '#review-' . (int) $pending[10]['application_id'] : '#their-details'), 'cta' => 'Continue'];
         }
         // Said no in the last three days (for your information; already moved to Withdrew).
-        foreach ($this->db->all("SELECT q.candidate_id, c.full_name, r.title FROM questionnaires q JOIN candidates c ON c.id = q.candidate_id LEFT JOIN roles r ON r.id = q.role_id
-            WHERE q.parent_id IS NULL AND q.status = 'declined' AND q.declined_at >= NOW() - INTERVAL 3 DAY ORDER BY q.declined_at DESC LIMIT 5") as $r) {
-            $out[] = ['icon' => 'x', 'tone' => 'warn', 'title' => "{$r['full_name']} is no longer interested", 'sub' => ($r['title'] ?? 'No role named') . ' · moved to Withdrew', 'url' => "/candidates/{$r['candidate_id']}", 'cta' => 'View'];
-        }
+        // "No longer interested" is not shown (5 Dec 2026): they are moved to Withdrew and messages for that position stop by themselves.
+
         foreach ($this->db->all("SELECT m.candidate_id, c.full_name, m.removal, m.body, m.source FROM candidate_messages m JOIN candidates c ON c.id = m.candidate_id
                                  WHERE m.removal = 'asked' OR m.read_at IS NULL ORDER BY m.removal = 'asked' DESC, m.received_at DESC LIMIT 8") as $r) {
             $out[] = $r['removal'] === 'asked'
                 ? ['icon' => 'alert', 'tone' => 'warn', 'title' => "{$r['full_name']} may be asking to be removed", 'sub' => mb_strimwidth(preg_replace('/\s+/u', ' ', (string) $r['body']), 0, 90, '…'), 'url' => "/candidates/{$r['candidate_id']}#messages", 'cta' => 'Decide']
                 : ['icon' => 'chat', 'tone' => '', 'title' => "Message from {$r['full_name']}", 'sub' => mb_strimwidth(preg_replace('/\s+/u', ' ', (string) $r['body']), 0, 90, '…'), 'url' => "/candidates/{$r['candidate_id']}#messages", 'cta' => 'Reply'];
         }
-        foreach ($this->db->all('SELECT id, full_name FROM candidates WHERE pending_contact IS NOT NULL ORDER BY updated_at DESC LIMIT 5') as $r) {
-            $out[] = ['icon' => 'mail', 'tone' => 'warn', 'title' => "{$r['full_name']} gave a new email or mobile", 'sub' => 'Waiting for you to approve it', 'url' => "/candidates/{$r['id']}", 'cta' => 'Check'];
+        // New emails and mobiles are saved by themselves (5 Dec 2026). Only one that another person on file already has
+        // is left waiting: two records may be the same person, or a link was passed on.
+        foreach ($this->db->all('SELECT id, full_name, pending_contact FROM candidates WHERE pending_contact IS NOT NULL ORDER BY updated_at DESC LIMIT 5') as $r) {
+            $why = (string) (json_decode((string) $r['pending_contact'], true)['clash'] ?? '');
+            if ($why === '') {
+                continue; // saved within five minutes by the scheduled job
+            }
+            $out[] = ['icon' => 'mail', 'tone' => 'warn', 'title' => "{$r['full_name']} gave an email or mobile that {$why} already has", 'sub' => 'Same person twice, or a link passed on: check', 'url' => "/candidates/{$r['id']}", 'cta' => 'Check'];
         }
         return $out;
     }

@@ -491,7 +491,8 @@ final class CandidateController extends Controller
         $types = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
         header('Content-Type: ' . ($types[$f['ext']] ?? 'application/octet-stream'));
         header('Content-Length: ' . filesize($path));
-        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . preg_replace('/[^\w.\- ]/', '_', $f['original_name']) . '"');
+        $name = cv_display_name((int) $f['candidate_id'], (string) $this->db->col('SELECT full_name FROM candidates WHERE id = ?', [$f['candidate_id']]), (string) $f['ext']);
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . preg_replace('/[^\w.\- ]/', '_', $name) . '"');
         if ($inline) {
             // Shown inside the candidate page: allow framing by this app only. Chrome's PDF viewer
             // needs no further CSP, and the content type is fixed, so nothing here can run script.

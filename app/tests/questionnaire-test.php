@@ -144,10 +144,11 @@ $check('their record holds their answers, including the minimum', (float) $c['ct
 $check('corrected details saved and marked "from the candidate" (name, title, qualification)', $c['full_name'] === 'Pooja R Qtest' && $c['current_title'] === 'Senior Accountant'
     && $c['qualifications'] === 'M.Com' && ($src['current_title'] ?? '') === 'candidate' && ($src['full_name'] ?? '') === 'candidate');
 $check('place names tidied (bangalore → Bengaluru), with the locality', $c['location'] === 'Bengaluru' && $c['locality'] === 'Whitefield');
-$check('a new email waits for your approval: not used yet', $c['email'] === $before['email'] && (json_decode((string) $c['pending_contact'], true)['email'] ?? '') === "pooja.new.$tag@candidates.test");
+// 5 Dec 2026: a new email is saved by itself (no approval), the old one kept in the audit trail.
+$check('a new email is saved by itself', $c['email'] === "pooja.new.$tag@candidates.test" && $c['pending_contact'] === null);
 $flags = json_decode((string) $db->col('SELECT flags FROM questionnaires WHERE id = ?', [$q['id']]), true) ?: [];
-$check('…and is flagged for you', (bool) array_filter($flags, fn ($f) => str_starts_with($f, 'Gave a new email')));
-$check('the same mobile is not a change', !isset(json_decode((string) $c['pending_contact'], true)['phone']));
+$check('…and is not a point to check', !array_filter($flags, fn ($f) => str_starts_with($f, 'Gave a new email')));
+$check('the old email is in the audit trail', str_contains((string) $db->col("SELECT detail FROM audit_log WHERE action = 'contact_change_accepted' AND entity_id = ? ORDER BY id DESC LIMIT 1", [$p]), (string) $before['email']));
 $check('budget flag uses the lowest they would accept', in_array("Won't accept less than 6.5 LPA (budget up to 6 LPA)", $flags, true));
 $check('other flags: where they can work, notice, your own answers', in_array('Not able to work in Pune', $flags, true) && (bool) array_filter($flags, fn ($f) => str_starts_with($f, 'Notice 8 weeks'))
     && in_array('Have you filed GST returns yourself?: No', $flags, true) && in_array('Which accounting software do you use daily?: Neither', $flags, true));
@@ -158,7 +159,7 @@ $check('their own experience figure replaces the CV\'s, marked as theirs', (int)
 $check('unticking "keep my details" is recorded for you, not acted on', $c['removal_requested_at'] !== null && (bool) $db->col('SELECT id FROM candidates WHERE id = ?', [$p]));
 $check('nobody is moved: still in the first stage', (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$pa]) === (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1"));
 $check('answering twice is not possible', $svc->invite($pa, $uid)['status'] === 'skipped');
-$check('you approve the new email: now used', str_starts_with($svc->resolveContact($p, true), 'New email') && $cand($p)['email'] === "pooja.new.$tag@candidates.test" && $cand($p)['pending_contact'] === null);
+$check('nothing left waiting for you', $svc->resolveContact($p, true) === 'Nothing waiting.');
 
 echo "\nAsked once, not again for another role\n";
 $db->run('UPDATE candidates SET removal_requested_at = NULL WHERE id = ?', [$p]);

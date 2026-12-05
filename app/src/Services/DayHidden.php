@@ -17,7 +17,7 @@ final class DayHidden
     public const SECTIONS = [
         'client-decisions' => 'Client decisions', 'interviews' => 'Interviews', 'messages' => 'Messages',
         'applications-to-review' => 'Applications to review', 'shortlists-to-send' => 'Shortlists to send',
-        'contact-changes-to-approve' => 'Contact changes to approve', 'no-longer-interested' => 'No longer interested',
+        'contact-details-to-check' => 'Contact details to check', 'no-longer-interested' => 'No longer interested',
         'other' => 'Other', 'notes' => 'Also worth a look', 'upcoming' => 'Interviews coming up',
         'responses' => 'Responses', 'open-roles' => 'Open positions',
     ];
@@ -26,7 +26,7 @@ final class DayHidden
     {
     }
 
-    /** The section key for a to-do group name ("Contact changes to approve" → contact-changes-to-approve). */
+    /** The section key for a to-do group name ("Contact details to check" → contact-details-to-check). */
     public static function key(string $name): string
     {
         return trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');

@@ -124,6 +124,7 @@
     <h2>System</h2>
     <p class="small"><b>App updates:</b> <?= $pending ? count($pending) . ' waiting (' . e(implode(', ', $pending)) . ')' : 'up to date' ?></p>
     <?php if ($pending): ?><form method="post" action="/settings/migrate"><?= csrf() ?><button class="btn small" type="submit">Apply updates</button> <span class="small muted">a copy of the database is saved first</span><?php if (!empty($_SESSION['offer_without_copy'])): ?> <button class="btn ghost small" type="submit" name="without_copy" value="1" data-confirm-click="Apply the updates without a fresh copy of the database? Only if the nightly backup is recent.">Apply without a copy</button><?php endif; ?></form><?php endif; ?>
+    <p class="small"><b>Errors:</b> <a href="/settings/errors">Recent errors</a> <span class="muted">(look up a "Reference" from an error page)</span></p>
     <p class="small"><b>Scheduled jobs:</b> <?= $cron ? 'last ran ' . e(nice_date($cron, true)) : '<span style="color:var(--red)">have never run. Set up the cron job (see the deployment guide).</span>' ?></p>
     <?php if (!empty($jobs)): $bad = array_filter($jobs['tasks'], fn ($t) => $t['failing'] >= 1); ?>
       <details id="jobs"<?= $bad ? ' open' : '' ?> style="margin:-4px 0 12px"><summary class="small"><b>Each job, and what is waiting</b><?= $bad ? ' <span class="chip no">' . count($bad) . ' failing</span>' : ' <span class="chip yes">all running</span>' ?></summary>

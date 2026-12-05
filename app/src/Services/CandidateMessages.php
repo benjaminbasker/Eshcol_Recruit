@@ -39,6 +39,11 @@ final class CandidateMessages
             'message_ref' => $messageRef !== null && $messageRef !== '' ? mb_substr($messageRef, 0, 255) : null,
         ]);
         Audit::log('candidate_message', 'candidate', $candidateId, ['source' => $source, 'removal' => $removal === 'asked']);
+        // A short, plain request ("Please remove my details", "unsubscribe") is acted on by itself (5 Dec 2026, audit B9):
+        // they get nothing more, and the details are deleted after 7 days. Unclear wording still comes to you.
+        if ($removal === 'asked' && $id && self::clearRemoval($text)) {
+            $this->resolveRemoval((int) $id, true);
+        }
         return $id;
     }
 
@@ -359,6 +364,14 @@ final class CandidateMessages
     public function markRead(int $candidateId, ?string $channel = null): void
     {
         $this->app->db->run('UPDATE candidate_messages m2 SET read_at = NOW() WHERE candidate_id = ? AND read_at IS NULL' . ($channel ? ' AND ' . self::channelSql($channel, 'm2') : ''), [$candidateId]);
+    }
+
+    /** Is this plainly a removal request? Short, no question, no "don't remove", nothing else asked. Pure: tested directly. */
+    public static function clearRemoval(string $text): bool
+    {
+        $t = trim((string) preg_replace('/\s+/u', ' ', $text));
+        return $t !== '' && mb_strlen($t) <= 160 && preg_match(self::REMOVAL, $t) === 1 && !str_contains($t, '?')
+            && !preg_match('/\b(?:do\s*n[o\']t|not|never|no\s+need\s+to)\s+(?:remove|delete|erase|unsubscribe)|\b(?:if|unless|but|interested|job|role|position|salary|interview|update|new)\b/i', $t);
     }
 
     /** You confirm a removal request (they then get no more emails), or say it wasn't one. */

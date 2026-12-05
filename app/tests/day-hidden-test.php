@@ -63,8 +63,8 @@ $tables = ['candidates', 'applications', 'candidate_messages', 'questionnaires',
 $before = array_map(fn ($t) => (int) $db->col("SELECT COUNT(*) FROM $t"), array_combine($tables, $tables));
 
 echo "Putting a section away\n";
-$check('section keys follow the group names', DayHidden::key('Contact changes to approve') === 'contact-changes-to-approve' && DayHidden::key('Applications to review') === 'applications-to-review');
-$check('every to-do group My day can show has a key it knows', !array_diff(array_map([DayHidden::class, 'key'], ['Client decisions', 'Interviews', 'Messages', 'Applications to review', 'Shortlists to send', 'Contact changes to approve', 'No longer interested', 'Other']), array_keys(DayHidden::SECTIONS)));
+$check('section keys follow the group names', DayHidden::key('Contact details to check') === 'contact-details-to-check' && DayHidden::key('Applications to review') === 'applications-to-review');
+$check('every to-do group My day can show has a key it knows', !array_diff(array_map([DayHidden::class, 'key'], ['Client decisions', 'Interviews', 'Messages', 'Applications to review', 'Shortlists to send', 'Contact details to check', 'Other']), array_keys(DayHidden::SECTIONS)));
 $check('Messages, holding 9: put away', $h->hide($rec, 'messages', 9));
 $check('…and stays away while it holds 9', $h->hidden($rec, ['messages' => 9, 'interviews' => 2]) === ['messages']);
 $check('…or fewer (one dealt with elsewhere)', $h->hidden($rec, ['messages' => 7]) === ['messages']);

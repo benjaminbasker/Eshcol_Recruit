@@ -66,7 +66,7 @@ final class Access
         'ReaderTestController::show' => 'none', 'ReaderTestController::run' => 'none', 'ReaderTestController::delete' => 'none',
         'ReaderTestController::review' => 'none', 'ReaderTestController::saveTruth' => 'none',
         'HealthController::clearEmail' => 'candidate', 'HealthController::exportData' => 'candidate',
-        'SettingsController::userPositions' => 'none', 'SettingsController::userActive' => 'none',
+        'SettingsController::errors' => 'none', 'SettingsController::userPositions' => 'none', 'SettingsController::userActive' => 'none',
         'JoiningController::json' => 'none', 'JoiningController::status' => 'none', 'JoiningController::refresh' => 'none', 'JoiningController::leaverHandled' => 'none',
         'PlacementController::save' => 'none', 'PlacementController::checkin' => 'none', 'PlacementController::left' => 'none',
     ];

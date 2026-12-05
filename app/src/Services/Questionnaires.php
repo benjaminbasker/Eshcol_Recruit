@@ -627,9 +627,7 @@ final class Questionnaires
                 $store[$salaryKey]['flagged'] = true;
                 $flags[] = ($salaryKey === 'ctc_min' ? "Won't accept less than " : 'Expects ') . lpa($store[$salaryKey]['answer']) . ' (budget up to ' . lpa($g['ctc_max_lpa']) . ')';
             }
-            foreach ($contact as $k => $v) {
-                $flags[] = 'Gave a new ' . ($k === 'email' ? 'email' : 'mobile') . ": $v (waiting for your approval)";
-            }
+            // A new email or mobile is no longer a point to check: it is saved by itself (5 Dec 2026).
             if (isset($store['permission']) && $g['application_id']) {
                 (new SubmissionChecks($this->app))->setPermission((int) $g['application_id'], $store['permission']['answer'] === 'Yes', 'details_form', null);
             }
@@ -693,6 +691,9 @@ final class Questionnaires
             }
             $db->update('candidates', $upd, (int) $q['candidate_id']);
         });
+        if ($contact) {
+            $this->autoAcceptContacts((int) $q['candidate_id']); // saved at once (5 Dec 2026)
+        }
         // "No", "Nil", "NA" in the "Anything else" box is not a message worth your attention.
         if (isset($answers['notes']) && !preg_match('/^\W*(no|nil|none|na|n\/a|nothing|no thanks?|not really|ok|okay|-+|\.+)\W*$/i', $answers['notes']['answer'])) {
             (new CandidateMessages($this->app))->record((int) $q['candidate_id'], $answers['notes']['answer'], 'form', null,
@@ -738,7 +739,7 @@ final class Questionnaires
     }
 
     /** You approve (or turn down) a new email or mobile the candidate gave. */
-    public function resolveContact(int $candidateId, bool $accept): string
+    public function resolveContact(int $candidateId, bool $accept, bool $auto = false): string
     {
         $db = $this->app->db;
         $c = $db->one('SELECT * FROM candidates WHERE id = ?', [$candidateId]);
@@ -769,8 +770,34 @@ final class Questionnaires
             $msg = 'New ' . implode(' and ', $done) . ' saved.';
         }
         $db->update('candidates', $upd, $candidateId);
-        Audit::log($accept ? 'contact_change_accepted' : 'contact_change_dismissed', 'candidate', $candidateId);
+        // The old email and mobile are kept in the audit trail, so a change can be traced and put back.
+        Audit::log($accept ? 'contact_change_accepted' : 'contact_change_dismissed', 'candidate', $candidateId,
+            $accept ? ['old_email' => $c['email'] ?? null, 'old_phone' => $c['phone'] ?? null, 'by' => $auto ? 'automatic' : 'you'] : []);
         return $msg;
+    }
+
+    /**
+     * New emails and mobiles are saved by themselves (5 Dec 2026, Benjamin: "If the candidate is changing his contact details,
+     * accept it as it is"). The one exception: another person on file already has it (the same person twice, or a link
+     * passed on). That stays waiting, marked, and shows on My day. Returns how many were saved.
+     */
+    public function autoAcceptContacts(?int $candidateId = null): int
+    {
+        $db = $this->app->db;
+        $n = 0;
+        foreach ($db->all('SELECT id, pending_contact FROM candidates WHERE pending_contact IS NOT NULL' . ($candidateId ? ' AND id = ' . (int) $candidateId : '') . ' LIMIT 200') as $c) {
+            $p = json_decode((string) $c['pending_contact'], true) ?: [];
+            if (!empty($p['clash'])) {
+                continue;
+            }
+            $msg = $this->resolveContact((int) $c['id'], true, true);
+            if (preg_match('/^Not changed: (\S+) already has/', $msg, $m)) {
+                $db->run('UPDATE candidates SET pending_contact = ? WHERE id = ?', [json_encode($p + ['clash' => $m[1]]), $c['id']]);
+            } else {
+                $n++;
+            }
+        }
+        return $n;
     }
 
     /** Known localities of a city, for suggestions as the candidate types. */

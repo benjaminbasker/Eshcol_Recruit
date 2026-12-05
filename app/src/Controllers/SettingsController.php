@@ -539,4 +539,33 @@ final class SettingsController extends Controller
         Http::flash('ok', 'Password changed. Any trusted devices will ask for your code again.');
         Http::redirect('/');
     }
+
+    /**
+     * Recent errors (5 Dec 2026): the last entries of the server's error log, so a "Something went wrong. Reference abc123"
+     * can be looked up without cPanel. Owner only; read-only.
+     */
+    public function errors(): never
+    {
+        Auth::requireOwner();
+        $file = $this->app->storage('logs/app.log');
+        $entries = [];
+        if (is_file($file)) {
+            $size = filesize($file);
+            $fh = fopen($file, 'rb');
+            fseek($fh, max(0, $size - 200000));
+            $tail = (string) stream_get_contents($fh);
+            fclose($fh);
+            foreach (array_reverse(preg_split('/\n\n(?=\[)/', trim($tail)) ?: []) as $block) {
+                if (!preg_match('/^\[([^\]]+)\] (\S+) (\S+): (.*?) in (\S+):(\d+)\n(.*)$/s', $block, $m)) {
+                    continue;
+                }
+                $entries[] = ['at' => $m[1], 'ref' => $m[2], 'type' => $m[3], 'message' => $m[4], 'where' => basename($m[5]) . ':' . $m[6],
+                    'trace' => implode("\n", array_slice(explode("\n", $m[7]), 0, 8))];
+                if (count($entries) >= 40) {
+                    break;
+                }
+            }
+        }
+        $this->view('settings/errors', ['title' => 'Recent errors', 'entries' => $entries]);
+    }
 }

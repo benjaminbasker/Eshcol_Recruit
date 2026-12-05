@@ -81,6 +81,7 @@ $router->post('/applications/{id}/checklist', [\Eshcol\Ats\Controllers\Checklist
 $router->post('/settings/screening', [\Eshcol\Ats\Controllers\ChecklistController::class, 'settings']);
 
 // Categories (13 Nov 2026): field of work, seniority, where they'd work; the trial and the category test.
+$router->get('/settings/errors', [\Eshcol\Ats\Controllers\SettingsController::class, 'errors']);
 $router->get('/settings/categories', [\Eshcol\Ats\Controllers\CategoryController::class, 'settings']);
 $router->post('/settings/categories', [\Eshcol\Ats\Controllers\CategoryController::class, 'save']);
 $router->post('/settings/categories/queue-all', [\Eshcol\Ats\Controllers\CategoryController::class, 'queueAll']);

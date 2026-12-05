@@ -16,17 +16,21 @@ use Eshcol\Ats\Audit;
  */
 final class DatabaseSweep
 {
-    /** The hour (server time) the morning sweep runs. */
+    /**
+     * The sweep runs every hour from HOUR to LAST_HOUR (server time) on every open position (5 Dec 2026, Benjamin: "if they
+     * fit, why wait for me to review? Move them straightaway"). There is no switch and no button any more.
+     */
     public const HOUR = 7;
+    public const LAST_HOUR = 21;
 
     public function __construct(private readonly App $app)
     {
     }
 
-    /** Is the morning sweep on for this position? */
+    /** Is the sweep on for this position? Always, for a client position (5 Dec 2026); kept for the pages that ask. */
     public static function on(App $app, int $roleId): bool
     {
-        return $app->setting("role_sweep_$roleId") === '1';
+        return true;
     }
 
     public static function set(App $app, int $roleId, bool $on): void
@@ -98,9 +102,8 @@ final class DatabaseSweep
     {
         $db = $this->app->db;
         $out = [];
-        foreach ($db->all("SELECT r.* FROM roles r JOIN settings s ON s.k = CONCAT('role_sweep_', r.id) AND s.v = '1'
-                WHERE r.status = 'open' AND r.is_pool = 0 ORDER BY r.id") as $role) {
-            $added = $this->addRelevant($role, $userId, 'Added from your database by the morning sweep');
+        foreach ($db->all("SELECT r.* FROM roles r WHERE r.status = 'open' AND r.is_pool = 0 ORDER BY r.id") as $role) {
+            $added = $this->addRelevant($role, $userId, 'Added from your database automatically');
             if ($added && FitAssessor::enabled($this->app)) {
                 (new FitAssessor($this->app))->queueRole((int) $role['id']);
             }
@@ -109,6 +112,6 @@ final class DatabaseSweep
             Audit::log('database_sweep', 'role', (int) $role['id'], ['added' => count($added)]);
             $out[] = ($role['code'] ?: $role['title']) . ': ' . count($added) . ' added';
         }
-        return $out ? implode('; ', $out) : 'no position has the morning sweep on';
+        return $out ? implode('; ', $out) : 'no open position';
     }
 }

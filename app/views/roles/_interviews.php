@@ -5,7 +5,7 @@ $byRound = [];
 foreach ($slots as $s) { $byRound[(int) $s['round']][] = $s; }
 $upcoming = array_filter($ivs, fn ($i) => in_array($i['status'], ['choosing', 'booked'], true));
 // Ready to invite, per round (20 Nov 2026): round 1 = the client's shortlist; later rounds = through the previous one.
-// Everyone is ticked; one button sends each a link to choose one of the client's times for that round.
+// Recruit invites them by itself once the round has open times (C3, 5 Dec 2026); a repeat invitation is your click.
 $ivSvcR = new \Eshcol\Ats\Services\Interviews(\Eshcol\Ats\App::get());
 $readyBy = [];
 for ($r = 1; $r <= 3; $r++) {
@@ -23,15 +23,25 @@ for ($r = 1; $r <= 3; $r++) {
     <div class="card sand" style="margin:10px 0">
       <p style="margin:0 0 4px"><b>Ready for round <?= $r ?>: <?= count($rb['people']) ?> candidate<?= count($rb['people']) === 1 ? '' : 's' ?></b>
         <span class="small muted"><?= $r === 1 ? '· the client marked them Shortlist' : '· through round ' . ($r - 1) ?></span></p>
-      <?php if ($rb['open']): ?>
-        <form method="post" action="/roles/<?= (int) $role['id'] ?>/interviews/invite"><?= csrf() ?><input type="hidden" name="round" value="<?= $r ?>"><input type="hidden" name="back" value="/roles/<?= (int) $role['id'] ?>#interviews">
-          <ul class="iv-ready"><?php foreach ($rb['people'] as $p): ?><li><label><input type="checkbox" name="apps[]" value="<?= (int) $p['application_id'] ?>" checked> <?= e($p['full_name']) ?></label></li><?php endforeach; ?></ul>
-          <button class="btn" type="submit" style="white-space:normal;max-width:100%;text-align:left" data-confirm-click="Email the ticked candidates a link to choose one of the <?= (int) $rb['open'] ?> open round <?= $r ?> times?">Invite the ticked to choose a round <?= $r ?> time (<?= (int) $rb['open'] ?> open)</button>
-          <span class="hint">Each gets a link; times go first come, first served, and a time taken by one is gone for the others.</span>
+      <?php
+        // C3 (5 Dec 2026): those never invited to this round are invited by Recruit; only a repeat invitation is your click.
+        $auto = \Eshcol\Ats\Services\AutoHousekeeping::neverInvited(\Eshcol\Ats\App::get(), $rb['people'], $r);
+        $again = array_values(array_filter($rb['people'], fn ($p) => !in_array($p, $auto, true)));
+      ?>
+      <?php if ($auto): ?>
+        <p class="small" style="margin:4px 0 0"><?= e(implode(', ', array_column($auto, 'full_name'))) ?></p>
+        <p class="small" style="margin:6px 0 0"><?= $rb['open']
+            ? 'Recruit invites them to choose one of the ' . (int) $rb['open'] . ' open round ' . $r . ' times within 15 minutes (8 am to 8 pm).'
+            : '<b>No round ' . $r . ' times yet.</b> Add the times the client gave you below (set Round to ' . $r . '); Recruit then invites them by itself.' ?></p>
+      <?php endif; ?>
+      <?php if ($again && $rb['open']): ?>
+        <form method="post" action="/roles/<?= (int) $role['id'] ?>/interviews/invite" style="margin-top:8px"><?= csrf() ?><input type="hidden" name="round" value="<?= $r ?>"><input type="hidden" name="back" value="/roles/<?= (int) $role['id'] ?>#interviews">
+          <p class="small" style="margin:0 0 4px">Invited before, and the invitation was cancelled or none of the times worked. Invite again?</p>
+          <ul class="iv-ready"><?php foreach ($again as $p): ?><li><label><input type="checkbox" name="apps[]" value="<?= (int) $p['application_id'] ?>"> <?= e($p['full_name']) ?></label></li><?php endforeach; ?></ul>
+          <button class="btn secondary" type="submit" style="white-space:normal;max-width:100%;text-align:left" data-confirm-click="Email the ticked candidates a new link to choose one of the <?= (int) $rb['open'] ?> open round <?= $r ?> times?">Invite the ticked again (<?= (int) $rb['open'] ?> open)</button>
         </form>
-      <?php else: ?>
-        <p class="small" style="margin:4px 0 0"><?= e(implode(', ', array_column($rb['people'], 'full_name'))) ?></p>
-        <p class="small" style="margin:6px 0 0"><b>No round <?= $r ?> times yet.</b> Add the times the client gave you below (set Round to <?= $r ?>), then invite them here in one go.</p>
+      <?php elseif ($again): ?>
+        <p class="small" style="margin:6px 0 0"><?= e(implode(', ', array_column($again, 'full_name'))) ?>: invited before; no round <?= $r ?> times open now.</p>
       <?php endif; ?>
     </div>
   <?php endforeach; ?>

@@ -78,10 +78,10 @@ $check('…a page with no Back button of its own gets one, naming My day', str_c
 echo "\nThe section the link was in (24 Nov 2026: \"back to the section which directed to the new page\")\n";
 $_SERVER['REQUEST_URI'] = '/';
 $_GET = [];
-$html = B::filter('<section class="card" id="waiting"><div data-todo-group="x" id="waiting-contact-changes-to-approve"><a href="/candidates/682">Check</a></div></section><section id="today"><a href="/candidates/9#interviews">How did it go?</a></section>');
-$check('My day › Contact changes › Check: back=/#waiting-contact-changes-to-approve', str_contains($html, 'href="/candidates/682?back=%2F%23waiting-contact-changes-to-approve"'));
+$html = B::filter('<section class="card" id="waiting"><div data-todo-group="x" id="waiting-contact-details-to-check"><a href="/candidates/682">Check</a></div></section><section id="today"><a href="/candidates/9#interviews">How did it go?</a></section>');
+$check('My day › Contact changes › Check: back=/#waiting-contact-details-to-check', str_contains($html, 'href="/candidates/682?back=%2F%23waiting-contact-details-to-check"'));
 $check('the Today panel: back=/#today', str_contains($html, 'href="/candidates/9?back=%2F%23today#interviews"'));
-$check('after the action, back to that section', B::afterPost('/candidates/682', '/#waiting-contact-changes-to-approve', '/candidates/682', false) === '/#waiting-contact-changes-to-approve');
+$check('after the action, back to that section', B::afterPost('/candidates/682', '/#waiting-contact-details-to-check', '/candidates/682', false) === '/#waiting-contact-details-to-check');
 $check('…and the Back button still says My day', B::label('/#today') === 'My day');
 
 echo "\n$ok passed, $bad failed\n";

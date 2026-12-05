@@ -200,8 +200,8 @@ foreach ($refused as $path) {
 }
 
 echo "\nBack to where you came from (Benjamin's rule, 24 Nov 2026)\n";
-// Laxmi Singh: My day › Contact changes to approve › Check › "Use the new details" landed on Candidates.
-$db->run('UPDATE candidates SET pending_contact = ?, updated_at = NOW() WHERE id = ?', [json_encode(['phone' => '+91 90000 00000', 'at' => date('Y-m-d H:i:s')]), $cMine]);
+// Laxmi Singh: My day › Contact details to check › Check › "Use the new details" landed on Candidates.
+$db->run('UPDATE candidates SET pending_contact = ?, updated_at = NOW() WHERE id = ?', [json_encode(['phone' => '+91 90000 00000', 'at' => date('Y-m-d H:i:s'), 'clash' => 'EG-0001']), $cMine]); // only a clash reaches My day (5 Dec 2026)
 $post = function (string $who, string $path, array $fields) use ($port, &$cookie): array {
     $ch = curl_init("http://127.0.0.1:$port$path");
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 60, CURLOPT_COOKIE => $cookie[$who], CURLOPT_POST => true,
@@ -217,11 +217,11 @@ $detailLinks = function (string $body) use ($contentOf): array {
 };
 [$code, $day] = $get('owner', '/');
 $csrf = preg_match('/<meta name="csrf" content="([^"]+)"/', $day, $cm) ? $cm[1] : '';
-$check('My day lists the contact change to approve', str_contains($day, 'Smoke Mineonly gave a new email or mobile'));
+$check('My day lists a contact detail another person already has', str_contains($day, 'Smoke Mineonly gave an email or mobile that EG-0001 already has'));
 $links = $detailLinks($day);
 $noBack = array_filter($links, fn ($h) => !str_contains($h, 'back=%2F'));
 $check('every My day link into a page carries back=/ (' . count($links) . ' links)', $links && !$noBack, 'missing on: ' . implode(', ', array_slice($noBack, 0, 5)));
-$check('…the Check button too, naming its section: back=/#waiting-contact-changes-to-approve', in_array("/candidates/$cMine?back=%2F%23waiting-contact-changes-to-approve", $links, true), implode(', ', array_filter($links, fn ($h) => str_contains($h, "/candidates/$cMine?"))));
+$check('…the Check button too, naming its section: back=/#waiting-contact-details-to-check', in_array("/candidates/$cMine?back=%2F%23waiting-contact-details-to-check", $links, true), implode(', ', array_filter($links, fn ($h) => str_contains($h, "/candidates/$cMine?"))));
 foreach (["/candidates/$cMine?back=%2F" => 'My day', "/roles/$mine?back=%2F" => 'My day', "/shortlists/$short?back=%2Fcalendar" => 'Calendar', "/candidates/$cMine?back=%2Femails%3Ftab%3Dheld" => 'Emails'] as $path => $name) {
     [$code, $body] = $get('owner', $path);
     $back = Eshcol\Ats\Back::safe(urldecode((string) explode('back=', $path)[1]));
@@ -230,8 +230,8 @@ foreach (["/candidates/$cMine?back=%2F" => 'My day', "/roles/$mine?back=%2F" => 
     $check("$path: Back button says \"Back to $name\" and goes there", $code === 200 && $phpError($body) === '' && str_contains($body, '<a class="back-btn" href="' . htmlspecialchars($back) . '">‹ Back to ' . $name . '</a>'), "status $code");
     $check("…all $forms of its forms carry the origin", $forms > 0 && $carried === $forms, "$carried of $forms");
 }
-[$code, $loc] = $post('owner', "/candidates/$cMine/contact", ['_csrf' => $csrf, 'decision' => 'dismiss', '_back' => '/#waiting-contact-changes-to-approve', '_here' => "/candidates/$cMine?back=%2F%23waiting-contact-changes-to-approve"]);
-$check('"Keep the old ones" from My day: back to My day, at the Contact changes section', $code === 303 && $loc === '/#waiting-contact-changes-to-approve', "status $code, to $loc");
+[$code, $loc] = $post('owner', "/candidates/$cMine/contact", ['_csrf' => $csrf, 'decision' => 'dismiss', '_back' => '/#waiting-contact-details-to-check', '_here' => "/candidates/$cMine?back=%2F%23waiting-contact-details-to-check"]);
+$check('"Keep the old ones" from My day: back to My day, at the Contact changes section', $code === 303 && $loc === '/#waiting-contact-details-to-check', "status $code, to $loc");
 [$code, $day2] = $get('owner', '/');
 $check('…that section is still there to land on once the item has gone (or the browser stays at the Waiting on you card)', !str_contains($day2, 'Smoke Mineonly gave a new email') && str_contains($day2, 'id="waiting"'));
 [$code, $loc] = $post('owner', "/candidates/$cMine/unreliable", ['_csrf' => $csrf, 'clear' => '1', '_back' => '/calendar?week=2026-11-23', '_here' => "/candidates/$cMine?back=x"]);
