@@ -131,7 +131,9 @@ $check('Pimpri-Chinchwad counts as Pune (the dictionary says so)', $d($cand('Pim
 $x = $d($cand('Pune', 2.5), $catOf('PRO'), $assoc);
 $check("a purchase executive is a different field [{$x[1]}]", $x[0] === 'other_field' && str_contains($x[1], 'Procurement'));
 $check('…but a second field of Accounts counts', $d($cand('Pune', 2.5), $catOf('PRO', '', 'unknown', 'ACC'), $assoc)[0] === 'pipeline');
-$check('10 yrs is outside a 2–3 yr post (allowance +3)', $d($cand('Pune', 10), $catOf('ACC'), $assoc)[0] === 'outside_band');
+$check('10 yrs expecting far over the budget is outside a 2–3 yr post (allowance +3)', $d($cand('Pune', 10) + ['ctc_expected_lpa' => 9], $catOf('ACC'), $assoc + ['ctc_max_lpa' => 4])[0] === 'outside_band');
+$x = $d($cand('Pune', 10) + ['ctc_expected_lpa' => 4.5, 'notice_days' => 15], $catOf('ACC'), $assoc + ['ctc_max_lpa' => 4, 'notice_max_days' => 30]);
+$check("…but within salary (+20%) and notice it is on the pipeline, flagged (4 Dec 2026) [{$x[1]}]", $x[0] === 'pipeline' && str_contains($x[1], 'Over-experienced') && str_contains($x[1], 'Above budget'));
 $check('not categorised yet: not on the pipeline yet', $d($cand('Pune', 2.5), null, $assoc)[0] === 'not_categorised');
 $open = ['location_scope' => 'open', 'exp_min' => 5, 'exp_max' => 10, 'exp_allow_above' => 5, 'title' => 'Accounting Manager'] + $assoc;
 $x = $d($cand('Chennai', 8), $catOf('ACC'), $open);

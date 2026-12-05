@@ -142,7 +142,13 @@ final class FunctionRouting
                     return ['experience_unknown', 'experience not known (no dates or total in the CV)'];
                 }
             } elseif (!RoleRouter::inWindow($role, $m / 12)) {
-                return ['outside_band', round($m / 12, 1) . " yrs: outside this position's experience range" . ($byQual ? ' (' . self::windowsText($role) . ')' : '')];
+                // Benjamin, 4 Dec 2026: more experience than the position asks for, but within its salary and notice,
+                // goes on the position flagged, for him to decide. Never routed away on experience alone.
+                [$keep, $flag] = self::overBand($role, $cand, $m / 12);
+                if (!$keep) {
+                    return ['outside_band', round($m / 12, 1) . " yrs: outside this position's experience range" . ($byQual ? ' (' . self::windowsText($role) . ')' : '') . ($flag !== '' ? "; $flag" : '')];
+                }
+                $qualNote = implode('; ', array_filter([$flag, $qualNote]));
             }
         }
         // The B.Com rule (17 Nov 2026) on positions that require B.Com: a known non-commerce degree is out.
@@ -186,6 +192,53 @@ final class FunctionRouting
             default => '',
         };
         return ['pipeline', implode('; ', array_filter([$note, $qualNote]))];
+    }
+
+    /** Salary leeway over the position's budget before someone over-experienced is left out (Benjamin, 4 Dec 2026). */
+    public const BUDGET_LEEWAY = 0.20;
+
+    /**
+     * The over-experience rule (Benjamin, 4 Dec 2026): someone with more experience than the position's range is kept
+     * on it, flagged, when their salary and notice fit. Salary = the lowest they'll accept, else what they expect, up
+     * to the budget + 20% ("Above budget" is flagged; candidates often come down when asked). Notice within the
+     * position's limit. Not known yet = kept, with "not known yet". Below the range is unchanged (the allowance).
+     * Pure: tested directly.
+     * @return array{0: bool, 1: string} [keep, the flag or the reason it isn't kept]
+     */
+    public static function overBand(array $role, array $cand, float $years): array
+    {
+        $min = $role['exp_min'] !== null && $role['exp_min'] !== '' ? (float) $role['exp_min'] : null;
+        $max = $role['exp_max'] !== null && $role['exp_max'] !== '' ? (float) $role['exp_max'] : null;
+        if ($max === null || $years <= $max || ($min !== null && $years < $min)) {
+            return [false, ''];
+        }
+        $f = fn ($v) => rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
+        $band = ($min !== null ? $f($min) . ' to ' : 'up to ') . $f($max);
+        $parts = ['Over-experienced: ' . $f(round($years, 1)) . " yrs against $band"];
+        $budget = isset($role['ctc_max_lpa']) && $role['ctc_max_lpa'] !== null && $role['ctc_max_lpa'] !== '' ? (float) $role['ctc_max_lpa'] : null;
+        $low = isset($cand['ctc_min_lpa']) && $cand['ctc_min_lpa'] !== null && $cand['ctc_min_lpa'] !== '' ? (float) $cand['ctc_min_lpa'] : null;
+        $exp = isset($cand['ctc_expected_lpa']) && $cand['ctc_expected_lpa'] !== null && $cand['ctc_expected_lpa'] !== '' ? (float) $cand['ctc_expected_lpa'] : null;
+        $pay = $low ?? $exp;
+        $lpa = fn ($v) => '₹' . $f($v) . ' L';
+        if ($budget !== null) {
+            if ($pay === null) {
+                $parts[] = 'salary not known yet';
+            } elseif ($pay > $budget * (1 + self::BUDGET_LEEWAY) + 0.001) {
+                return [false, ($low !== null ? 'lowest acceptable ' : 'expects ') . $lpa($pay) . ', more than 20% over the budget of ' . $lpa($budget)];
+            } elseif ($pay > $budget + 0.001) {
+                $parts[] = 'Above budget: ' . $lpa($pay) . ' vs ' . $lpa($budget);
+            }
+        }
+        $limit = isset($role['notice_max_days']) && $role['notice_max_days'] !== null && $role['notice_max_days'] !== '' ? (int) $role['notice_max_days'] : null;
+        $notice = isset($cand['notice_days']) && $cand['notice_days'] !== null && $cand['notice_days'] !== '' ? (int) $cand['notice_days'] : null;
+        if ($limit !== null) {
+            if ($notice === null) {
+                $parts[] = 'notice not known yet';
+            } elseif ($notice > $limit) {
+                return [false, "notice $notice days, more than the $limit allowed"];
+            }
+        }
+        return [true, implode('; ', $parts)];
     }
 
     /**
@@ -638,7 +691,7 @@ final class FunctionRouting
         $notSuitable = (int) (Stages::id($this->app, Stages::NOT_SUITABLE) ?? 0);
 
         // 1. Positions they applied for themselves: someone from another city on a local-only position is parked.
-        $applied = $db->all("SELECT a.*, r.title, r.location, r.location_scope, r.location_radius_km, r.exp_min, r.exp_max, r.exp_allow_below, r.exp_allow_above, r.work_mode, r.function_codes, r.id AS rid
+        $applied = $db->all("SELECT a.*, r.title, r.location, r.location_scope, r.location_radius_km, r.exp_min, r.exp_max, r.exp_allow_below, r.exp_allow_above, r.work_mode, r.function_codes, r.ctc_max_lpa, r.notice_max_days, r.id AS rid
             FROM applications a JOIN roles r ON r.id = a.role_id
             WHERE a.candidate_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold') AND (a.source IS NULL OR a.source NOT IN ('routed','database'))", [$candidateId]);
         if (!$applied && $appliedRoleId === null && $this->app->setting('auto_sort_unassigned', '1') !== '1') {

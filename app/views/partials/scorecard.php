@@ -13,7 +13,7 @@ $must = $bd['parts']['must'] ?? null;
 <?php if ($must && ($must['matched'] || $must['missing'])): ?>
   <p style="margin:12px 0 4px">
     <?php foreach ($must['matched'] as $m): ?><span class="chip yes"><?= e($m['value']) ?></span><?php endforeach; ?>
-    <?php foreach ($must['missing'] as $m): ?><span class="chip no" title="Not found in the CV"><?= e($m) ?></span><?php endforeach; ?>
+    <?php foreach ($must['missing'] as $m): ?><span class="chip unk" title="These words were not found in the CV. It may still be there in other words: check the CV.">? <?= e($m) ?></span><?php endforeach; ?>
     <?php foreach ($bd['nice'] ?? [] as $n): ?><span class="chip sand" title="Nice-to-have">+ <?= e($n) ?></span><?php endforeach; ?>
   </p>
   <?php if ($must['matched']): ?>

@@ -547,6 +547,8 @@ a.stat:hover { border-color: var(--lilac); }
 .rr-pct { min-width: 40px; text-align: right; }
 .rr-detail { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0 0 34px; }
 .tick.ok { color: var(--green); } .tick.no { color: var(--red); }
+.tick.unk { color: var(--muted); }
+.chip.unk, .main .chip.unk { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--line-strong); }
 .flagged { color: var(--warn); font-weight: 600; }
 .rep-list { margin: 4px 0 0; padding-left: 18px; }
 .rep-list li { margin: 3px 0; }
@@ -878,7 +880,7 @@ a.db-kpi:hover { text-decoration: none; box-shadow: 0 0 0 2px #FFB85C; }
 .main .chip.sand { background: #FFEDD5; color: #9A3412; border-color: #FED7AA; }
 .main .chip.flag { background: #FEF3C7; color: #92400E; border-color: #FDE68A; }
 .main .chip.no { background: #FFE4E6; color: #9F1239; border-color: #FECDD3; }
-.main .chip:not(.yes):not(.sand):not(.flag):not(.no):not(.shorted):not(.state-busy) { background: #EDE9FE; color: #5B21B6; border-color: #DDD6FE; }
+.main .chip:not(.yes):not(.sand):not(.flag):not(.no):not(.shorted):not(.state-busy):not(.unk) { background: #EDE9FE; color: #5B21B6; border-color: #DDD6FE; }
 /* Board columns: each stage its own colour, a tinted lane with a coloured top edge. */
 .board .col { border-top: 4px solid var(--c1); background: linear-gradient(180deg, var(--c1-t), var(--bg) 140px); }
 .board .col:nth-child(6n+2) { border-top-color: var(--c5); background: linear-gradient(180deg, var(--c5-t), var(--bg) 140px); }
@@ -1091,7 +1093,7 @@ body { background: var(--bg); }
 .main .tabs a.on .i { color: var(--grape); }
 .main .tabs a:nth-child(n) .n { background: var(--tint); color: var(--grape); }
 .main table.list th { background: var(--surface-2); color: var(--plum); }
-.main .chip:not(.yes):not(.sand):not(.flag):not(.no):not(.shorted):not(.state-busy) { background: var(--tint); color: var(--plum); border-color: var(--tint-line); }
+.main .chip:not(.yes):not(.sand):not(.flag):not(.no):not(.shorted):not(.state-busy):not(.unk) { background: var(--tint); color: var(--plum); border-color: var(--tint-line); }
 
 /* Your account: Colours */
 .theme-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
@@ -1401,3 +1403,8 @@ body.public { background: var(--bg); }
 .mail-row.unread > summary { border-left: 3px solid var(--grape); }
 .mail-when { white-space: nowrap; font-size: 13px; color: var(--muted); }
 .mail-thread { padding: 10px 14px 14px; }
+
+.req-list { list-style: none; margin: 0 0 6px; padding: 0; }
+.req-list li { margin: 0 0 6px; }
+.req-words { display: block; margin: 2px 0 0 4px; }
+.req-words summary { cursor: pointer; }

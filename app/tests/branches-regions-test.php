@@ -140,8 +140,10 @@ $check("an experienced candidate in another field is still a different field ($r
 $check("a diploma holder with 14 months is outside 2 to 7 ($why)", $res === 'outside_band');
 [$res, $why] = $fr->decide($cand(['qualifications' => 'Diploma in Mechanical Engineering', 'exp_months' => 30]), $cat, $pos);
 $check("a diploma holder with 30 months is in ($why)", $res === 'pipeline');
-[$res, $why] = $fr->decide($cand(['qualifications' => 'B.E. EEE', 'exp_months' => 90]), $cat, $pos);
-$check("a B.E. with 7.5 years is outside 0 to 6 ($why)", $res === 'outside_band');
+[$res, $why] = $fr->decide($cand(['qualifications' => 'B.E. EEE', 'exp_months' => 90, 'ctc_expected_lpa' => 6]), $cat, $pos + ['ctc_max_lpa' => 3.03]);
+$check("a B.E. with 7.5 years expecting far over the budget is outside 0 to 6 ($why)", $res === 'outside_band');
+[$res, $why] = $fr->decide($cand(['qualifications' => 'B.E. EEE', 'exp_months' => 90, 'ctc_expected_lpa' => 3, 'notice_days' => 0]), $cat, $pos + ['ctc_max_lpa' => 3.03, 'notice_max_days' => 30]);
+$check("…within salary and notice: kept, flagged over-experienced (4 Dec 2026) ($why)", $res === 'pipeline' && str_contains($why, 'Over-experienced'));
 
 echo "\nThe details form\n";
 $qs = new \Eshcol\Ats\Services\Questionnaires($app);

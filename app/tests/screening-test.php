@@ -205,8 +205,30 @@ $check('salary: 4 LPA against 4.5 green; 4.8 amber (within 10%); 6 red; would ta
     && $S::salaryLine(['ctc_expected_lpa' => 6], 4.5)['state'] === 'miss' && $S::salaryLine(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.2], 4.5)['state'] === 'check');
 $check('notice: 30 against 30 green; 45 amber; 90 red; not known grey', $S::noticeLine(['notice_days' => 30], 30)['state'] === 'ok' && $S::noticeLine(['notice_days' => 45], 30)['state'] === 'check'
     && $S::noticeLine(['notice_days' => 90], 30)['state'] === 'miss' && $S::noticeLine([], 30)['state'] === 'unknown');
-$check('experience: 1 year against 2 to 3 is in the allowance (amber); 12 years is red', $S::experienceLine(['exp_months' => 12, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3])['state'] === 'check'
-    && $S::experienceLine(['exp_months' => 144, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3, 'exp_allow_above' => 2])['state'] === 'miss');
+$check('experience: 1 year against 2 to 3 is in the allowance (amber); 12 years expecting far over budget is red', $S::experienceLine(['exp_months' => 12, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3])['state'] === 'check'
+    && $S::experienceLine(['exp_months' => 144, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 9], ['exp_min' => 2, 'exp_max' => 3, 'exp_allow_above' => 2, 'ctc_max_lpa' => 4])['state'] === 'miss');
+// The over-experience rule (Benjamin, 4 Dec 2026: Balaji, 12.4 yrs, on a 3 to 5 year Accounts Executive).
+$acc = ['exp_min' => 3, 'exp_max' => 5, 'exp_allow_above' => 5, 'ctc_max_lpa' => 4.2, 'notice_max_days' => 30];
+$ob = fn (array $c, float $y = 12.4) => FunctionRouting::overBand($acc, $c, $y);
+$bal = $ob(['ctc_expected_lpa' => 4.8, 'notice_days' => 7]);
+$check('over the range, expects 4.80 L on a 4.20 L budget (within 20%), 7 days: kept, flagged', $bal[0] === true
+    && str_contains($bal[1], 'Over-experienced: 12.4 yrs against 3 to 5') && str_contains($bal[1], 'Above budget: ₹4.8 L vs ₹4.2 L'));
+$check('…the lowest acceptable salary counts: expects 6 L, would take 4.5 L: kept', $ob(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.5, 'notice_days' => 0])[0] === true);
+$check('…more than 20% over the budget: left out, with the reason', $ob(['ctc_expected_lpa' => 5.1, 'notice_days' => 0])[0] === false && str_contains($ob(['ctc_expected_lpa' => 5.1])[1], 'more than 20%'));
+$check('…exactly budget + 20% (5.04 L) is kept', $ob(['ctc_expected_lpa' => 5.04, 'notice_days' => 0])[0] === true);
+$check('…notice longer than allowed: left out', $ob(['ctc_expected_lpa' => 4, 'notice_days' => 60])[0] === false);
+$check('…salary and notice not known yet: kept, saying so', $ob([])[0] === true && str_contains($ob([])[1], 'salary not known yet') && str_contains($ob([])[1], 'notice not known yet'));
+$check('…within budget: no above-budget flag', $ob(['ctc_expected_lpa' => 4, 'notice_days' => 30])[1] === 'Over-experienced: 12.4 yrs against 3 to 5');
+$check('…below or inside the range is not this rule', $ob(['ctc_expected_lpa' => 3], 1.0)[0] === false && $ob(['ctc_expected_lpa' => 3], 4.0)[0] === false);
+$check('…the checklist shows it amber, for you to decide', $S::experienceLine(['exp_months' => 149, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 4.8, 'notice_days' => 7], $acc)['state'] === 'check');
+$check('salary: 4.80 L against 4.20 L is amber (within 20%); 5.10 L is red', $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.2)['state'] === 'check' && $S::salaryLine(['ctc_expected_lpa' => 5.1], 4.2)['state'] === 'miss');
+// decide() puts him on the position (no field set on this test position: experience is the only rule here).
+$fr = new FunctionRouting($app);
+$accRole = $acc + ['id' => 0, 'title' => 'Accounts Executive', 'location' => '', 'location_scope' => 'any', 'function_codes' => null, 'work_mode' => 'onsite', 'eng_branches' => null];
+$dec = $fr->decide(['exp_months' => 149, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 4.8, 'notice_days' => 7], ['function_code' => 'ACC', 'secondary_code' => null, 'preferred_cities' => ''], $accRole);
+$check('decide(): over-experienced within salary and notice is on the pipeline, flagged', $dec[0] === 'pipeline' && str_contains($dec[1], 'Over-experienced'));
+$dec2 = $fr->decide(['exp_months' => 149, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 7, 'notice_days' => 7], ['function_code' => 'ACC', 'secondary_code' => null, 'preferred_cities' => ''], $accRole);
+$check('decide(): …expecting far over budget stays outside, with the reason', $dec2[0] === 'outside_band' && str_contains($dec2[1], 'more than 20%'));
 $svc = new \Eshcol\Ats\Services\ScreeningChecklist($app);
 $svc->feedback($bba, $uid, 'down', 'B.A. Commerce is fine for this client');
 $svc->feedback($bba, $uid, 'up');

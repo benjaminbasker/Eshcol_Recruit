@@ -150,6 +150,11 @@ final class ScreeningChecklist
         if (($min === null || $y >= $min) && ($max === null || $y <= $max + 0.5)) {
             return self::line('exp', 'Experience', self::OK, $f($y) . " years; the position asks for $band.");
         }
+        // Over the range but within salary and notice (Benjamin, 4 Dec 2026): for you to decide, not a miss.
+        [$keep, $flag] = FunctionRouting::overBand($role, $cand, $y);
+        if ($keep) {
+            return self::line('exp', 'Experience', self::CHECK, $f($y) . " years; the position asks for $band. Over-experienced: kept for you to decide.");
+        }
         return self::line('exp', 'Experience', RoleRouter::inWindow($role, $y) ? self::CHECK : self::MISS,
             $f($y) . " years; the position asks for $band" . (RoleRouter::inWindow($role, $y) ? ', within the allowance.' : '.'));
     }
@@ -163,7 +168,9 @@ final class ScreeningChecklist
         }
         $e = (float) $exp;
         $min = $cand['ctc_min_lpa'] ?? null;
-        $state = $e <= $budget ? self::OK : (($min !== null && $min !== '' && (float) $min <= $budget) || $e <= $budget * 1.1 ? self::CHECK : self::MISS);
+        // The lowest they would take counts, with 20% leeway over the budget (Benjamin, 4 Dec 2026): above the budget is to check, not a miss.
+        $pay = $min !== null && $min !== '' && (float) $min > 0 ? (float) $min : $e;
+        $state = $e <= $budget ? self::OK : ($pay <= $budget * (1 + FunctionRouting::BUDGET_LEEWAY) + 0.001 ? self::CHECK : self::MISS);
         return self::line('salary', 'Expected salary', $state, lpa($e) . ($state === self::CHECK && $min !== null && $min !== '' && (float) $min <= $budget ? ' (would take ' . lpa($min) . ')' : '') . '; the budget is up to ' . lpa($budget) . '.');
     }
 

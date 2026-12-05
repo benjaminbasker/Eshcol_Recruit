@@ -51,7 +51,7 @@
 
     <?php if ($history):
       $label = ['new' => ['New candidate', 'yes'], 'updated' => ['Added to someone on file', ''], 'duplicate_file' => ['Already on file', ''], 'older_copy' => ['On file with a newer CV', ''],
-          'needs_ocr' => ['Scan: read it on their page', 'sand'], 'failed' => ['Could not be read', 'bad'], 'skipped' => ['Skipped', 'bad']]; ?>
+          'needs_ocr' => [\Eshcol\Ats\Services\AiReading::enabled(\Eshcol\Ats\App::get()) ? 'Scan: read by Claude' : 'Scan: read it on their page', 'sand'], 'failed' => ['Could not be read', 'bad'], 'skipped' => ['Skipped', 'bad']]; ?>
       <h2 style="margin-top:26px"><?= icon('clock') ?> Recent uploads</h2>
       <?php foreach ($history as $i => $b): ?>
         <details class="card" id="batch-<?= (int) $b['id'] ?>" style="padding:12px 16px"<?= $i === 0 || (int) ($_GET['all'] ?? 0) === (int) $b['id'] ? ' open' : '' ?>>

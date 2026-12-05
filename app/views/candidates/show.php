@@ -247,7 +247,7 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
             </div>
             <div class="small rr-detail">
               <?php foreach ($r['matched'] as $m): ?><span class="tick ok">✓ <?= e($m) ?></span><?php endforeach; ?>
-              <?php foreach ($r['missing'] as $m): ?><span class="tick no">✗ <?= e($m) ?></span><?php endforeach; ?>
+              <?php foreach ($r['missing'] as $m): ?><span class="tick unk" title="These words were not found in the CV. It may still be there in other words: check the CV.">? <?= e($m) ?></span><?php endforeach; ?>
               <span class="muted">· Experience: <?= e($r['experience']) ?></span>
               <?php if (!str_contains($r['ctc'], 'not set')): ?><span class="<?= $r['ctc_over'] ? 'flagged' : 'muted' ?>">· CTC: <?= e($r['ctc']) ?></span><?php endif; ?>
               <?php if (!str_contains($r['notice'], 'not set')): ?><span class="<?= $r['notice_over'] ? 'flagged' : 'muted' ?>">· Notice: <?= e($r['notice']) ?></span><?php endif; ?>

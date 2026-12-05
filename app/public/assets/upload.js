@@ -9,7 +9,7 @@
   var bar = document.getElementById('bar');
   var ptext = document.getElementById('progress-text');
   var rows = document.getElementById('rows');
-  var labels = { new: 'New candidate', updated: 'Added to existing', duplicate_file: 'Already on file', older_copy: 'On file with a newer CV', needs_ocr: 'Scan: needs reading', failed: 'Problem', skipped: 'Skipped' };
+  var labels = { new: 'New candidate', updated: 'Added to existing', duplicate_file: 'Already on file', older_copy: 'On file with a newer CV', needs_ocr: 'Scan: Claude reads it', failed: 'Problem', skipped: 'Skipped' };
   var tally = {};
   var busy = false;
 

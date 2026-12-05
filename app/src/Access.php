@@ -22,7 +22,7 @@ final class Access
     public const KINDS = [
         'ClientController::show' => 'none', 'ClientController::edit' => 'none', 'ClientController::logo' => 'none', 'ClientController::update' => 'none',
         'ClientController::addContact' => 'none', 'ClientController::portalAccess' => 'none',
-        'RoleController::show' => 'role', 'RoleController::screen' => 'role', 'RoleController::suitability' => 'role', 'RoleController::suitabilitySettings' => 'none', 'RoleController::bringBack' => 'role', 'ChecklistController::rate' => 'application', 'ChecklistController::settings' => 'none', 'McpApiController::page' => 'none', 'McpApiController::save' => 'none', 'RoleController::edit' => 'role', 'RoleController::update' => 'role', 'RoleController::rescore' => 'role',
+        'RoleController::show' => 'role', 'RoleController::screen' => 'role', 'RoleController::suitability' => 'role', 'RoleController::suitabilitySettings' => 'none', 'RoleController::bringBack' => 'role', 'ChecklistController::rate' => 'application', 'ChecklistController::settings' => 'none', 'McpApiController::page' => 'none', 'McpApiController::save' => 'none', 'RoleController::edit' => 'role', 'RoleController::update' => 'role', 'RoleController::rescore' => 'role', 'RoleController::words' => 'role',
         'RoleController::matches' => 'role', 'RoleController::addCandidate' => 'role', 'RoleController::found' => 'role',
         'RoleController::archive' => 'role', 'RoleController::restore' => 'role', 'BulkMessageController::show' => 'role', 'BulkMessageController::preview' => 'role', 'BulkMessageController::send' => 'role',
         'WaInboxController::chat' => 'candidate', 'WaInboxController::send' => 'candidate',

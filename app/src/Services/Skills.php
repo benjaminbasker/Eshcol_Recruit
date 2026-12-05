@@ -27,8 +27,11 @@ final class Skills
     /** @var array{0:string, 1:array, 2:array, 3:array}|null the loaded dictionary, kept for the rest of the request */
     private static ?array $loaded = null;
 
+    private ?Db $db = null;
+
     public function __construct(Db $db)
     {
+        $this->db = $db;
         // With O*NET's titles the dictionary has about 13,000 entries: loaded once per request, and
         // again only if it changed (a cheap count and newest id tell).
         $stamp = implode(':', $db->one('SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS m FROM skills_dictionary') ?: []);
@@ -47,6 +50,49 @@ final class Skills
             }
         }
         self::$loaded = [$stamp, $this->terms, $this->synonyms, $this->localityArea];
+    }
+
+    /** @var array<string, list<string>>|null requirement wording (key) => the matching words Claude wrote for it (5 Dec 2026) */
+    private static ?array $reqTerms = null;
+    private static string $reqStamp = '';
+
+    /** The matching words for each requirement (table requirement_terms), loaded once per request and again if they change. */
+    private function requirementTerms(): array
+    {
+        if ($this->db === null) {
+            return self::$reqTerms ?? [];
+        }
+        try {
+            $stamp = implode(':', $this->db->one('SELECT COUNT(*) AS n, COALESCE(MAX(COALESCE(updated_at, created_at)), 0) AS m FROM requirement_terms') ?: []);
+        } catch (\Throwable) {
+            return []; // before update 090
+        }
+        if (self::$reqTerms === null || self::$reqStamp !== $stamp) {
+            self::$reqTerms = [];
+            foreach ($this->db->all('SELECT phrase_key, terms FROM requirement_terms') as $r) {
+                self::$reqTerms[$r['phrase_key']] = array_values(array_filter(array_map(fn ($t) => mb_strtolower(trim((string) $t)), (array) json_decode((string) $r['terms'], true))));
+            }
+            self::$reqStamp = $stamp;
+        }
+        return self::$reqTerms;
+    }
+
+    /** Forgets the loaded words, so a change saved in this request is used at once (the stamp counts whole seconds). */
+    public static function forgetRequirementTerms(): void
+    {
+        self::$reqTerms = null;
+    }
+
+    /** How a requirement's wording is kept: lower case, single spaces, at most 190 characters. */
+    public static function phraseKey(string $phrase): string
+    {
+        return mb_substr(mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $phrase))), 0, 190);
+    }
+
+    /** The matching words Claude wrote for this requirement, or []. */
+    public function wordsFor(string $phrase): array
+    {
+        return $this->requirementTerms()[self::phraseKey($phrase)] ?? [];
     }
 
     private string $stamp = '';
@@ -99,6 +145,17 @@ final class Skills
             if ($canon !== null) {
                 $list[] = $canon;
                 array_push($list, ...($this->synonyms[$cat][$canon] ?? []));
+            }
+        }
+        // The words Claude wrote for this requirement (5 Dec 2026), each with its own dictionary synonyms.
+        foreach ($this->wordsFor($value) as $w) {
+            $list[] = $w;
+            foreach (self::CATEGORIES as $cat) {
+                $canon = isset($this->terms[$cat][$w]) ? mb_strtolower($this->terms[$cat][$w]) : null;
+                if ($canon !== null && $cat === 'skill') {
+                    $list[] = $canon;
+                    array_push($list, ...($this->synonyms[$cat][$canon] ?? []));
+                }
             }
         }
         return array_values(array_unique(array_filter($list)));
@@ -161,20 +218,118 @@ final class Skills
         return $out;
     }
 
-    /** Where any of a value's terms appear in text, or null. */
+    /**
+     * Where any of a value's terms appear in text, or null. When none is there as written, a misspelt one is looked
+     * for ("reconcilation" for "reconciliation"; see fuzzyLocate), and the hit is marked 'fuzzy'.
+     */
     public function locate(string $text, string $value): ?array
     {
         $best = null;
-        foreach ($this->compileAll($this->termsFor($value)) as $re) {
+        $terms = $this->termsFor($value);
+        foreach ($this->compileAll($terms, true) as $re) {
             if (preg_match($re, $text, $m, PREG_OFFSET_CAPTURE) && ($best === null || $m[1][1] < $best['offset'])) {
                 $best = ['term' => $m[1][0], 'offset' => $m[1][1]];
+            }
+        }
+        return $best ?? self::fuzzyLocate($text, $terms);
+    }
+
+    /** @var array<string, array{0: list<array{0:string,1:int,2:int}>, 1: array<string, list<int>>}> text hash => its words and an index by first letter */
+    private static array $wordCache = [];
+
+    /**
+     * Misspellings (5 Dec 2026): finds a term in text when one word of it is off by a letter or two, the way CVs are
+     * typed ("reconcilation", "reconsiliation", "taxtion", "recievable"). To stay safe:
+     *  - only words of 6 letters or more may be misspelt ("statutary complaince" is found); short words must be exact;
+     *  - one letter wrong in a word of 6 to 9 letters, two in a word of 10 or more;
+     *  - the first letter must be right, and a term with a number in it ("GSTR-3B", "Tally ERP 9") must be exact.
+     * Words are compared as whole words, in order, so "bank reconcilation" finds "Bank Reconcilation" but not "bank" alone.
+     * @param list<string> $terms
+     * @return array{term:string, offset:int, fuzzy:true}|null the earliest hit
+     */
+    public static function fuzzyLocate(string $text, array $terms): ?array
+    {
+        if ($text === '' || !$terms) {
+            return null;
+        }
+        $key = md5($text);
+        if (!isset(self::$wordCache[$key])) {
+            if (count(self::$wordCache) > 40) {
+                self::$wordCache = [];
+            }
+            $words = [];
+            $index = [];
+            preg_match_all('/\p{L}+/u', $text, $m, PREG_OFFSET_CAPTURE);
+            foreach ($m[0] as $i => [$w, $off]) {
+                $lw = mb_strtolower($w);
+                $words[] = [$lw, $off, strlen($w)];
+                $index[mb_substr($lw, 0, 1)][] = $i;
+            }
+            self::$wordCache[$key] = [$words, $index];
+        }
+        [$words, $index] = self::$wordCache[$key];
+        $best = null;
+        foreach ($terms as $term) {
+            $parts = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower((string) $term), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            $parts = array_values(array_filter($parts, fn ($p) => $p !== 'and'));
+            if (!$parts || count($parts) > 5 || preg_match('/\p{N}/u', implode('', $parts))
+                || !array_filter($parts, fn ($p) => mb_strlen($p) >= 6)) {
+                continue; // nothing long enough to be misspelt, or a number that must be exact
+            }
+            foreach ($index[mb_substr($parts[0], 0, 1)] ?? [] as $start) {
+                if ($best !== null && $words[$start][1] >= $best['offset']) {
+                    break;
+                }
+                if ($words[$start][0] === 'and') {
+                    continue;
+                }
+                $fuzzy = 0;
+                $i = $start;
+                $okAll = true;
+                foreach ($parts as $p) {
+                    while (isset($words[$i]) && $words[$i][0] === 'and') {
+                        $i++; // "&" is not a word; "and" in the CV is skipped like it is in the term
+                    }
+                    if (!isset($words[$i])) {
+                        $okAll = false;
+                        break;
+                    }
+                    $w = $words[$i][0];
+                    if ($w !== $p) {
+                        if (!self::nearWord($p, $w)) {
+                            $okAll = false;
+                            break;
+                        }
+                        $fuzzy++;
+                    }
+                    $i++;
+                }
+                if ($okAll && $fuzzy > 0) {
+                    $end = $words[$i - 1][1] + $words[$i - 1][2];
+                    $best = ['term' => substr($text, $words[$start][1], $end - $words[$start][1]), 'offset' => $words[$start][1], 'fuzzy' => true];
+                    break;
+                }
             }
         }
         return $best;
     }
 
+    /** Is $w the word $p with a letter or two wrong (see fuzzyLocate)? */
+    public static function nearWord(string $p, string $w): bool
+    {
+        $len = mb_strlen($p);
+        if ($len < 6 || mb_substr($p, 0, 1) !== mb_substr($w, 0, 1)) {
+            return false;
+        }
+        $max = $len >= 10 ? 2 : 1;
+        if (abs(mb_strlen($w) - $len) > $max || strlen($p) > 255 || strlen($w) > 255) {
+            return false;
+        }
+        return levenshtein($p, $w) <= $max;
+    }
+
     /** The terms as whole-word patterns of at most about 20 KB each, longest terms first. */
-    private function compileAll(array $terms): array
+    private function compileAll(array $terms, bool $loose = false): array
     {
         usort($terms, fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
         $out = [];
@@ -183,7 +338,7 @@ final class Skills
         foreach ($terms as $t) {
             $len = strlen($t) + 8;
             if ($chunk && $size + $len > 20000) {
-                $out[] = $this->compile($chunk);
+                $out[] = $this->compile($chunk, $loose);
                 $chunk = [];
                 $size = 0;
             }
@@ -191,20 +346,47 @@ final class Skills
             $size += $len;
         }
         if ($chunk) {
-            $out[] = $this->compile($chunk);
+            $out[] = $this->compile($chunk, $loose);
         }
         return $out;
     }
 
     /** Whole-word, case-insensitive match; longest terms first so "sap fico" beats "sap". */
-    private function compile(array $terms): string
+    private function compile(array $terms, bool $loose = false): string
     {
         if (!$terms) {
             return '';
         }
         usort($terms, fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
-        $alts = implode('|', array_map(fn ($t) => preg_replace('/\\\\ /', '\s+', preg_quote($t, '/')), $terms));
+        $alts = implode('|', array_map(fn ($t) => $loose ? self::loosePattern($t) : preg_replace('/\\\\ /', '\s+', preg_quote($t, '/')), $terms));
         return '/(?<![\p{L}\p{N}])(' . $alts . ')(?![\p{L}\p{N}])/iu';
+    }
+
+    /**
+     * A forgiving pattern for one term, used when looking for a requirement in a CV (5 Dec 2026): spaces, hyphens,
+     * dots and slashes between words may be there or not ("GSTR-3B", "GSTR 3B", "GSTR3B"), "and" and "&" are the
+     * same, and the last word may end in s or es ("return" finds "returns"). Still whole words at both ends.
+     */
+    public static function loosePattern(string $term): string
+    {
+        $words = preg_split('/[\s\-_\/.]+/u', mb_strtolower(trim($term)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (!$words) {
+            return preg_quote($term, '/');
+        }
+        $parts = [];
+        $last = count($words) - 1;
+        foreach ($words as $i => $w) {
+            if ($w === 'and' || $w === '&') {
+                $parts[] = '(?:and|&)';
+                continue;
+            }
+            $p = preg_quote($w, '/');
+            if ($i === $last && mb_strlen($w) > 3 && preg_match('/\p{L}$/u', $w) && !preg_match('/s$/u', $w)) {
+                $p .= '(?:s|es)?';
+            }
+            $parts[] = $p;
+        }
+        return implode('[\s\-_\/.]*', $parts);
     }
 
     /** A readable snippet of text around an offset, with the matched term marked. */

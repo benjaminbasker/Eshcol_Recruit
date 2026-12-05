@@ -238,8 +238,10 @@ final class FitAssessor
                 return $res === 'pipeline' ? [true, ''] : [false, $why];
             }
         }
-        // Same field: at least half the role's must-have keywords appear in the CV.
-        $musts = array_column($db->all("SELECT value FROM role_criteria WHERE role_id = ? AND kind = 'must'", [$role['id']]), 'value');
+        // Same field by keywords: only with categories off (the old way). With categories on, a position whose field
+        // isn't set no longer uses the words as a gate (4 Dec 2026, screening review): the exact must-have words
+        // decided whether Claude assessed at all, and a phrase no CV ever contains kept good candidates out.
+        $musts = $rules === 'keywords' ? array_column($db->all("SELECT value FROM role_criteria WHERE role_id = ? AND kind = 'must'", [$role['id']]), 'value') : [];
         if ($musts) {
             $skills = $this->skills();
             $hit = count(array_filter($musts, fn ($m) => $skills->locate($text, $m)));
@@ -247,14 +249,14 @@ final class FitAssessor
                 return [false, "different field: $hit of " . count($musts) . ' must-haves in the CV'];
             }
         }
-        // Experience inside the role's allowance. Unknown experience only fits a fresher role.
+        // Experience inside the role's allowance (or over it, within salary and notice). Unknown experience only fits a fresher role.
         if ($role['exp_min'] !== null || $role['exp_max'] !== null) {
             $m = exp_now($c);
             if ($m === null) {
                 if ((float) ($role['exp_min'] ?? 0) > 1) {
                     return [false, 'experience not known (no dates or total in the CV)'];
                 }
-            } elseif (!RoleRouter::inWindow($role, $m / 12)) {
+            } elseif (!RoleRouter::inWindow($role, $m / 12) && !FunctionRouting::overBand($role, $c, $m / 12)[0]) {
                 return [false, round($m / 12, 1) . ' yrs: outside this role\'s allowance'];
             }
         }

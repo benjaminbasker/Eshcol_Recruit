@@ -52,6 +52,7 @@ $router->get('/roles/{id}', [RoleController::class, 'show']);
 $router->get('/roles/{id}/edit', [RoleController::class, 'edit']);
 $router->post('/roles/{id}', [RoleController::class, 'update']);
 $router->post('/roles/{id}/rescore', [RoleController::class, 'rescore']);
+$router->post('/roles/{id}/words', [RoleController::class, 'words']);
 $router->get('/roles/{id}/matches', [RoleController::class, 'matches']);
 $router->get('/roles/{id}/post', [\Eshcol\Ats\Controllers\PostingController::class, 'show']);
 $router->post('/roles/{id}/add/{cid}', [RoleController::class, 'addCandidate']);

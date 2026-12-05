@@ -89,6 +89,11 @@ $tasks = [
         $left = (int) (200 - (microtime(true) - $tickStart));
         return (new \Eshcol\Ats\Services\Categoriser($app))->runBatch($readingIdle ? 80 : 40, max(15, min($readingIdle ? 150 : 60, $left)));
     }],
+    // Matching words for new requirements (5 Dec 2026): Claude writes how CVs say each must-have, once per position;
+    // plain code then matches every CV against them. Positions are scored again afterwards.
+    'requirement_words' => [fn () => \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\RequirementTerms($app))->runMissing(3);
+    }],
     // Is each application the same kind of work as its position? (Claude Haiku, the whole CV against the whole job description; 27 Nov 2026)
     'suitability' => [fn () => \Eshcol\Ats\Services\SuitabilityCheck::mode($app) !== 'off' && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\SuitabilityCheck($app))->runBatch(40, 60);

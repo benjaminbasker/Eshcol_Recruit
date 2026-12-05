@@ -7,6 +7,8 @@
  *   assoc:   Accounting Associate, Pune, local candidates only, Accounts, 2–3 yrs (takes 1–6 yrs)
  *   manager: Accounting Manager, Pune, open to other cities, Accounts, 5–10 yrs (takes 4–15 yrs)
  * Results: pipeline, other_city, other_field, outside_band, experience_unknown.
+ * Since 4 Dec 2026 more experience than a position asks for is kept (flagged) when salary and notice fit or aren't
+ * known, so poor-4 (7 yrs) is on the Associate pipeline and city-4 (Mumbai, 9 yrs) is out for the city, not the years.
  * "held_out" cases are not looked at while the instructions are tuned; their score is the honest one.
  */
 return [
@@ -33,7 +35,7 @@ return [
             'expect' => ['function' => 'ACC', 'seniority' => ['junior', 'trainee'], 'relocation' => 'unknown'], 'route' => ['assoc' => 'pipeline', 'manager' => 'outside_band']],
         ['key' => 'poor-4', 'group' => 'poor', 'title' => 'Accounts Officer', 'city' => 'Pune', 'years' => 7,
             'cv' => "PROFILE: 7 yrs in acounts & finance.\n\nAccounts officer - Deccan Auto Components pvt ltd, chakan - 2019 to till date\n* finalisation of books with auditors\n* GST, TDS, advance tax\n* team of 2 juniors\n* costing and MIS to MD\nAccounts Asst - Pragati Steel - 2017-2019\n\nM.Com, Pune Univ\nTally, SAP B1, Excel (vlookup pivot)\nRes: Wakad, Pune",
-            'expect' => ['function' => 'ACC', 'seniority' => ['senior', 'lead', 'mid'], 'relocation' => 'unknown'], 'route' => ['assoc' => 'outside_band', 'manager' => 'pipeline']],
+            'expect' => ['function' => 'ACC', 'seniority' => ['senior', 'lead', 'mid'], 'relocation' => 'unknown'], 'route' => ['assoc' => 'pipeline', 'manager' => 'pipeline']],
         ['key' => 'poor-5', 'group' => 'poor', 'title' => 'Accountant', 'city' => 'Pune', 'years' => 6, 'held_out' => true,
             'cv' => "A C C O U N T A N T\n6+ yr\n\nwork history\nMahalaxmi Hospital, Pune ... Accountant ... 2020 - present\nbilling, TPA claims, vendor payments, GST, TDS, bank reco, balance sheet with CA\nSaraswati Medicals ... Accounts Asst ... 2019 - 2020\n\nB.Com\nTally Prime / Busy / Excel",
             'expect' => ['function' => 'ACC', 'seniority' => ['mid', 'senior'], 'relocation' => 'unknown'], 'route' => ['assoc' => 'pipeline', 'manager' => 'pipeline']],
@@ -96,7 +98,7 @@ return [
             'expect' => ['function' => 'ACC', 'seniority' => ['junior'], 'relocation' => 'yes'], 'route' => ['assoc' => 'other_city', 'manager' => 'outside_band']],
         ['key' => 'city-4', 'group' => 'city', 'title' => 'Accounts Manager', 'city' => 'Mumbai', 'years' => 9,
             'cv' => "Accounts Manager\nNovatech Pharma, Andheri, Mumbai — 2019 to present\nHead a team of four; monthly close, GST and TDS compliance, statutory and tax audits, cash flow and bank limits, MIS to the CFO.\nSenior Accountant, Raj Chemicals, Mumbai — 2016 to 2019\nCA (2016)",
-            'expect' => ['function' => 'ACC', 'seniority' => ['manager', 'lead', 'senior'], 'relocation' => 'unknown'], 'route' => ['assoc' => 'outside_band', 'manager' => 'pipeline']],
+            'expect' => ['function' => 'ACC', 'seniority' => ['manager', 'lead', 'senior'], 'relocation' => 'unknown'], 'route' => ['assoc' => 'other_city', 'manager' => 'pipeline']],
         ['key' => 'city-5', 'group' => 'city', 'title' => 'Accountant', 'city' => 'Satara', 'years' => 2,
             'cv' => "Accountant\nKrishna Sahakari Dudh Sangh, Satara — 2024 to present\nCash book, bank entries, GST, member payments.\nB.Com, Shivaji University, 2023\nNot willing to relocate; prefer Satara.",
             'expect' => ['function' => 'ACC', 'seniority' => ['junior'], 'relocation' => 'no', 'preferred' => ['Satara']], 'route' => ['assoc' => 'other_city', 'manager' => 'outside_band']],

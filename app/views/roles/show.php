@@ -476,10 +476,38 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
       </ul></details>
   <?php endif; ?>
   <?php if (!$isPool || ($by['must'] ?? [])): ?>
-  <div class="card">
+  <div class="card" id="looking-for">
     <h2>What we're looking for</h2>
-    <p class="small" style="margin:0 0 8px"><b>Must-haves:</b> <?= $by['must'] ?? [] ? implode('', array_map(fn ($v) => '<span class="chip">' . e($v) . '</span>', $by['must'])) : '<span class="muted">none set, so every CV scores full marks here.' . ($contractor ? '' : ' <a href="/roles/' . $role['id'] . '/edit">Add some</a>.') . '</span>' ?></p>
-    <?php if ($by['nice'] ?? []): ?><p class="small" style="margin:0 0 8px"><b>Nice-to-haves:</b> <?= implode('', array_map(fn ($v) => '<span class="chip sand">' . e($v) . '</span>', $by['nice'])) ?></p><?php endif; ?>
+    <?php
+      // Each requirement with its matching words and the test on save (5 Dec 2026): "found in 52 of 77 CVs";
+      // one found in none is red, so a requirement worded in a way no CV says is caught before it does harm.
+      $covBy = [];
+      foreach (($reqCoverage['rows'] ?? []) as $cv) { $covBy[$cv['value']] = $cv; }
+      $reqLine = function (string $v, string $tone) use ($covBy, $reqWords): string {
+          $w = $reqWords[$v] ?? [];
+          $c = $covBy[$v] ?? null;
+          $count = $c && $c['of'] > 0 ? ' <span class="small ' . ($c['found'] === 0 ? 'flagged' : 'muted') . '">found in ' . (int) $c['found'] . ' of ' . (int) $c['of'] . ' CVs</span>' : '';
+          $words = $w ? '<details class="req-words"><summary class="small muted">' . count($w) . ' matching words</summary><p class="small muted" style="margin:4px 0 0">' . e(implode(' · ', $w)) . '</p></details>'
+              : '<span class="small muted"> · matching words not written yet</span>';
+          return '<li><span class="chip ' . $tone . '">' . e($v) . '</span>' . $count . $words . '</li>';
+      };
+    ?>
+    <?php if ($by['must'] ?? []): ?>
+      <p class="small" style="margin:0 0 4px"><b>Must-haves:</b></p>
+      <ul class="req-list"><?php foreach ($by['must'] as $v) { echo $reqLine((string) $v, ''); } ?></ul>
+    <?php else: ?>
+      <p class="small" style="margin:0 0 8px"><b>Must-haves:</b> <span class="muted">none set, so every CV scores full marks here.<?= $contractor ? '' : ' <a href="/roles/' . $role['id'] . '/edit">Add some</a>.' ?></span></p>
+    <?php endif; ?>
+    <?php if ($by['nice'] ?? []): ?>
+      <p class="small" style="margin:8px 0 4px"><b>Nice-to-haves:</b></p>
+      <ul class="req-list"><?php foreach ($by['nice'] as $v) { echo $reqLine((string) $v, 'sand'); } ?></ul>
+    <?php endif; ?>
+    <?php if (($by['must'] ?? []) || ($by['nice'] ?? [])): ?>
+      <form method="post" action="/roles/<?= (int) $role['id'] ?>/words" style="margin:8px 0"><?= csrf() ?>
+        <button class="btn small ghost">Write the matching words again</button>
+        <span class="small muted">Claude writes how CVs say each requirement; plain code then matches every CV against them<?= $reqCoverage ? ' · last checked ' . e(nice_date($reqCoverage['at'], true)) : '' ?>.</span>
+      </form>
+    <?php endif; ?>
     <?php if ($by['qualification'] ?? []): ?><p class="small" style="margin:0"><b>Qualification:</b> <?= e(implode(' or ', $by['qualification'])) ?></p><?php endif; ?>
   </div>
   <?php endif; ?>

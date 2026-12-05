@@ -173,7 +173,10 @@ final class WaBridge
                 $db->run("UPDATE whatsapp_queue SET status = 'outbox', sent_at = NOW() WHERE id = ?", [$r['id']]);
                 continue;
             }
-            $t = $db->one("SELECT * FROM whatsapp_templates WHERE name = ? AND language = ? AND status = 'APPROVED'", [$r['template'], $r['language']])
+            // A newer wording of the same template ("questions_request_v2", 5 Dec 2026: friendlier, same variables and
+            // buttons) is used once Meta approves it and it is synced; until then the original goes.
+            $t = $db->one("SELECT * FROM whatsapp_templates WHERE name = ? AND status = 'APPROVED' ORDER BY language = ? DESC LIMIT 1", [$r['template'] . '_v2', $r['language']])
+                ?? $db->one("SELECT * FROM whatsapp_templates WHERE name = ? AND language = ? AND status = 'APPROVED'", [$r['template'], $r['language']])
                 ?? $db->one("SELECT * FROM whatsapp_templates WHERE name = ? AND status = 'APPROVED' ORDER BY language = 'en' DESC LIMIT 1", [$r['template']]);
             if (!$t) {
                 $db->run("UPDATE whatsapp_queue SET status = 'held', last_error = ? WHERE id = ?", ['The template "' . $r['template'] . '" is not approved yet (or not synced). Sync templates on Settings once Meta approves it.', $r['id']]);

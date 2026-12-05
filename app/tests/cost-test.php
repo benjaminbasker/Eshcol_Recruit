@@ -313,6 +313,9 @@ $check('then Claude assesses them', (new FitAssessor($app))->queue($appM3) === '
 $d = $import("Sunita Pawar $tag", "sunita.$tag@candidates.test");
 $cid4 = (int) $d['candidate_id'];
 $years($cid4, 20); // the free reader got it wrong: outside the Manager role's allowance
+// …and expecting far more than its budget, so the over-experience rule (4 Dec 2026) doesn't keep her either.
+$db->run('UPDATE roles SET ctc_max_lpa = 8 WHERE id = ?', [$mgr]);
+$db->run('UPDATE candidates SET ctc_expected_lpa = 20 WHERE id = ?', [$cid4]);
 $appM4 = $attach($cid4, $mgr);
 $db->run('DELETE FROM fit_assessments WHERE candidate_id = ?', [$cid4]);
 $h6 = [];

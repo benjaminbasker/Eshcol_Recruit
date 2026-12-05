@@ -9,8 +9,9 @@ use Eshcol\Ats\Audit;
 /**
  * "Add all relevant" from the database (the button on a position's matches page), and the same every morning for
  * positions that ask for it (23 Nov 2026, Benjamin, before the Trainee Technicians WhatsApp campaign: applications
- * whose email subject names no position must not be missed). Relevant = the free check's same field (half the
- * must-haves) and experience inside the allowance. Those added go through the screening rules (branch, region) as
+ * whose email subject names no position must not be missed). Relevant = the position's rules as "Found in your
+ * database" applies them (field, experience, place), since 4 Dec 2026; with categories off, the old free check
+ * (half the must-haves, experience inside the allowance). Those added go through the screening rules (branch, region) as
  * anyone picked from the database does, and Claude assesses the relevant ones. Nobody is emailed.
  */
 final class DatabaseSweep
@@ -48,6 +49,25 @@ final class DatabaseSweep
     {
         $importer = new CandidateImporter($this->app);
         $added = [];
+        // Categories on (4 Dec 2026, screening review): the same rules as "Found in your database" (field, experience
+        // including the over-experience rule, place, qualification), never the must-have keyword count: a must-have
+        // phrase that no CV contains kept every accountant on file off Accounts Executive.
+        if (Categoriser::mode($this->app) === 'on') {
+            foreach ((new FunctionRouting($this->app))->suggestions($role, 300)['fits'] as $c) {
+                if (!Contact::canPutForward($c)) {
+                    continue;
+                }
+                if ($importer->attach((int) $c['id'], (int) $role['id'], $userId, 'database')) {
+                    $added[(int) $c['id']] = (string) $c['full_name'];
+                    $why = trim((string) ($c['why'] ?? ''));
+                    $text = implode(': ', array_filter([$note, $why !== '' ? ucfirst($why) : null]));
+                    if ($text !== '') {
+                        $this->app->db->run("UPDATE applications SET fit_note = COALESCE(fit_note, ?) WHERE candidate_id = ? AND role_id = ?", [mb_substr($text, 0, 255), $c['id'], $role['id']]);
+                    }
+                }
+            }
+            return $added;
+        }
         foreach ((new Matcher($this->app))->forRole($role, 200) as $m) {
             $c = $m['cand'] ?? null;
             $must = $m['breakdown']['parts']['must'] ?? null;
