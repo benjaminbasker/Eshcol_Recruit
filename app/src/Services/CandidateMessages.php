@@ -211,11 +211,12 @@ final class CandidateMessages
             return ['ok' => false, 'message' => 'Not sent: there is no email address for this candidate.'];
         }
         if ($subject === '') {
-            $subject = $orig && $orig['subject'] ? (preg_match('/^\s*re\s*:/i', $orig['subject']) ? $orig['subject'] : 'Re: ' . $orig['subject']) : 'A message from Eshcol Global';
+            $subject = $orig && ($orig['source'] ?? '') === 'form' && !$orig['subject'] ? 'Your question to Eshcol Global' : ($orig && $orig['subject'] ? (preg_match('/^\s*re\s*:/i', $orig['subject']) ? $orig['subject'] : 'Re: ' . $orig['subject']) : 'A message from Eshcol Global');
         }
         $u = $db->one('SELECT name, title, mobile, email, role FROM users WHERE id = ?', [$userId]) ?: ['name' => 'Eshcol Global'];
         $first = Questionnaires::firstName($c);
-        $quote = $orig ? ['On ' . date('j M Y, g:i a', strtotime((string) $orig['received_at'])) . ', ' . ($c['full_name'] ?: $to) . ' wrote:', (string) $orig['body']] : null;
+        $quote = $orig && ($orig['source'] ?? '') === 'form' ? ['On your application form you asked:', (string) $orig['body']] : null;
+        $quote ??= $orig ? ['On ' . date('j M Y, g:i a', strtotime((string) $orig['received_at'])) . ', ' . ($c['full_name'] ?: $to) . ' wrote:', (string) $orig['body']] : null;
         [$html, $text] = self::personal($body, signature_lines($u), $quote, $u);
         // Attachments: the documents you ticked (only ones offered for this candidate), plus any file you added.
         $allowed = [];
@@ -303,7 +304,7 @@ final class CandidateMessages
             $last = end($items);
             $lastIn = null;
             foreach (array_reverse($items) as $m) {
-                if ($m['direction'] === 'in' && ($m['source'] ?? '') === 'email') {
+                if ($m['direction'] === 'in' && in_array($m['source'] ?? '', ['email', 'form'], true)) {
                     $lastIn = $m;
                     break;
                 }

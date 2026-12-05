@@ -27,6 +27,8 @@ final class Migrator
     /** @return string[] versions applied now */
     public function run(): array
     {
+        // Whole-table conversions (update 093) can take a while on the server: no 30-second cut-off part way.
+        @set_time_limit(600);
         $applied = [];
         $pdo = $this->app->db->pdo();
         foreach ($this->pending() as $version) {

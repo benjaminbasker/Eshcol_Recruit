@@ -140,6 +140,9 @@ try {
     $conv = $W->conversation($cand);
     $check('the chat shows their messages and yours in order', count($conv) >= 3 && end($conv)['text'] === 'Also: bring your ID');
     $check('within 24 hours of their last message you can write freely', $W->open($cand));
+    // They asked to be removed above, which is now recorded by itself (B9, 5 Dec 2026) and silences them; undo it so
+    // this check is about the 24-hour window only.
+    $db->run('UPDATE candidates SET removal_requested_at = NULL WHERE id = ?', [$cand]);
     $db->run("UPDATE candidate_messages SET received_at = NOW() - INTERVAL 2 DAY WHERE candidate_id = ? AND source = 'whatsapp' AND direction = 'in'", [$cand]);
     $why = $W->send($cand, 1, 'Hello again');
     $check('after 24 hours a free message is refused, pointing to Call back', !$W->open($cand) && is_string($why) && str_contains($why, '24 hours'));

@@ -60,15 +60,16 @@ final class WaReplies
         } elseif ($isButton && str_starts_with($key, 'yes, i') && str_contains($key, 'interested')) {
             $this->note($candidateId, 'Said on WhatsApp they are interested, after the company profile and job description.');
             $done = 'interested';
-        } elseif (!$isButton && $msgId && $db->col("SELECT removal FROM candidate_messages WHERE id = ?", [$msgId]) === 'asked') {
-            $done = $this->sendRemovalLink($candidateId, $fromNumber) ? 'removal_link_sent' : 'removal_asked';
+        } elseif (!$isButton && $msgId && in_array($rm = $db->col("SELECT removal FROM candidate_messages WHERE id = ?", [$msgId]), ['asked', 'confirmed'], true)) {
+            // A plain request is already recorded by itself (audit B9, 5 Dec 2026): the link lets them delete at once.
+            $done = $this->sendRemovalLink($candidateId, $fromNumber, $rm === 'confirmed') ? 'removal_link_sent' : 'removal_asked';
         }
         Audit::log('wa_reply', 'candidate', $candidateId, ['done' => $done]);
         return $done;
     }
 
     /** Their own Remove my details link, on WhatsApp, at once. False when it couldn't go (you are told on the message). */
-    public function sendRemovalLink(int $candidateId, ?string $fromNumber): bool
+    public function sendRemovalLink(int $candidateId, ?string $fromNumber, bool $recorded = false): bool
     {
         $link = $this->removalLink($candidateId);
         $c = $this->app->db->one('SELECT * FROM candidates WHERE id = ?', [$candidateId]);
@@ -77,7 +78,9 @@ final class WaReplies
             return false;
         }
         $first = $c ? Questionnaires::firstName($c) : '';
-        $text = ($first !== '' ? "Hello $first, " : 'Hello, ') . 'we have your message. To delete your details from Eshcol Global, please open your own link and confirm: '
+        $text = ($first !== '' ? "Hello $first, " : 'Hello, ') . ($recorded
+                ? 'we have your message. Your details will be deleted from Eshcol Global within ' . AutoHousekeeping::REMOVAL_GRACE_DAYS . ' days. To delete them now, open your own link and confirm: '
+                : 'we have your message. To delete your details from Eshcol Global, please open your own link and confirm: ')
             . "$link/remove\n\nIf you are in the middle of a process with one of our clients, we will close it first and confirm. Eshcol Global, Chennai";
         $err = self::$sender ? (self::$sender)($to, $text) : (new WaBridge($this->app))->sendText($to, $text);
         $this->note($candidateId, $err ? "Asked on WhatsApp to be removed. The link could not be sent on WhatsApp ($err): send it from their page." : 'Asked on WhatsApp to be removed: their Remove my details link was sent back on WhatsApp.');

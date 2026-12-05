@@ -66,9 +66,27 @@ foreach ($wa['templates'] as $t) {
 
 <section class="card" style="max-width:900px">
   <h2>Templates</h2>
-  <table class="list compact"><tbody><?php foreach ($names as $n => $label): $ts = $byName[$n] ?? []; ?>
-    <tr><td><b><?= e($label) ?></b><br><span class="small muted"><?= e($n) ?></span></td>
-      <td><?php if (!$ts): ?><span class="chip flag" style="text-decoration:none">Not in WABridge yet</span><?php else: foreach ($ts as $t): ?><span class="chip <?= $t['status'] === 'APPROVED' ? 'yes' : 'flag' ?>" style="text-decoration:none"><?= e($t['language']) ?>: <?= e(ucfirst(strtolower($t['status']))) ?></span> <?php endforeach; endif; ?></td></tr>
+  <table class="list compact"><tbody><?php
+    // Each template with its newer wording (name + "_v2", 5 Dec 2026): once approved, Recruit sends the newer one.
+    $chips = function (array $ts): string {
+        $o = '';
+        foreach ($ts as $t) {
+            $o .= '<span class="chip ' . ($t['status'] === 'APPROVED' ? 'yes' : 'flag') . '" style="text-decoration:none">' . e($t['language']) . ': ' . e(ucfirst(strtolower($t['status']))) . '</span> ';
+        }
+        return $o;
+    };
+    $shown = [];
+    foreach ($names as $n => $label): $ts = $byName[$n] ?? []; $v2 = $byName[$n . '_v2'] ?? []; $shown[$n] = $shown[$n . '_v2'] = true;
+      $v2on = (bool) array_filter($v2, fn ($t) => $t['status'] === 'APPROVED'); ?>
+    <tr><td><b><?= e($label) ?></b><br><span class="small muted"><?= e($n) ?></span>
+        <?php if ($v2): ?><br><span class="small muted"><?= e($n . '_v2') ?> · newer wording</span><?php endif; ?></td>
+      <td><?php if (!$ts && !$v2): ?><span class="chip flag" style="text-decoration:none">Not in WABridge yet</span><?php else: ?>
+        <?= $ts ? $chips($ts) . ($v2on ? '<span class="small muted">not used now</span>' : '') : '' ?>
+        <?php if ($v2): ?><br><?= $chips($v2) ?><span class="small<?= $v2on ? '' : ' muted' ?>"><?= $v2on ? '<b>in use</b>' : 'used once approved' ?></span><?php endif; ?>
+      <?php endif; ?></td></tr>
+  <?php endforeach; ?>
+  <?php foreach ($byName as $n => $ts): if (isset($shown[$n])) { continue; } ?>
+    <tr><td><b>Other template in WABridge</b><br><span class="small muted"><?= e($n) ?></span></td><td><?= $chips($ts) ?><span class="small muted">not used by Recruit</span></td></tr>
   <?php endforeach; ?></tbody></table>
   <?php if ($wa['configured']): ?><form method="post" action="/settings/whatsapp/sync" class="actions" style="margin-top:8px"><?= csrf() ?><button class="btn ghost small" type="submit">Sync templates from WABridge</button>
     <span class="small muted"><?= $wa['synced'] ? 'Last synced ' . e(nice_date($wa['synced'])) . '.' : 'Not synced yet.' ?></span></form><?php endif; ?>

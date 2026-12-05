@@ -163,7 +163,8 @@ $cm = $db->all('SELECT * FROM candidate_messages WHERE candidate_id = ? ORDER BY
 $check('a reply from a known candidate is kept as a message on their record: ' . $summary, count($cm) === 2 && str_contains($summary, '2 message(s) from candidates'));
 $check('…only their own words: the quoted email below is taken off', str_starts_with($cm[0]['body'], 'Hello Sir,') && str_contains($cm[0]['body'], 'join in 15 days') && !str_contains($cm[0]['body'], 'wrote:') && !str_contains($cm[0]['body'], 'Thank you, Anita'));
 $check('…with the subject, sender and date', $cm[0]['subject'] === 'Re: Next step for your Accounts Associate application' && $cm[0]['from_email'] === "anita.$tag@candidates.test" && $cm[0]['source'] === 'email' && $cm[0]['read_at'] === null);
-$check('"Please remove me" is flagged for you, and nothing is done by itself', $cm[1]['removal'] === 'asked' && trim($cm[1]['body']) === 'Please remove me from your list.' && $db->col('SELECT removal_requested_at FROM candidates WHERE id = ?', [$anita]) === null);
+// A plain request is recorded by itself (audit B9, 5 Dec 2026); unclear wording still comes to you.
+$check('"Please remove me" is plain: recorded by itself, and deleted later by the 7-day rule', $cm[1]['removal'] === 'confirmed' && trim($cm[1]['body']) === 'Please remove me from your list.' && $db->col('SELECT removal_requested_at FROM candidates WHERE id = ?', [$anita]) !== null);
 $check('an unknown sender without a CV is still only "no CV"', $db->col('SELECT outcome FROM mail_intake WHERE id > ? AND from_email = ?', [$maxIntake, "stranger.$tag@candidates.test"]) === 'no_cv');
 $check('the inbox log says "message" and the email gets the Outlook category', $db->col('SELECT outcome FROM mail_intake WHERE id > ? AND message_key = ?', [$maxIntake, hash('sha256', "<m7-$tag@x>")]) === 'message'
     && count(array_filter($calls, fn ($c) => $c[0] === 'PATCH')) === 2);

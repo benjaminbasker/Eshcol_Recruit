@@ -25,7 +25,8 @@ $draft = $_SESSION['message_draft'][(int) $c['id']] ?? null;
 unset($_SESSION['message_draft'][(int) $c['id']]);
 $newMail = !empty($_GET['new']);
 $followSubject = trim((string) ($_GET['subject'] ?? ''));
-$subj = $draft['subject'] ?? ($replyTo && $replyTo['subject'] ? (preg_match('/^\s*re\s*:/i', $replyTo['subject']) ? $replyTo['subject'] : 'Re: ' . $replyTo['subject']) : ($followSubject !== '' ? mb_substr($followSubject, 0, 200) : ''));
+// A question asked on the application form has no subject of its own (5 Dec 2026: the Reply button came back for these).
+$subj = $draft['subject'] ?? ($replyTo && ($replyTo['source'] ?? '') === 'form' && !$replyTo['subject'] ? 'Your question to Eshcol Global' : null) ?? ($replyTo && $replyTo['subject'] ? (preg_match('/^\s*re\s*:/i', $replyTo['subject']) ? $replyTo['subject'] : 'Re: ' . $replyTo['subject']) : ($followSubject !== '' ? mb_substr($followSubject, 0, 200) : ''));
 $composeOpen = $replyTo || $draft || $newMail || $followSubject !== '';
 $stateLabel = ['sent' => 'sent', 'pending' => 'queued', 'held' => 'waiting under Emails', 'failed' => 'not delivered', 'cancelled' => 'cancelled'];
 $waStatus = ['sent' => 'sent', 'accepted' => 'sent', 'delivered' => 'delivered', 'read' => 'read', 'queued' => 'waiting to send', 'held' => 'waiting for an approved template', 'failed' => 'not delivered', 'cancelled' => 'cancelled', 'outbox' => 'not sent (sending is off)'];
@@ -63,7 +64,7 @@ $base = '/candidates/' . (int) $c['id'];
         </div>
         <form method="post" action="<?= $base ?>/messages" enctype="multipart/form-data"><?= csrf() ?>
           <?php if ($replyTo): ?><input type="hidden" name="reply_to" value="<?= (int) $replyTo['id'] ?>">
-            <p class="small muted" style="margin:0 0 6px">Replying to their email of <?= e(nice_date($replyTo['received_at'], true)) ?>; it is quoted under your words. <a href="<?= $base ?>?new=1#compose">Write a new email instead</a></p><?php endif; ?>
+            <p class="small muted" style="margin:0 0 6px">Replying to <?= ($replyTo['source'] ?? '') === 'form' ? 'the question on their application form of ' : 'their email of ' ?><?= e(nice_date($replyTo['received_at'], true)) ?>; it is quoted under your words. <a href="<?= $base ?>?new=1#compose">Write a new email instead</a></p><?php endif; ?>
           <?php $msgTemplates = $cm->templates($c); if ($msgTemplates): ?>
           <div class="field"><label for="msg_template">Start from a template <span class="hint">optional</span></label>
             <select id="msg_template" data-msg-template><option value="">Blank message</option>
@@ -114,9 +115,9 @@ $base = '/candidates/' . (int) $c['id'];
                 <?php elseif ($msg['removal'] === 'confirmed'): ?><p class="small" style="margin:6px 0 0"><span class="chip flag">Removal request confirmed</span></p><?php endif; ?>
               </div>
             <?php endforeach; ?>
-            <?php if ($canWrite && !$cv['form']): ?>
+            <?php if ($canWrite): ?>
               <p class="actions" style="margin:10px 0 0">
-                <?php if ($cv['last_in']): ?><a class="btn small" href="<?= $base ?>?reply=<?= (int) $cv['last_in']['id'] ?>#compose"><?= icon('send', 'sm') ?>Reply</a>
+                <?php if ($cv['last_in']): ?><a class="btn small" href="<?= $base ?>?reply=<?= (int) $cv['last_in']['id'] ?>#compose"><?= icon('send', 'sm') ?><?= $cv['form'] ? 'Reply by email' : 'Reply' ?></a>
                 <?php else: ?><a class="btn small ghost" href="<?= $base ?>?subject=<?= rawurlencode('Re: ' . $cv['subject']) ?>#compose"><?= icon('send', 'sm') ?>Follow up</a><?php endif; ?>
               </p>
             <?php endif; ?>
