@@ -78,6 +78,15 @@ final class AutoHousekeeping
                 (SELECT COUNT(*) FROM whatsapp_queue w WHERE w.related_type = 'details_reminder' AND w.related_id = q.id AND w.status <> 'cancelled') AS sent
             FROM questionnaires q JOIN candidates c ON c.id = q.candidate_id LEFT JOIN roles r ON r.id = q.role_id
             WHERE q.parent_id IS NULL AND q.status IN ('sent','opened') AND q.expires_at > NOW() AND q.reminded_at IS NOT NULL
+              -- Only with an email step of the last day, never catching up on old ones (5 Dec 2026: people whose
+              -- reminders went days ago got two WhatsApps an hour apart).
+              AND GREATEST(q.reminded_at, COALESCE(q.final_at, q.reminded_at)) >= NOW() - INTERVAL 1 DAY
+              -- Not once they have given their details another way (Hashar Basha answered another link).
+              AND NOT ((c.ctc_expected_lpa IS NOT NULL OR c.ctc_min_lpa IS NOT NULL) AND c.notice_days IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM questionnaires q2 WHERE q2.candidate_id = q.candidate_id AND q2.status = 'answered' AND q2.answered_at >= q.created_at)
+              -- At most one details WhatsApp a day to a person, whatever sent it.
+              AND NOT EXISTS (SELECT 1 FROM whatsapp_queue w2 WHERE w2.candidate_id = q.candidate_id AND w2.template LIKE 'questions_request%'
+                              AND w2.status <> 'cancelled' AND w2.created_at >= NOW() - INTERVAL 20 HOUR)
               AND " . Contact::putForwardSql('c') . "
             HAVING sent < steps LIMIT 100");
         $Q = new Questionnaires($this->app);

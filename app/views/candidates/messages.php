@@ -40,6 +40,16 @@ foreach ($convs as $cv) {
         break;
     }
 }
+// Nothing new: the newest conversation still waiting for your answer opens by itself, so its Reply button is in view
+// (5 Dec 2026: Hashar Basha's question, once read, folded away with the button inside it).
+if ($openKey === null && !$replyTo) {
+    foreach ($convs as $cv) {
+        if ($cv['last']['direction'] === 'in' && $cv['last_in']) {
+            $openKey = $cv['key'];
+            break;
+        }
+    }
+}
 $base = '/candidates/' . (int) $c['id'];
 ?>
   <div class="tab-panel" data-panel="messages" id="tab-messages">
@@ -95,7 +105,7 @@ $base = '/candidates/' . (int) $c['id'];
         <details class="mail-row<?= $cv['unread'] ? ' unread' : '' ?>" id="conv-<?= e(substr(md5($cv['key']), 0, 10)) ?>"<?= $cv['key'] === $openKey ? ' open' : '' ?>>
           <summary>
             <span class="mail-who"><?= $lastOut ? 'You' : e($first) ?><?= count($cv['items']) > 1 ? ' <span class="muted">' . count($cv['items']) . '</span>' : '' ?></span>
-            <span class="mail-when"><?= $cv['unread'] ? '<span class="chip yes">new</span> ' : '' ?><?= e(nice_date($last['received_at'])) ?></span>
+            <span class="mail-when"><?= $cv['unread'] ? '<span class="chip yes">new</span> ' : (!$lastOut && $cv['last_in'] ? '<span class="chip flag" style="text-decoration:none">to answer</span> ' : '') ?><?= e(nice_date($last['received_at'])) ?></span>
             <span class="mail-subj"><b><?= e(mb_strimwidth($cv['subject'], 0, 90, '…')) ?></b> <span class="muted">– <?= e(mb_strimwidth(preg_replace('/\s+/u', ' ', (string) $last['body']), 0, 110, '…')) ?></span></span>
           </summary>
           <div class="mail-thread">
