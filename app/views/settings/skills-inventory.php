@@ -1,5 +1,5 @@
 <?php
-/** Settings › Skills inventory (5 Dec 2026). @var array $fields @var array $due @var array $twoFields @var array $names @var string $open */
+/** Settings › Skills inventory (5 Dec 2026). @var array $fields @var array $due @var array $twoFields @var array $names @var string $open @var array $catalogue @var string $q @var array $found */
 use Eshcol\Ats\Services\FieldInventory;
 
 $status = ['done' => 'Built', 'failed' => 'Could not be built', 'no_cvs' => 'Waiting for CVs'];
@@ -8,6 +8,31 @@ $status = ['done' => 'Built', 'failed' => 'Could not be built', 'no_cvs' => 'Wai
   <div><p class="eyebrow"><a href="/settings">Settings</a></p><h1>Skills inventory</h1>
     <p class="muted" style="margin:0;max-width:760px">One list of skills for each field your positions are in, made by Recruit itself from the official qualification files (National Qualifications Register) and our own CVs. A wording is kept only if it is in the official file or in <?= FieldInventory::MIN_CVS ?> or more of our CVs in the field. New positions take their matching words from here first. A new field is built the night its first position is added, and rebuilt after every <?= FieldInventory::REFRESH_AFTER_CVS ?> new CVs.</p></div>
 </div>
+
+<section class="card" id="nqr-catalogue" style="margin-bottom:18px">
+  <h2>Official qualifications catalogue <span class="small muted">National Qualifications Register, kept in Recruit</span></h2>
+  <?php if (!$catalogue['sectors']): ?>
+    <p class="small muted" style="margin-top:0">Not read yet. Recruit reads it by itself, a few sectors at a time, over the next scheduled runs.</p>
+  <?php else: ?>
+    <p class="small muted" style="margin-top:0"><?= number_format($catalogue['qualifications']) ?> qualifications in <?= $catalogue['read'] ?> of <?= $catalogue['sectors'] ?> sectors<?= $catalogue['read'] < $catalogue['sectors'] ? ' (the rest are being read now)' : '' ?><?= $catalogue['last'] ? ' · last read ' . e(nice_date($catalogue['last'], true)) : '' ?> · read again every month. <?= $catalogue['files'] ?> qualification file(s) downloaded and kept.</p>
+  <?php endif; ?>
+  <form method="get" action="/settings/skills-inventory#nqr-catalogue" style="display:flex;gap:8px;max-width:560px">
+    <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search qualifications, e.g. accounts, welding, CNC" aria-label="Search the qualifications catalogue" style="flex:1">
+    <button class="btn" type="submit"><?= icon('search', 'sm') ?>Search</button>
+  </form>
+  <?php if ($q !== ''): ?>
+    <?php if (!$found): ?><p class="small muted">No qualification has <?= e($q) ?> in its name.</p><?php else: ?>
+      <div class="table-wrap" style="margin-top:10px"><table class="list">
+        <thead><tr><th>Qualification</th><th>NSQF level</th><th>Sector</th><th></th></tr></thead>
+        <tbody><?php foreach ($found as $r): ?>
+          <tr><td><b><?= e($r['title']) ?></b></td><td><?= e((string) ($r['level'] ?? '?')) ?></td><td class="small"><?= e($r['sector']) ?></td>
+            <td class="nowrap small"><?= $r['file_status'] === 'fetched' ? '<a href="/settings/skills-inventory/nqr/' . (int) $r['file_id'] . '" target="_blank" rel="noopener">Open the file</a> · ' : '' ?><a href="<?= e(FieldInventory::NQR . '/qualifications/' . (int) $r['nqr_id']) ?>" target="_blank" rel="noopener">on the register</a></td></tr>
+        <?php endforeach; ?></tbody>
+      </table></div>
+      <?php if (count($found) >= 60): ?><p class="small muted">Showing the first 60. Add a word to narrow it.</p><?php endif; ?>
+    <?php endif; ?>
+  <?php endif; ?>
+</section>
 
 <?php if ($twoFields): ?>
   <section class="card" id="two-fields" style="margin-bottom:18px">
@@ -32,7 +57,8 @@ $status = ['done' => 'Built', 'failed' => 'Could not be built', 'no_cvs' => 'Wai
     <summary><b><?= e($f['name']) ?></b>
       <span class="small muted"> · <?= (int) $f['cvs'] ?> CVs in the field ·
       <?= $run ? e($status[$run['status']] ?? $run['status']) . ' ' . e(nice_date($run['last_run_at'], true)) . ($run['status'] === 'done' ? ': ' . (int) $run['skills'] . ' skills, ' . (int) $run['terms'] . ' wordings, ' . (int) $run['nqr_files'] . ' official file(s)' : '') : 'not built yet' ?>
-      <?= isset($due[$code]) ? ' · will be built tonight' : '' ?><?= !$f['in_use'] ? ' · no open position now' : '' ?></span></summary>
+      <?php $night = isset($due[$code]) ? intdiv((int) array_search($code, array_keys($due), true), 2) : null; ?>
+      <?= $night === null ? '' : ' · will be built ' . ($night === 0 ? 'tonight' : ($night === 1 ? 'tomorrow night' : "in $night nights")) ?><?= !$f['in_use'] ? ' · no open position now' : '' ?></span></summary>
     <?php if ($run && $run['message']): ?><p class="small muted"><?= e($run['message']) ?></p><?php endif; ?>
 
     <h3 style="margin-top:14px">Official qualification files</h3>

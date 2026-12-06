@@ -157,15 +157,129 @@ final class FieldInventory
         return $body;
     }
 
-    /** The register's sectors: id => name. Pure parsing: tested directly. */
+    /**
+     * The register's sectors: id => name. Pure parsing: tested directly. Each sector is linked twice on the home page:
+     * a named link in the list, and a picture card with no text. The card must not blank the name (it did on live,
+     * 5 Dec 2026: Claude was shown 59 sectors with no names).
+     */
     public static function parseSectors(string $html): array
     {
-        preg_match_all('#qualifications-search/(\d+)"\s*>\s*([^<]+?)\s*<#u', $html, $m, PREG_SET_ORDER);
+        preg_match_all('#qualifications-search/(\d+)"\s*>([^<]*)<#u', $html, $m, PREG_SET_ORDER);
         $out = [];
         foreach ($m as $x) {
-            $out[(int) $x[1]] = html_entity_decode(trim($x[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $name = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode($x[2], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            if ($name !== '' && empty($out[(int) $x[1]])) {
+                $out[(int) $x[1]] = $name;
+            }
         }
         return $out;
+    }
+
+    // ---------------------------------------------------------------- the local catalogue (update 096)
+
+    public const CATALOGUE_DAYS = 30;
+
+    /** The local catalogue can be used: every sector has been read at least once. */
+    public function catalogueReady(): bool
+    {
+        $db = $this->app->db;
+        return (int) $db->col('SELECT COUNT(*) FROM nqr_sectors') > 0 && !$db->col('SELECT 1 FROM nqr_sectors WHERE refreshed_at IS NULL LIMIT 1');
+    }
+
+    /** Anything to read: the sector list is missing or a month old, or a sector was not read for a month. */
+    public function catalogueDue(): bool
+    {
+        $db = $this->app->db;
+        $listed = $db->col('SELECT MAX(listed_at) FROM nqr_sectors');
+        if (!$listed || strtotime((string) $listed) < time() - self::CATALOGUE_DAYS * 86400) {
+            return true;
+        }
+        return (bool) $db->col('SELECT 1 FROM nqr_sectors WHERE refreshed_at IS NULL OR refreshed_at < NOW() - INTERVAL ' . self::CATALOGUE_DAYS . ' DAY LIMIT 1');
+    }
+
+    /**
+     * One scheduled run's share of the catalogue: the sector list when due, then the sectors read longest ago, until
+     * $seconds are used (a sector takes about 5 seconds; all 59 about 5 minutes, so a few runs). One line for Scheduled jobs.
+     */
+    public function refreshCatalogue(int $seconds = 60): string
+    {
+        $t0 = microtime(true);
+        $db = $this->app->db;
+        $out = [];
+        $listed = $db->col('SELECT MAX(listed_at) FROM nqr_sectors');
+        if (!$listed || strtotime((string) $listed) < time() - self::CATALOGUE_DAYS * 86400) {
+            $sectors = self::parseSectors($this->get(self::NQR . '/'));
+            if (!$sectors) {
+                throw new \RuntimeException('The official register\'s sectors could not be read.');
+            }
+            $now = date('Y-m-d H:i:s');
+            foreach ($sectors as $id => $name) {
+                $db->run('INSERT INTO nqr_sectors (id, name, listed_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), listed_at = VALUES(listed_at)', [$id, mb_substr($name, 0, 120), $now]);
+            }
+            $gone = array_diff(array_map('intval', array_column($db->all('SELECT id FROM nqr_sectors'), 'id')), array_keys($sectors));
+            foreach ($gone as $id) {
+                $db->run('DELETE FROM nqr_catalogue WHERE sector_id = ?', [$id]);
+                $db->run('DELETE FROM nqr_sectors WHERE id = ?', [$id]);
+            }
+            $out[] = count($sectors) . ' sectors listed';
+        }
+        $done = 0;
+        $quals = 0;
+        foreach ($db->all('SELECT id, name FROM nqr_sectors WHERE refreshed_at IS NULL OR refreshed_at < NOW() - INTERVAL ' . self::CATALOGUE_DAYS . ' DAY ORDER BY refreshed_at IS NOT NULL, refreshed_at, id') as $s) {
+            if (microtime(true) - $t0 > $seconds) {
+                break;
+            }
+            $start = date('Y-m-d H:i:s');
+            try {
+                $list = $this->sectorQualifications((int) $s['id']);
+            } catch (\RuntimeException $e) {
+                $db->run('UPDATE nqr_sectors SET error = ? WHERE id = ?', [mb_substr($e->getMessage(), 0, 255), $s['id']]);
+                $out[] = $s['name'] . ': ' . $e->getMessage();
+                break; // the register is not answering: try again next run
+            }
+            foreach ($list as $qid => $q) {
+                $db->run('INSERT INTO nqr_catalogue (nqr_id, sector_id, title, level, seen_at) VALUES (?, ?, ?, ?, ?)
+                    ON DUPLICATE KEY UPDATE title = VALUES(title), level = VALUES(level), seen_at = VALUES(seen_at)', [$qid, $s['id'], mb_substr($q['title'], 0, 255), $q['level'], $start]);
+            }
+            if ($list) { // an empty answer may be a hiccup: keep what we had
+                $db->run('DELETE FROM nqr_catalogue WHERE sector_id = ? AND seen_at < ?', [$s['id'], $start]);
+            }
+            $n = (int) $db->col('SELECT COUNT(*) FROM nqr_catalogue WHERE sector_id = ?', [$s['id']]);
+            $db->run('UPDATE nqr_sectors SET qualifications = ?, refreshed_at = NOW(), error = NULL WHERE id = ?', [$n, $s['id']]);
+            $done++;
+            $quals += count($list);
+        }
+        if ($done) {
+            $left = (int) $db->col('SELECT COUNT(*) FROM nqr_sectors WHERE refreshed_at IS NULL OR refreshed_at < NOW() - INTERVAL ' . self::CATALOGUE_DAYS . ' DAY');
+            $out[] = "$done sector(s) read, $quals qualifications" . ($left ? ", $left sector(s) left" : ', catalogue up to date');
+        }
+        return $out ? 'NQR catalogue: ' . implode('; ', $out) : '';
+    }
+
+    /** The catalogue's state for Settings: sectors, qualifications, last read, sectors still to read. */
+    public function catalogueSummary(): array
+    {
+        $db = $this->app->db;
+        return [
+            'sectors' => (int) $db->col('SELECT COUNT(*) FROM nqr_sectors'),
+            'read' => (int) $db->col('SELECT COUNT(*) FROM nqr_sectors WHERE refreshed_at IS NOT NULL'),
+            'qualifications' => (int) $db->col('SELECT COUNT(DISTINCT nqr_id) FROM nqr_catalogue'),
+            'last' => $db->col('SELECT MAX(refreshed_at) FROM nqr_sectors'),
+            'files' => (int) $db->col("SELECT COUNT(*) FROM nqr_files WHERE status = 'fetched'"),
+        ];
+    }
+
+    /** Search the catalogue by words in the title (every word must be in it). With the kept file, if there is one. */
+    public function searchCatalogue(string $q, int $limit = 60): array
+    {
+        $words = array_slice(array_values(array_filter(preg_split('/\s+/u', trim($q)) ?: [], fn ($w) => mb_strlen($w) >= 2)), 0, 6);
+        if (!$words) {
+            return [];
+        }
+        $where = implode(' AND ', array_fill(0, count($words), 'c.title LIKE ?'));
+        return $this->app->db->all("SELECT c.nqr_id, c.title, c.level, s.name AS sector, f.id AS file_id, f.status AS file_status
+            FROM nqr_catalogue c JOIN nqr_sectors s ON s.id = c.sector_id LEFT JOIN nqr_files f ON f.nqr_id = c.nqr_id
+            WHERE $where ORDER BY c.title, s.name LIMIT " . (int) $limit, array_map(fn ($w) => '%' . addcslashes($w, '%_\\') . '%', $words));
     }
 
     /** The qualification cards in a list: id => [title, level]. Pure parsing: tested directly. */
@@ -202,15 +316,28 @@ final class FieldInventory
         }
         $out = [];
         $next = '';
-        for ($i = 0; $i < 15; $i++) {
+        for ($i = 0; $i < 40; $i++) { // 27 a page; the largest sector had 234 (5 Dec 2026)
             $html = $this->get(self::NQR . '/filter-search/loadmore', ['id' => $next, '_token' => $token, 'qualificationidsArrayIds' => implode(',', array_keys($all))]);
             $out += self::parseCards($html);
-            if (!preg_match('#id="load_more_list"[^>]*data-id="(\d+)"#', $html, $n) || $n[1] === $next) {
+            $n = self::parseNextPage($html);
+            if ($n === null || $n === $next || count($out) >= count($all)) {
                 break;
             }
-            $next = $n[1];
+            $next = $n;
         }
         return $out;
+    }
+
+    /**
+     * The "View More" link's next-page id, or null on the last page. Pure parsing: tested directly. The register writes
+     * data-id before id; reading only the other order stopped every sector at its first 27 (found 5 Dec 2026).
+     */
+    public static function parseNextPage(string $html): ?string
+    {
+        if (!preg_match('#<a\b[^>]*\bid="load_more_list"[^>]*>#', $html, $a)) {
+            return null;
+        }
+        return preg_match('#\bdata-id="(\d+)"#', $a[0], $d) ? $d[1] : null;
     }
 
     /** The qualification file's PDF address on its page. Pure parsing: tested directly. */
@@ -277,7 +404,9 @@ final class FieldInventory
         if ($have) {
             return $have;
         }
-        $sectors = self::parseSectors($this->get(self::NQR . '/'));
+        // The local catalogue once every sector has been read (update 096); until then the register itself.
+        $local = $this->catalogueReady();
+        $sectors = $local ? array_column($db->all('SELECT id, name FROM nqr_sectors ORDER BY name'), 'name', 'id') : self::parseSectors($this->get(self::NQR . '/'));
         if (!$sectors) {
             throw new \RuntimeException('The official register\'s sectors could not be read.');
         }
@@ -288,7 +417,10 @@ final class FieldInventory
             ['type' => 'object', 'properties' => ['ids' => ['type' => 'array', 'items' => ['type' => 'integer']]], 'required' => ['ids'], 'additionalProperties' => false], self::PICK_TOKENS);
         $quals = [];
         foreach (array_slice(array_values(array_filter((array) ($pickS['ids'] ?? []), fn ($i) => isset($sectors[(int) $i]))), 0, 3) as $sid) {
-            foreach ($this->sectorQualifications((int) $sid) as $qid => $q) {
+            $list = $local
+                ? array_column(array_map(fn ($r) => ['id' => (int) $r['nqr_id'], 'title' => $r['title'], 'level' => $r['level']], $db->all('SELECT nqr_id, title, level FROM nqr_catalogue WHERE sector_id = ? ORDER BY title', [(int) $sid])), null, 'id')
+                : $this->sectorQualifications((int) $sid);
+            foreach ($list as $qid => $q) {
                 $quals[$qid] = $q + ['sector' => $sectors[(int) $sid]];
             }
         }

@@ -26,8 +26,9 @@ final class SkillsInventoryController extends Controller
                 'files' => $this->db->all('SELECT id, nqr_id, title, level, sector, status, error, fetched_at, page_url FROM nqr_files WHERE FIND_IN_SET(?, function_codes) ORDER BY title', [$c]),
             ];
         }
+        $q = trim(mb_substr((string) ($_GET['q'] ?? ''), 0, 80));
         $this->view('settings/skills-inventory', ['title' => 'Skills inventory', 'fields' => $fields, 'due' => $inv->due(), 'twoFields' => $inv->inTwoFields(), 'names' => $names,
-            'open' => (string) ($_GET['field'] ?? '')]);
+            'open' => (string) ($_GET['field'] ?? ''), 'catalogue' => $inv->catalogueSummary(), 'q' => $q, 'found' => $q !== '' ? $inv->searchCatalogue($q) : []]);
     }
 
     /** One official qualification file, as downloaded from the register. */

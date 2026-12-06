@@ -22,6 +22,10 @@ if (!$app->isLocal()) {
 }
 (new Migrator($app))->run();
 $db = $app->db;
+// The local NQR catalogue (update 096) is a cache Recruit refills by itself. Emptied so every check below reads the
+// fake register, not a real copy left on this PC.
+$db->run('DELETE FROM nqr_catalogue');
+$db->run('DELETE FROM nqr_sectors');
 $ok = 0;
 $bad = 0;
 $check = function (string $what, bool $cond) use (&$ok, &$bad): void {
@@ -32,6 +36,14 @@ $check = function (string $what, bool $cond) use (&$ok, &$bad): void {
 echo "Reading the register\n";
 $home = '<a href="https://www.nqr.gov.in/qualifications-search/6">BFSI </a><a href="https://www.nqr.gov.in/qualifications-search/29">Oﬃce Administration &amp; Facility Management </a>';
 $check('sectors read with names', FI::parseSectors($home) === [6 => 'BFSI', 29 => 'Oﬃce Administration & Facility Management']);
+// Live page, 5 Dec 2026: each sector is linked twice, by name in a list and again as a picture card with no text.
+$live = "<li><a\n   href=\"https://www.nqr.gov.in/qualifications-search/2\">Aerospace &amp; Aviation</a>\n</li>"
+    . "<div class=\"card\"><a href=\"https://www.nqr.gov.in/qualifications-search/2\">\n   <div class=\"card-body\"> <img alt=\"Aerospace &amp; Aviation\"><p>Aerospace &amp; Aviation</p></div></a></div>"
+    . "<div class=\"card\"><a href=\"https://www.nqr.gov.in/qualifications-search/7\">\n <div class=\"card-body\"><p>Card only</p></div></a></div><li><a href=\"https://www.nqr.gov.in/qualifications-search/7\">Capital Goods</a></li>";
+$check('next page: data-id before id (the live register)', FI::parseNextPage('</div><a href="#a" class="mt-1 more-result" data-id="12774" id="load_more_list">View More</a>') === '12774');
+$check('next page: id before data-id', FI::parseNextPage('<a id="load_more_list" class="x" data-id="55">More</a>') === '55');
+$check('last page: no link, no next page', FI::parseNextPage('<div class="card" data-id="9">x</div>') === null);
+$check('the picture card does not blank the name (either order)', FI::parseSectors($live) === [2 => 'Aerospace & Aviation', 7 => 'Capital Goods']);
 $cards = '<div class="card"> <a href="https://www.nqr.gov.in/qualifications/11243" target="_blank"> <figure></figure> <div class="card-body"> <h5 class="card-title">Accounts Assistant</h5> <span class="total-hrs"> 480 Hrs </span> <span class="total-hrs">Level 4</span> </div> </a> </div>'
     . '<div class="card"> <a href="https://www.nqr.gov.in/qualifications/12976" target="_blank"> <div class="card-body"> <h5 class="card-title">GST  Assistant</h5> <span class="total-hrs">Level 3.5</span></div></a></div>';
 $check('qualification cards read with title and level', FI::parseCards($cards) === [11243 => ['title' => 'Accounts Assistant', 'level' => '4'], 12976 => ['title' => 'GST Assistant', 'level' => '3.5']]);
@@ -183,6 +195,89 @@ $fi->takeOut('ZZT', 'brs');
 $fi->build('ZZT');
 $all = array_merge(...array_map(fn ($r) => (array) json_decode((string) $r['terms'], true), $db->all("SELECT terms FROM field_skills WHERE function_code = 'ZZT'")));
 $check('a rebuild keeps it out', !in_array('brs', $all, true) && in_array('bank reconciliation statement', $all, true));
+
+echo "The local catalogue\n";
+// The catalogue is a cache Recruit refills by itself: emptied here so the test starts from nothing (LOCAL ONLY).
+$db->run('DELETE FROM nqr_catalogue');
+$db->run('DELETE FROM nqr_sectors');
+$fi = new FI($app);
+$check('an empty catalogue is due and not ready', $fi->catalogueDue() && !$fi->catalogueReady());
+$sectorPages = [6 => '990001,990002', 8 => '990003,990005'];
+$cardsFor = [
+    6 => '<a href="https://www.nqr.gov.in/qualifications/990001"><h5>Zz Accounts Assistant</h5><span>Level 4</span></a><a href="https://www.nqr.gov.in/qualifications/990002"><h5>Zz Bank Teller</h5><span>Level 3</span></a>',
+    // Two pages, the "View More" link written as on the live register (data-id before id).
+    8 => '<a href="https://www.nqr.gov.in/qualifications/990003"><h5>Zz CNC Operator</h5><span>Level 4</span></a><a href="#a" class="more-result" data-id="990003" id="load_more_list">View More</a>',
+    '8p2' => '<a href="https://www.nqr.gov.in/qualifications/990005"><h5>Zz Lathe Operator</h5><span>Level 3</span></a>',
+];
+$calls = [];
+$fi->http = function (string $url, ?array $post) use (&$calls, &$sectorPages, &$cardsFor) {
+    $calls[] = $url;
+    if ($url === FI::NQR . '/') {
+        return '<a href="https://www.nqr.gov.in/qualifications-search/6">BFSI</a><a href="https://www.nqr.gov.in/qualifications-search/8">Capital Goods</a>'
+            . '<a href="https://www.nqr.gov.in/qualifications-search/6">\n<div></div></a>';
+    }
+    if (preg_match('#/qualifications-search/(\d+)$#', $url, $m)) {
+        return '<input type="hidden" name="_token" value="tok"><input type="hidden" name="qualificationids" value="' . $sectorPages[(int) $m[1]] . '">';
+    }
+    if (str_ends_with($url, '/filter-search/loadmore')) {
+        foreach ($sectorPages as $sid => $ids) {
+            if ($post['qualificationidsArrayIds'] === $ids) {
+                return $post['id'] !== '' ? $cardsFor[$sid . 'p2'] : $cardsFor[$sid];
+            }
+        }
+    }
+    if (str_ends_with($url, '/qualifications/990001')) {
+        return '<a href="https://www.nqr.gov.in/qualification/file/Zz_Accounts_Assistant_Qfile.pdf">File</a>';
+    }
+    if (str_ends_with($url, 'Zz_Accounts_Assistant_Qfile.pdf')) {
+        return $GLOBALS['pdf'];
+    }
+    throw new \RuntimeException("unexpected $url");
+};
+$GLOBALS['pdf'] = $pdf;
+$line = $fi->refreshCatalogue(60);
+$check('sectors listed and read in one go', str_contains($line, '2 sectors listed') && str_contains($line, '2 sector(s) read, 4 qualifications') && str_contains($line, 'up to date'));
+$sum = $fi->catalogueSummary();
+$check('summary: 2 sectors, 4 qualifications (page 2 read too)', $sum['sectors'] === 2 && $sum['read'] === 2 && $sum['qualifications'] === 4);
+$check('ready, and not due again for a month', $fi->catalogueReady() && !$fi->catalogueDue());
+$found = $fi->searchCatalogue('zz cnc');
+$check('search by words in the title', count($found) === 1 && $found[0]['title'] === 'Zz CNC Operator' && $found[0]['sector'] === 'Capital Goods' && $found[0]['level'] === '4');
+$check('search: a word not in any title finds nothing', $fi->searchCatalogue('zz welding') === []);
+$check('search: % is a letter, not a wildcard', $fi->searchCatalogue('%%') === []);
+// A field build now picks from the local copy: no home page, no sector pages, no list from the register.
+$db->run('DELETE FROM nqr_files WHERE nqr_id IN (990001, 990002, 990003)');
+$calls = [];
+$asked = [];
+$fi->asker = function (string $purpose, string $user) use (&$asked) {
+    $asked[$purpose] = $user;
+    return $purpose === 'nqr_sectors' ? ['ids' => [6]] : ['ids' => [990001]];
+};
+$files = $fi->officialFiles('ZZT', 'Zz Field ZZT', ['Zz Accounts']);
+$check('picked from the local catalogue: only the file is downloaded', count($files) === 1 && !array_filter($calls, fn ($u) => $u === FI::NQR . '/' || str_contains($u, 'qualifications-search') || str_contains($u, 'loadmore')));
+$check('Claude is shown sectors by name', str_contains($asked['nqr_sectors'] ?? '', '6: BFSI') && str_contains($asked['nqr_sectors'] ?? '', '8: Capital Goods'));
+$check('and the qualifications of the sector it picked', str_contains($asked['nqr_qualifications'] ?? '', '990001: Zz Accounts Assistant, level 4, BFSI') && !str_contains($asked['nqr_qualifications'] ?? '', 'CNC'));
+// A month later: a qualification gone from the register goes from the copy; a new one comes in.
+$db->run('UPDATE nqr_sectors SET refreshed_at = NOW() - INTERVAL 31 DAY, listed_at = NOW() - INTERVAL 31 DAY');
+$db->run('UPDATE nqr_catalogue SET seen_at = NOW() - INTERVAL 31 DAY');
+$sectorPages[6] = '990001,990004';
+$cardsFor[6] = '<a href="https://www.nqr.gov.in/qualifications/990001"><h5>Zz Accounts Assistant</h5><span>Level 4</span></a><a href="https://www.nqr.gov.in/qualifications/990004"><h5>Zz GST Assistant</h5><span>Level 3.5</span></a>';
+$check('a month later it is due again', $fi->catalogueDue());
+$fi->refreshCatalogue(60);
+$ids = array_map('intval', array_column($db->all('SELECT nqr_id FROM nqr_catalogue WHERE sector_id = 6 ORDER BY nqr_id'), 'nqr_id'));
+$check('the monthly read drops the gone one and adds the new one', $ids === [990001, 990004]);
+// The register not answering: what we have is kept, and the sector is tried again next run.
+$db->run('UPDATE nqr_sectors SET refreshed_at = NOW() - INTERVAL 31 DAY WHERE id = 8');
+$fi->http = function (string $url) {
+    if (str_contains($url, 'qualifications-search/8')) {
+        throw new \RuntimeException('The official register did not answer (0).');
+    }
+    throw new \RuntimeException("unexpected $url");
+};
+$line = $fi->refreshCatalogue(60);
+$check('register down: said so, copy kept, still due', str_contains($line, 'did not answer') && (int) $db->col('SELECT COUNT(*) FROM nqr_catalogue WHERE sector_id = 8') === 2 && $fi->catalogueDue());
+$db->run('DELETE FROM nqr_catalogue');
+$db->run('DELETE FROM nqr_sectors');
+@unlink($app->storage('nqr/nqr-990001.pdf'));
 
 // tidy up
 @unlink($app->storage('nqr/nqr-990001.pdf'));

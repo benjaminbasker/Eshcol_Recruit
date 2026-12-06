@@ -119,6 +119,12 @@ $tasks = [
     'field_inventory' => [fn () => $dueDaily('field_inventory', 1) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\FieldInventory($app))->runDue(2);
     }],
+    // The local copy of the NQR catalogue (update 096, 5 Dec 2026): every sector and qualification name, read a few
+    // sectors a run (about 5 s each) until all are in, then again once a month. Never more than a minute of a run.
+    'nqr_catalogue' => [fn () => $dueEvery('nqr_catalogue', 10) && !(new \Eshcol\Ats\Services\Migrator($app))->pending() && (new \Eshcol\Ats\Services\FieldInventory($app))->catalogueDue(), function () use ($app, $tickStart) {
+        $left = (int) (200 - (microtime(true) - $tickStart));
+        return $left < 20 ? '' : (new \Eshcol\Ats\Services\FieldInventory($app))->refreshCatalogue(min(60, $left));
+    }],
     // Is each application the same kind of work as its position? (Claude Haiku, the whole CV against the whole job description; 27 Nov 2026)
     'suitability' => [fn () => \Eshcol\Ats\Services\SuitabilityCheck::mode($app) !== 'off' && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\SuitabilityCheck($app))->runBatch(40, 60);
