@@ -44,12 +44,12 @@ $check('helper stage_tags() gives the same', stage_tags($c) === $all);
 echo "\nEvery list shows the stage\n";
 $views = dirname(__DIR__) . '/views/';
 // My day and Messages are plain lists by Benjamin's choice (28 Nov 2026): no stage tags there.
-foreach (['emails/index.php', 'questionnaire/ask.php', 'roles/matches.php', 'roles/_interviews.php',
+foreach (['emails/index.php', 'questionnaire/ask.php', 'roles/_interviews.php',
           'shortlist/show.php', 'joinings/index.php', 'roles/_found.php'] as $v) {
     $s = (string) file_get_contents($views . $v);
     $check("$v shows stage tags (and fetches them in one go)", str_contains($s, 'stage_tags(') && str_contains($s, 'prime_stages('));
 }
-foreach (['candidates/index.php', 'roles/show.php', 'roles/_fit.php', 'roles/_ready.php'] as $v) {
+foreach (['candidates/index.php', 'roles/show.php', 'roles/_fit.php'] as $v) {
     $check("$v shows the stage", str_contains((string) file_get_contents($views . $v), 'stageChip('));
 }
 

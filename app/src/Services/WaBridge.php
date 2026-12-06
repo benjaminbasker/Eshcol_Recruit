@@ -249,9 +249,11 @@ final class WaBridge
         return ['results' => $results, 'reasons' => $reasons, 'total' => array_sum(array_map(fn ($r) => (int) $r['n'], $results))];
     }
 
-    public function recent(int $limit = 30): array
+    /** Messages that did not go, in the last $days days: the only ones Settings lists (every sent one is in the candidate's chat). */
+    public function failed(int $days = 30, int $limit = 50): array
     {
-        return $this->app->db->all('SELECT id, CONCAT(LEFT(to_number, 4), "xxxxx", RIGHT(to_number, 3)) AS to_masked, template, related_type, status, dlr_status, last_error, created_at, sent_at
-            FROM whatsapp_queue ORDER BY id DESC LIMIT ' . (int) $limit);
+        return $this->app->db->all("SELECT q.id, q.candidate_id, c.full_name, CONCAT(LEFT(q.to_number, 4), 'xxxxx', RIGHT(q.to_number, 3)) AS to_masked, q.template, q.status, q.dlr_status, q.last_error, q.created_at
+            FROM whatsapp_queue q LEFT JOIN candidates c ON c.id = q.candidate_id
+            WHERE q.created_at >= NOW() - INTERVAL " . (int) $days . " DAY AND (q.status = 'failed' OR q.dlr_status = 'failed') ORDER BY q.id DESC LIMIT " . (int) $limit);
     }
 }

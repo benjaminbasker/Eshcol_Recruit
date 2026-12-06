@@ -25,11 +25,11 @@ final class WaBridgeController extends Controller
         $W = new WaBridge($this->app);
         $this->view('settings/whatsapp', ['title' => 'WhatsApp', 'wa' => ['has_keys' => Secrets::has($this->app, 'wabridge_app_key') && Secrets::has($this->app, 'wabridge_auth_key'),
             'device' => (string) $this->app->setting('wa_device_id', ''), 'configured' => $W->configured(), 'live' => $this->app->setting('wa_live', '0') === '1',
-            'templates' => $W->templates(), 'recent' => $W->recent(25), 'summary' => $W->deliverySummary(30), 'synced' => $this->db->col('SELECT MAX(synced_at) FROM whatsapp_templates'),
+            'templates' => $W->templates(), 'failed' => $W->failed(30),'summary' => $W->deliverySummary(30), 'synced' => $this->db->col('SELECT MAX(synced_at) FROM whatsapp_templates'),
             'auto' => ['selected' => $this->app->setting('wa_auto_selected', '1') === '1', 'not_selected' => $this->app->setting('wa_auto_not_selected', '1') === '1',
                 'joining_time' => date('H:i', strtotime('2000-01-01 ' . $this->app->setting('joining_report_time', '9:00 AM')))],
             'queued' => (int) $this->db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE status = 'queued'"), 'held' => (int) $this->db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE status = 'held'"),
-            'details' => $this->detailsBox(), 'webhook' => (new WaInbox($this->app))->webhookUrl(), 'replies' => (new WaInbox($this->app))->recent(25)]]);
+            'details' => $this->detailsBox(), 'webhook' => (new WaInbox($this->app))->webhookUrl(), 'last_reply' => (new WaInbox($this->app))->lastReply()]]);
     }
 
     public function save(): never

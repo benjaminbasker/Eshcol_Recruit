@@ -25,7 +25,9 @@ final class MailIntakeController extends Controller
             'lastOk' => $app->setting('mail_intake_last_ok'),
             'lastError' => $app->setting('mail_intake_last_error'),
             'since' => $app->setting('mail_intake_since'),
-            'recent' => $app->db->all('SELECT m.*, r.title AS role_title FROM mail_intake m LEFT JOIN roles r ON r.id = m.role_id ORDER BY m.id DESC LIMIT 15'),
+            // Only the problems (6 Dec 2026): CVs that came in are on Candidates, messages in the Email inbox.
+            'recent' => $app->db->all("SELECT m.*, r.title AS role_title FROM mail_intake m LEFT JOIN roles r ON r.id = m.role_id
+                WHERE m.outcome NOT IN ('imported', 'message') AND m.created_at >= NOW() - INTERVAL 30 DAY ORDER BY m.id DESC LIMIT 30"),
             'today' => (int) $app->db->col("SELECT COUNT(*) FROM mail_intake WHERE outcome = 'imported' AND created_at >= CURDATE()"),
         ];
     }

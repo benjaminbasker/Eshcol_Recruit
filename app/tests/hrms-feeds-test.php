@@ -3,7 +3,7 @@
  * Reading back from the HRMS (update 081, 28 Nov 2026), end to end: the local HRMS app runs on PHP's built-in server,
  * both apps hold the same throwaway link key, and Recruit fetches the HRMS's rates and leavers. Then: the HRMS's figure
  * beside each Recruit rate (PF admin = admin + EDLI; gratuity = 15/26/12), and the leaver on the candidate.
- * LOCAL ONLY, needs the HRMS checked out next to Recruit (E:/Claude/Eshcol/HRMS). Run: php tests/hrms-feeds-test.php
+ * LOCAL ONLY, needs the HRMS checked out next to Recruit (D:/OneDrive/Claude/Eshcol/HRMS). Run: php tests/hrms-feeds-test.php
  */
 declare(strict_types=1);
 
@@ -26,7 +26,7 @@ $check = function (string $what, bool $cond) use (&$ok, &$bad): void {
     $cond ? $ok++ : $bad++;
     echo ($cond ? '  ok   ' : '  FAIL ') . "$what\n";
 };
-$hrmsApp = 'E:/Claude/Eshcol/HRMS/app';
+$hrmsApp = 'D:/OneDrive/Claude/Eshcol/HRMS/app';
 if (!is_dir($hrmsApp)) {
     echo "  ok   (the HRMS is not checked out here: skipped)\n\n1 passed, 0 failed\n";
     exit(0);

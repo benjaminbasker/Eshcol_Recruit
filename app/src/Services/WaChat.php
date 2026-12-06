@@ -46,6 +46,27 @@ final class WaChat
                 'by' => null, 'status' => $q['dlr_status'] ?: $q['status']];
         }
         usort($items, fn ($a, $b) => strcmp((string) $a['when'], (string) $b['when']));
+        return $this->withDid($candidateId, $items);
+    }
+
+    /** What Recruit did with a reply (the webhook's "handled"), shown under their message. */
+    public const DID = ['call' => 'noted: call them', 'attend' => 'interview confirmed', 'interested' => 'noted: interested',
+        'removal_link_sent' => 'removal link sent', 'removal_asked' => 'asked to be removed: send the link'];
+
+    private function withDid(int $candidateId, array $items): array
+    {
+        $acts = $this->app->db->all("SELECT body, received_at, handled FROM whatsapp_inbox WHERE candidate_id = ? AND handled IN ('" . implode("','", array_keys(self::DID)) . "') ORDER BY id", [$candidateId]);
+        foreach ($acts as $a) {
+            $t = strtotime((string) $a['received_at']);
+            $body = trim((string) $a['body']);
+            foreach ($items as $i => $it) {
+                if ($it['dir'] === 'in' && empty($it['did']) && abs(strtotime((string) $it['when']) - $t) <= 300
+                    && in_array(trim($it['text']), [$body, 'Tapped on WhatsApp: "' . $body . '"'], true)) {
+                    $items[$i]['did'] = self::DID[$a['handled']];
+                    break;
+                }
+            }
+        }
         return $items;
     }
 

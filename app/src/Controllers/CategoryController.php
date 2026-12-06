@@ -24,7 +24,7 @@ final class CategoryController extends Controller
         $this->view('settings/categories', [
             'title' => 'Categories',
             'mode' => Categoriser::mode($this->app), 'hasKey' => CvReader::available($this->app),
-            'counts' => $cat->counts(), 'limit' => $cat->limit(), 'used' => $cat->usedThisMonth(), 'cost' => $cat->costThisMonth(),
+            'counts' => $cat->counts(), 'limit' => $cat->limit(), 'used' => $cat->usedThisMonth(),
             // With what's needed to decide from the list (29 Nov 2026): degree, town, experience, Claude's reason, the CV.
             'review' => $this->db->all("SELECT cc.*, c.full_name, c.current_title, c.qualifications, c.location, c.exp_months, c.preferred_cv_id,
                     f.id AS cv_id, f.ext AS cv_ext, f.original_name AS cv_name

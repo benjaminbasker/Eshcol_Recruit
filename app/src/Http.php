@@ -27,7 +27,8 @@ final class Http
         if (!is_dir($dir)) {
             @mkdir($dir, 0700, true);
         }
-        if (is_dir($dir) && is_writable($dir)) {
+        // On Windows, is_writable() says no for a OneDrive folder that takes writes fine (local copy, 6 Dec 2026).
+        if (is_dir($dir) && (is_writable($dir) || PHP_OS_FAMILY === 'Windows')) {
             session_save_path($dir);
         }
         ini_set('session.gc_maxlifetime', (string) (self::TRUSTED_SESSION + 3600));

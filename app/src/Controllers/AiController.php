@@ -34,7 +34,6 @@ final class AiController extends Controller
             'on' => $app->setting('ai_enabled', '1') === '1',
             'limit' => $a->limit(),
             'used' => $a->usedThisMonth(),
-            'costMonth' => (float) $app->db->col("SELECT COALESCE(SUM(cost_usd), 0) FROM cv_ai_reports WHERE created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')"),
         ];
     }
 

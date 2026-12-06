@@ -16,7 +16,7 @@ $canWrite = !\Eshcol\Ats\Services\Contact::silenced($c) && empty($c['whatsapp_of
   <?php foreach ($items as $it): $out = $it['dir'] === 'out'; ?>
     <div class="wa-msg <?= $out ? 'wa-out' : 'wa-in' ?><?= $it['kind'] === 'template' ? ' wa-tpl' : '' ?>">
       <div class="wa-text"><?= nl2br(e($it['text'])) ?></div>
-      <div class="wa-meta"><?= e(nice_date((string) $it['when'], true)) ?><?php if ($out): ?> · <?= $it['kind'] === 'template' ? 'template' . ($it['status'] ? ', ' . e($status[$it['status']] ?? $it['status']) : '') : ($it['kind'] === 'phone' ? 'from your phone' : 'you' . ($it['by'] ? ' (' . e($it['by']) . ')' : '')) ?><?php endif; ?></div>
+      <div class="wa-meta"><?= e(nice_date((string) $it['when'], true)) ?><?php if ($out): ?> · <?= $it['kind'] === 'template' ? 'template' . ($it['status'] ? ', ' . e($status[$it['status']] ?? $it['status']) : '') : ($it['kind'] === 'phone' ? 'from your phone' : 'you' . ($it['by'] ? ' (' . e($it['by']) . ')' : '')) ?><?php endif; ?><?= !empty($it['did']) ? ' · <b>Recruit ' . e($it['did']) . '</b>' : '' ?></div>
     </div>
   <?php endforeach; ?>
   <div id="bottom"></div>

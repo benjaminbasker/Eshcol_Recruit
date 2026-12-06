@@ -147,7 +147,7 @@ $pages = [
     ['/clients', 200, "ZZ Smoke $tag"], ['/clients/new', 200, ''], ["/clients/$client", 200, "ZZ Smoke $tag"], ["/clients/$client/edit", 200, ''],
     ['/roles', 200, $titleMine], ['/roles/new', 200, ''],
     ["/roles/$mine", 200, $titleMine], ["/roles/$mine?view=board", 200, 'Smoke Mineonly'], ["/roles/$mine?view=list", 200, 'Smoke Mineonly'],
-    ["/roles/$mine?part=claude", 200, ''], ["/roles/$mine/edit", 200, ''], ["/roles/$mine/matches", 200, ''], ["/roles/$mine/post", 200, ''],
+    ["/roles/$mine?part=claude", 200, ''], ["/roles/$mine/edit", 200, ''], ["/roles/$mine/post", 200, ''],
     ["/roles/$mine/questions", 200, ''], ["/roles/$mine/shortlist/new", 200, ''],
     ['/candidates?scans=1', 200, 'scan or photo'], ['/candidates?removal=1', 200, 'Smoke Otherrole'],['/candidates?removal=1', 200, 'Delete the ticked'],["/u/$rmTok/remove", 200, 'Delete my details permanently'], ["/u/$usedTok", 200, 'Your details have been deleted'],
     ['/candidates', 200, 'Smoke Mineonly'], ["/candidates/$cMine", 200, 'Add interview feedback'], ["/candidates/$cMine/edit", 200, ''],

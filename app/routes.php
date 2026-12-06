@@ -57,7 +57,6 @@ $router->post('/roles/{id}/words', [RoleController::class, 'words']);
 $router->post('/roles/{id}/recruit-picks', [RoleController::class, 'recruitPicks']);
 $router->get('/roles/{id}/matches', [RoleController::class, 'matches']);
 $router->get('/roles/{id}/post', [\Eshcol\Ats\Controllers\PostingController::class, 'show']);
-$router->post('/roles/{id}/add/{cid}', [RoleController::class, 'addCandidate']);
 $router->post('/roles/{id}/fit', [\Eshcol\Ats\Controllers\FitController::class, 'save']);
 $router->post('/roles/{id}/fit/copy', [\Eshcol\Ats\Controllers\FitController::class, 'copy']);
 $router->post('/roles/{id}/fit/suggest',[\Eshcol\Ats\Controllers\FitController::class, 'suggest']);

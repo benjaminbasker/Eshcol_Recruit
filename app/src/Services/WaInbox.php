@@ -178,7 +178,7 @@ final class WaInbox
                 $out[$n] = ['number' => $n, 'name' => null, 'last_at' => (string) $r['received_at'], 'count' => 0, 'messages' => [], 'candidate_id' => null, 'candidate_name' => null];
             }
             $out[$n]['count']++;
-            count($out[$n]['messages']) < 5 && $out[$n]['messages'][] = ['body' => (string) $r['body'], 'at' => (string) $r['received_at']];
+            count($out[$n]['messages']) < 50 && $out[$n]['messages'][] = ['body' => (string) $r['body'], 'at' => (string) $r['received_at']];
             if ($out[$n]['name'] === null && $r['payload']) {
                 $p = json_decode((string) $r['payload'], true);
                 foreach ((array) ($p['entry'][0]['changes'] ?? $p['changes'] ?? []) as $c) {
@@ -199,6 +199,13 @@ final class WaInbox
             }
         }
         return array_values($out);
+    }
+
+    /** When the last reply or button tap came in (Settings shows it, so you can see the webhook still works). */
+    public function lastReply(): ?string
+    {
+        $t = $this->app->db->col("SELECT MAX(received_at) FROM whatsapp_inbox WHERE kind IN ('text', 'button')");
+        return $t ? (string) $t : null;
     }
 
     public function recent(int $limit = 25): array

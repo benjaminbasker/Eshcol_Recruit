@@ -1,6 +1,5 @@
 <?php
-/** @var string $period @var string $from @var string $to @var array $funnel @var array $sources @var array $fill @var array $claude @var array $claudeRoles @var array $aiCalls @var array $evidence @var array $ckFeedback @var array $money @var array $autoReview */
-$rs = fn ($v) => '₹' . number_format((float) $v, 0, '.', ',');
+/** @var string $period @var string $from @var string $to @var array $funnel @var array $sources @var array $fill @var array $claude @var array $claudeRoles @var array $aiCalls @var array $evidence @var array $ckFeedback @var array $autoReview */
 $inr = fn ($usd) => '₹' . number_format((float) $usd * INR_PER_USD, 0, '.', ',');
 $top = max(1, (int) ($funnel[0]['n'] ?? 0));
 ?>
@@ -14,15 +13,7 @@ $top = max(1, (int) ($funnel[0]['n'] ?? 0));
   <?php endforeach; ?>
 </p>
 
-<div class="row" style="margin-bottom:16px">
-  <div class="card" style="flex:1;min-width:240px"><h3>Placements</h3>
-    <p style="margin:0"><b><?= (int) $money['placed'] ?></b> joined · fees <b><?= $rs($money['fees']) ?></b></p>
-    <p class="small" style="margin:4px 0 0">Received <b><?= $rs($money['received']) ?></b> · outstanding <?= $rs($money['outstanding']) ?> · <a href="/placements">Placements</a></p></div>
-  <div class="card" style="flex:1;min-width:240px"><h3>Claude this month</h3>
-    <?php $m = $claude ? $claude[count($claude) - 1] : ['reading' => 0, 'categories' => 0, 'kind' => 0, 'assessments' => 0, 'other' => 0, 'total' => 0, 'n_read' => 0, 'n_assessed' => 0]; ?>
-    <p style="margin:0"><b><?= $inr($m['total']) ?></b> in all</p>
-    <p class="small" style="margin:4px 0 0">Reading <?= (int) $m['n_read'] ?> CVs <?= $inr($m['reading']) ?> · fields <?= $inr($m['categories']) ?> · kind of work <?= $inr($m['kind']) ?> · <?= (int) $m['n_assessed'] ?> assessments <?= $inr($m['assessments']) ?><?= $m['other'] > 0 ? ' · other ' . $inr($m['other']) : '' ?></p></div>
-</div>
+<p class="small" style="margin:-8px 0 16px">Fees, invoices and money received are on <a href="/placements">Placements</a>.</p>
 
 <h2><?= icon('list') ?> How far applications got</h2>
 <div class="card">

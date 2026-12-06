@@ -40,6 +40,12 @@ $groups = [
         ['/settings/staffing', 'Rates, wages and licence', 'staffing statutory rates minimum wages da licence'],
     ],
 ];
+// New words waiting for a decision show their number here, as the dictionary page no longer repeats the link.
+try {
+    $newWordsN = (int) \Eshcol\Ats\App::get()->db->col("SELECT COUNT(*) FROM dictionary_suggestions WHERE status = 'new' AND origin = 'cv'");
+} catch (\Throwable) {
+    $newWordsN = 0; // drawn without the app (a test): no number
+}
 // The open page: the longest address it starts with ("/settings" alone is Pipeline stages; a reader test is Reader test).
 $here = $path === '/settings' ? '/settings/stages' : $path;
 $best = '';
@@ -59,7 +65,7 @@ foreach ($groups as $items) {
     <div class="settings-rail-group" data-settings-group>
       <p class="settings-rail-label"><?= e($g) ?></p>
       <?php foreach ($items as [$href, $label, $words]): ?>
-        <a href="<?= e($href) ?>" data-k="<?= e(mb_strtolower("$label $words $g")) ?>"<?= $href === $best ? ' class="on" aria-current="page"' : '' ?>><?= e($label) ?></a>
+        <a href="<?= e($href) ?>" data-k="<?= e(mb_strtolower("$label $words $g")) ?>"<?= $href === $best ? ' class="on" aria-current="page"' : '' ?>><?= e($label) ?><?= $href === '/settings/new-words' && $newWordsN ? ' <span class="count">' . $newWordsN . '</span>' : '' ?></a>
       <?php endforeach; ?>
     </div>
   <?php endforeach; ?>

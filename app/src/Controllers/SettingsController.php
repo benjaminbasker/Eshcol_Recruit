@@ -60,7 +60,6 @@ final class SettingsController extends Controller
             'dict' => $dict,
             'onet' => !$need('dictionary') ? ['titles' => 0, 'software' => 0] : ['titles' => (int) $this->db->col("SELECT COUNT(*) FROM skills_dictionary WHERE source = 'onet' AND category = 'designation'"),
                 'software' => (int) $this->db->col("SELECT COUNT(*) FROM skills_dictionary WHERE source = 'onet' AND category = 'skill'")],
-            'newWords' => !$need('dictionary') ? 0 : (int) $this->db->col("SELECT COUNT(*) FROM dictionary_suggestions WHERE status = 'new' AND origin = 'cv'"),
             'q' => $q,
             'area' => $area,
             'areas' => $areas,

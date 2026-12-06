@@ -95,7 +95,7 @@ final class Digest
                         . ($c['location'] ? ' · ' . $h($c['location']) : '') . (exp_now($c) !== null ? ' · ' . $h(experience(exp_now($c))) : '') . '</p>';
                     $text .= '  - ' . ($c['full_name'] ?: 'Name not found') . ' (score ' . (int) $x['score'] . "): $url/candidates/{$c['id']}\n";
                 }
-                $html .= '<p style="margin:6px 0 0 0; font-family:Arial, sans-serif; font-size:12px;"><a href="' . $h("$url/roles/{$r['id']}/matches") . '" style="color:#7946B2;">See all matches</a></p>';
+                $html .= '<p style="margin:6px 0 0 0; font-family:Arial, sans-serif; font-size:12px;"><a href="' . $h("$url/roles/{$r['id']}?who=found#tab-pipeline") . '" style="color:#7946B2;">See all matches</a></p>';
             }
             $html .= '</td></tr></table>';
         }

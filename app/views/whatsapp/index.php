@@ -51,7 +51,7 @@ $when = function (string $dt): string {
                 <li><span class="muted"><?= e(date('j M, g:i a', strtotime((string) $m['at']))) ?></span> <?= nl2br(e((string) $m['body'])) ?></li>
               <?php endforeach; ?>
             </ul>
-            <?php if ($o['count'] > count($o['messages'])): ?><p class="muted">Only the last <?= count($o['messages']) ?> are shown here. All of them are under Settings › WhatsApp › Replies.</p><?php endif; ?>
+            <?php if ($o['count'] > count($o['messages'])): ?><p class="muted">Only the last <?= count($o['messages']) ?> are shown here. Older ones are on your phone.</p><?php endif; ?>
           </div>
         </details>
       <?php endforeach; ?>

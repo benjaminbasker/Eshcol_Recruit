@@ -27,14 +27,8 @@ foreach ($wa['templates'] as $t) {
   <h2>Replies (webhook)</h2>
   <p class="small">Give WABridge this address so replies and button taps come back to Recruit as well as to your phone. Keep it private: anyone with it could post here.</p>
   <p><input type="text" readonly value="<?= e($wa['webhook']) ?>" onclick="this.select()" style="width:100%;font-family:monospace" aria-label="Webhook address"></p>
+  <p class="small"><b>Last reply received:</b> <?= $wa['last_reply'] ? e(nice_date($wa['last_reply'], true)) : 'none yet' ?>. The replies themselves are on the <a href="/whatsapp">WhatsApp</a> page, with what Recruit did under each one.</p>
   <p class="small muted">A reply of STOP turns WhatsApp off for that candidate.</p>
-  <?php if ($wa['replies']): ?>
-  <table class="list compact"><thead><tr><th>When</th><th>From</th><th>Kind</th><th>Message</th><th>Recruit did</th></tr></thead><tbody>
-    <?php foreach ($wa['replies'] as $r): ?><tr><td class="small"><?= e(nice_date($r['received_at'])) ?></td>
-      <td class="small"><?= $r['candidate_id'] ? '<a href="/candidates/' . (int) $r['candidate_id'] . '">' . e((string) $r['full_name']) . '</a>' : e((string) ($r['from_masked'] ?? 'Unknown')) ?></td>
-      <td class="small"><?= e($r['kind']) ?></td><td class="small"><?= e((string) ($r['body'] ?? '')) ?></td><td class="small"><?= e(['message' => 'Added to their messages', 'call' => 'Note: call them', 'attend' => 'Interview confirmed', 'interested' => 'Note: interested', 'removal_link_sent' => 'Removal link sent', 'removal_asked' => 'Asked to be removed: send the link', 'phone_reply' => 'Your reply from the phone, added to the chat'][$r['handled'] ?? ''] ?? '') ?></td></tr><?php endforeach; ?>
-  </tbody></table>
-  <?php else: ?><p class="small muted">Nothing received yet.</p><?php endif; ?>
 </section>
 
 <section class="card" style="max-width:900px" id="details-reminder">
@@ -119,12 +113,14 @@ foreach ($wa['templates'] as $t) {
 </section>
 <?php endif; ?>
 
-<?php if ($wa['recent']): ?>
-<section class="card" style="max-width:900px">
-  <h2>Recent</h2>
-  <table class="list compact"><thead><tr><th>When</th><th>To</th><th>Template</th><th>Status</th></tr></thead><tbody>
-    <?php foreach ($wa['recent'] as $r): ?><tr><td class="small"><?= e(nice_date($r['created_at'])) ?></td><td class="small"><?= e($r['to_masked']) ?></td><td class="small"><?= e($r['template']) ?></td>
-      <td class="small"><span class="chip <?= in_array($r['dlr_status'], ['delivered', 'read'], true) ? 'yes' : (in_array($r['status'], ['failed', 'held', 'cancelled'], true) ? 'flag' : '') ?>" style="text-decoration:none"><?= e($r['dlr_status'] ?: $r['status']) ?></span><?= $r['last_error'] ? '<br><span class="muted">' . e($r['last_error']) . '</span>' : '' ?></td></tr><?php endforeach; ?>
+<?php if ($wa['failed']): ?>
+<section class="card" style="max-width:900px" id="failed">
+  <h2>Not delivered, last 30 days (<?= count($wa['failed']) ?>)</h2>
+  <p class="small muted">Only the ones that did not go. Every message sent is in the candidate's WhatsApp chat.</p>
+  <table class="list compact"><thead><tr><th>When</th><th>To</th><th>Template</th><th>Why</th></tr></thead><tbody>
+    <?php foreach ($wa['failed'] as $r): ?><tr><td class="small"><?= e(nice_date($r['created_at'])) ?></td>
+      <td class="small"><?= $r['candidate_id'] ? '<a href="/whatsapp/' . (int) $r['candidate_id'] . '#bottom">' . e((string) ($r['full_name'] ?: $r['to_masked'])) . '</a>' : e($r['to_masked']) ?></td>
+      <td class="small"><?= e($r['template']) ?></td><td class="small"><?= e((string) ($r['last_error'] ?: 'No reason given')) ?></td></tr><?php endforeach; ?>
   </tbody></table>
 </section>
 <?php endif; ?>

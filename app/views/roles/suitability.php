@@ -97,6 +97,6 @@ $left = (int) $counts['pending'] + (int) $counts['working']; ?>
     <div class="field" style="margin:0"><label for="sl">Monthly limit</label><input type="number" id="sl" name="limit" min="100" max="20000" step="100" value="<?= (int) $svc->limit() ?>" style="width:110px"></div>
     <button class="btn ghost" type="submit">Save</button>
   </form>
-  <p class="small muted" style="margin:10px 0 0">This month: <?= (int) $svc->usedThisMonth() ?> checks, ₹<?= number_format($svc->costThisMonth() * 90, 2) ?> (at ₹90 to the dollar). <b>On</b> means a confident "no" is no longer assessed or scored; it still takes your button to move people.
+  <p class="small muted" style="margin:10px 0 0">This month: <?= (int) $svc->usedThisMonth() ?> checks. What Claude costs is in <a href="/reports#ai-calls">Reports</a>. <b>On</b> means a confident "no" is no longer assessed or scored; it still takes your button to move people.
     <?= $counts['failed'] ? '<br>' . (int) $counts['failed'] . ' check(s) failed and are tried again by the system.' : '' ?></p>
 </section>

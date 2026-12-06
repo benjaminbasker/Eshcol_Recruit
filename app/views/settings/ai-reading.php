@@ -20,7 +20,7 @@ $changes = array_sum(array_map(fn ($w) => count($w['changes']), $waiting));
     <li><b>CVs that fit no open role</b> can be read by Claude Haiku instead, about 20 times cheaper (about ₹0.08 a CV; 96.7% right in your reader test). It never replaces a name, email or phone already there. If one later fits a role, Sonnet reads it again before Claude assesses them.</li>
   </ul>
   <?php if (!$hasKey): ?><div class="flash error">Add the Claude API key in <a href="/settings/ai">Settings › AI analysis</a> first.</div><?php endif; ?>
-  <p class="small"><b>This month:</b> <?= (int) $used ?> of <?= (int) $limit ?> CV readings · about <?= $inr($cost) ?> (US$<?= number_format($cost, 2) ?>)</p>
+  <p class="small"><b>This month:</b> <?= (int) $used ?> of <?= (int) $limit ?> CV readings used. What Claude costs is in <a href="/reports#ai-calls">Reports</a>.</p>
   <p class="small muted" style="margin-top:-6px"><b>Prompt cache</b> (CV readings and assessments): Claude keeps the fixed instructions for five minutes, so repeats cost a fraction.
     <?php if ($cache['read'] || $cache['write']): ?>This month <?= number_format($cache['read']) ?> tokens came from the cache (<?= number_format($cache['write']) ?> written), saving about <?= $inr(max(0, $cache['saved'])) ?>.<?php else: ?>No readings with the cache yet this month.<?php endif; ?></p>
   <form method="post" action="/settings/ai-reading" class="row" style="align-items:flex-end"><?= csrf() ?>

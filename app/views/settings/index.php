@@ -125,7 +125,6 @@
     <h2>System</h2>
     <p class="small"><b>App updates:</b> <?= $pending ? count($pending) . ' waiting (' . e(implode(', ', $pending)) . ')' : 'up to date' ?></p>
     <?php if ($pending): ?><form method="post" action="/settings/migrate"><?= csrf() ?><button class="btn small" type="submit">Apply updates</button> <span class="small muted">a copy of the database is saved first</span><?php if (!empty($_SESSION['offer_without_copy'])): ?> <button class="btn ghost small" type="submit" name="without_copy" value="1" data-confirm-click="Apply the updates without a fresh copy of the database? Only if the nightly backup is recent.">Apply without a copy</button><?php endif; ?></form><?php endif; ?>
-    <p class="small"><b>Errors:</b> <a href="/settings/errors">Recent errors</a> <span class="muted">(look up a "Reference" from an error page)</span></p>
     <p class="small"><b>Scheduled jobs:</b> <?= $cron ? 'last ran ' . e(nice_date($cron, true)) : '<span style="color:var(--red)">have never run. Set up the cron job (see the deployment guide).</span>' ?></p>
     <?php if (!empty($jobs)): $bad = array_filter($jobs['tasks'], fn ($t) => $t['failing'] >= 1); ?>
       <details id="jobs"<?= $bad ? ' open' : '' ?> style="margin:-4px 0 12px"><summary class="small"><b>Each job, and what is waiting</b><?= $bad ? ' <span class="chip no">' . count($bad) . ' failing</span>' : ' <span class="chip yes">all running</span>' ?></summary>
@@ -178,7 +177,7 @@
     <button class="btn ghost small" type="submit">Save</button>
   </form>
   <?php $catMode = \Eshcol\Ats\Services\Categoriser::mode(\Eshcol\Ats\App::get()); ?>
-  <p class="small" style="margin:14px 0 0"><a href="/settings/categories"><b>Categories</b></a> (<?= e(\Eshcol\Ats\Services\Categoriser::MODES[$catMode]) ?>): every CV filed by the person's field of work, seniority and where they'd work; positions take CVs by field, experience and location<?= $catMode === 'on' ? ' (switched on: this replaces the must-have words above)' : '' ?>.</p>
+  <p class="small" style="margin:14px 0 0"><b>Categories</b> (<?= e(\Eshcol\Ats\Services\Categoriser::MODES[$catMode]) ?>): every CV filed by the person's field of work, seniority and where they'd work; positions take CVs by field, experience and location<?= $catMode === 'on' ? ' (switched on: this replaces the must-have words above)' : '' ?>.</p>
 </section>
 <?php endif; ?>
 
@@ -196,6 +195,8 @@
       <button class="btn ghost small" name="do" value="remove" data-confirm-click="Disconnect the CV inbox? Emails will stay in the mailbox.">Disconnect</button>
     </form>
     <?php if ($inbox['recent']): ?>
+      <h3 style="margin:4px 0 6px">Not brought in, last 30 days (<?= count($inbox['recent']) ?>)</h3>
+      <p class="small muted" style="margin:0 0 8px">CVs that came in are on Candidates, and messages from candidates in the Email inbox; only the emails Recruit could not use are listed here.</p>
       <div style="overflow-x:auto"><table class="list small">
         <thead><tr><th>Received</th><th>From</th><th>Subject</th><th>Result</th></tr></thead>
         <tbody>
@@ -244,7 +245,7 @@
     <?php if ($ai['hasKey']): ?><span class="badge <?= $ai['on'] ? 'open' : 'on_hold' ?>"><?= $ai['on'] ? 'On' : 'Off' ?></span><?php endif; ?></div>
   <p class="small muted" style="margin-top:0">Adds an <b>Analyse with AI</b> button to each candidate's CV report. Only when you click it, Claude (Sonnet 5.5) reads that CV's text and your open roles and writes a recruiter's note: about ₹2–4 per CV. The free summary never needs this.</p>
   <?php if ($ai['hasKey']): ?>
-    <p class="small"><b>This month:</b> <?= (int) $ai['used'] ?> of <?= (int) $ai['limit'] ?> analyses · about US$<?= number_format($ai['costMonth'], 2) ?> (₹<?= number_format($ai['costMonth'] * INR_PER_USD) ?>)</p>
+    <p class="small"><b>This month:</b> <?= (int) $ai['used'] ?> of <?= (int) $ai['limit'] ?> analyses used. What Claude costs is in <a href="/reports#ai-calls">Reports</a>.</p>
   <?php endif; ?>
   <form method="post" action="/settings/ai" autocomplete="off"><?= csrf() ?>
     <div class="row">
@@ -256,8 +257,6 @@
       <?php if ($ai['hasKey']): ?><button class="btn ghost small" type="submit" name="forget" value="1" data-confirm-click="Remove the Claude API key?">Remove key</button><?php endif; ?></div>
     <p class="hint" style="margin-top:8px">Also set a monthly spending limit in the Claude Console (Settings › Limits), so the bill can never surprise you.</p>
   </form>
-  <p class="small" style="margin:14px 0 0"><a href="/settings/ai-reading"><b>AI reading</b></a>: Claude reads every CV (new ones automatically; re-read the ones already here and approve the changes).<br>
-    <a href="/settings/reader-test">Reader test</a>: compare the free reader, Claude Haiku and Claude Sonnet on the same CVs.</p>
 </section>
 <?php endif; ?>
 
@@ -299,7 +298,6 @@
     <button class="btn small" type="submit">Send a test thank-you email to me</button>
     <button class="btn ghost small" type="submit" formaction="/settings/email/digest">Send me this week's summary now</button>
   </form>
-  <p class="small" style="margin:14px 0 0"><a href="/settings/email-delivery">Bounces and complaints</a> · <a href="/emails">Emails sent</a> · <a href="/outreach">Emails to colleges</a></p>
 </section>
 <?php endif; ?>
 
@@ -328,8 +326,6 @@
 <section class="card" id="dictionary">
   <h2>Skills dictionary</h2>
   <p class="small muted">How the app recognises skills, qualifications and places in CVs: <?= array_sum($areas) ?> skills and qualifications in <?= count($areas) ?> areas, plus places and job titles. Each line is one name with every way people write it. When the app misses something, add it here.</p>
-  <p class="small" style="margin-top:-4px"><a class="btn small<?= $newWords ? '' : ' ghost' ?>" href="/settings/new-words">New words from CVs<?= $newWords ? ' (' . (int) $newWords . ')' : '' ?></a> <a class="btn small ghost" href="/settings/skills-inventory">Skills inventory</a>
-    <span class="muted">Job titles and software Claude found in CVs that the dictionary doesn't know yet: add them, or ignore.</span></p>
   <?php if ($onet['titles'] || $onet['software']): ?>
     <p class="small muted">Also <?= number_format($onet['titles']) ?> job titles and <?= number_format($onet['software']) ?> software names from O*NET, for engineering, plant and construction, HR, admin, procurement, quality, IT, finance and sales. They show when you search. <span title="Includes information from the O*NET 30.3 Database by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under the CC BY 4.0 licence. O*NET® is a trademark of USDOL/ETA. Eshcol has selected and modified part of this information; USDOL/ETA has not approved, endorsed or tested these modifications.">Credit: O*NET 30.3 Database, USDOL/ETA, CC BY 4.0.</span></p>
   <?php endif; ?>

@@ -1,7 +1,7 @@
 <?php
 /**
  * Settings › Categories (13 Nov 2026).
- * @var string $mode @var bool $hasKey @var array $counts @var int $limit @var int $used @var float $cost
+ * @var string $mode @var bool $hasKey @var array $counts @var int $limit @var int $used
  * @var array $review @var array $failed @var array $byField @var array $trial @var array $real @var array $tests
  */
 $app = \Eshcol\Ats\App::get();
@@ -26,7 +26,7 @@ $results = \Eshcol\Ats\Services\FunctionRouting::RESULTS;
       <div class="field"><button class="btn" type="submit">Save</button></div>
     </div>
   </form>
-  <p class="small muted" style="margin-bottom:0">This month: <?= (int) $used ?> categorised, <?= e($rupees($cost)) ?>.<?= $hasKey ? '' : ' <b>No Claude key:</b> the free guess from the job title is used instead.' ?></p>
+  <p class="small muted" style="margin-bottom:0">This month: <?= (int) $used ?> categorised.<?= $hasKey ? '' : ' <b>No Claude key:</b> the free guess from the job title is used instead.' ?></p>
 </section>
 
 <section class="card">

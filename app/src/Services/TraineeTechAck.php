@@ -5,7 +5,7 @@ namespace Eshcol\Ats\Services;
 
 /**
  * The thank-you email for the Trainee Technicians hiring only (Benjamin, 22 Nov 2026; draft and colour
- * options in E:/Claude/Eshcol/Recruit_TraineeTech_Ack_Colour_Options_22Nov2026/, he chose C "Lilac Dream").
+ * options in D:/OneDrive/Claude/Eshcol/Recruit_TraineeTech_Ack_Colour_Options_22Nov2026/, he chose C "Lilac Dream").
  *
  * Written for a Gen Z audience: a "You're in" headline with a LinkedIn Follow card beside it, a five-level
  * progress tracker, the details link as "Level 2", three reminders of the role, a LinkedIn "side quest"

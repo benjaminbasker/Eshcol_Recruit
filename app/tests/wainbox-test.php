@@ -139,6 +139,8 @@ try {
     $W = new \Eshcol\Ats\Services\WaChat($app);
     $conv = $W->conversation($cand);
     $check('the chat shows their messages and yours in order', count($conv) >= 3 && end($conv)['text'] === 'Also: bring your ID');
+    $did = array_values(array_filter($conv, fn ($i) => !empty($i['did'])));
+    $check('what Recruit did with a reply shows under it (6 Dec 2026)', $did && $did[0]['dir'] === 'in' && in_array($did[0]['did'], \Eshcol\Ats\Services\WaChat::DID, true));
     $check('within 24 hours of their last message you can write freely', $W->open($cand));
     // They asked to be removed above, which is now recorded by itself (B9, 5 Dec 2026) and silences them; undo it so
     // this check is about the 24-hour window only.

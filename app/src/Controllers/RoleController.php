@@ -196,7 +196,7 @@ final class RoleController extends Controller
         $found = !$role['is_pool'] && $catMode !== 'off' && !\Eshcol\Ats\Access::restricted(Auth::user()) ? (new FunctionRouting($this->app))->suggestions($role, 100) : null;
         $fit = ['on' => \Eshcol\Ats\Services\FitAssessor::enabled($this->app), 'rows' => $fitRows, 'version' => $fitSvc->roleVersion($role),
             'reqs' => $fitSvc->requirements($id), 'ownReqs' => (int) $this->db->col('SELECT COUNT(*) FROM role_requirements WHERE role_id = ?', [$id]),
-            'ladder' => $fitSvc->ladder($role), 'copyFrom' => $fitSvc->copySources($role), 'notRelevant' => $notRelevant, 'used' => $fitSvc->usedThisMonth(), 'limit' => $fitSvc->limit(), 'cost' => $fitSvc->costThisMonth()];
+            'ladder' => $fitSvc->ladder($role), 'copyFrom' => $fitSvc->copySources($role), 'notRelevant' => $notRelevant, 'used' => $fitSvc->usedThisMonth(), 'limit' => $fitSvc->limit()];
         // The Claude tab is drawn only when it is opened (14 Nov 2026): it was over half of a position page
         // (517 KB of 886 on Associate, 1.1 MB of 1.7 on Manager). The page asks for it with ?part=claude.
         if (($_GET['part'] ?? '') === 'claude') {
@@ -325,13 +325,11 @@ final class RoleController extends Controller
         Http::redirect(preg_match('#^/(?![/\\])[^\s]*$#', $back) ? $back : "/roles/$id?who=short#tab-pipeline");
     }
 
-    /** Candidates already on file who fit this role, best first. */
+    /** The old "Already in your database" page (removed 6 Dec 2026): links to it open the position's Found in database tab. */
     public function matches(int $id): never
     {
-        $role = $this->role($id);
-        $results = (new \Eshcol\Ats\Services\Matcher($this->app))->forRole($role, 30);
-        $months = (int) $this->app->setting('reconfirm_after_months', '6');
-        $this->view('roles/matches', ['title' => 'Matches for ' . $role['title'], 'role' => $role, 'results' => $results, 'reconfirmMonths' => $months]);
+        $this->role($id);
+        Http::redirect("/roles/$id?who=found#tab-pipeline");
     }
 
     /** "Found in your database": add the ticked ones (or all that fit), or "not this one". */
@@ -421,17 +419,6 @@ final class RoleController extends Controller
         $n = $ids ? $routing->add($id, $ids, $uid) : 0;
         Http::flash($n ? 'ok' : 'info', $n ? "$n added to this position. Claude assesses the relevant ones in the next half-price batch (about ₹0.9 each)." : 'Tick the people to add first.');
         Http::redirect("/roles/$id#found");
-    }
-
-    public function addCandidate(int $id, int $cid): never
-    {
-        $this->role($id);
-        $this->findOr404('candidates', $cid);
-        $added = (new CandidateImporter($this->app))->attach($cid, $id, (int) Auth::user()['id'], 'database');
-        Audit::log('added_from_database', 'role', $id, ['candidate' => $cid]);
-        $reason = $added ? $this->db->col("SELECT stage_reason FROM applications WHERE candidate_id = ? AND role_id = ?", [$cid, $id]) : null;
-        Http::flash('ok', !$added ? 'Already on this role.' : ($reason ? "Added, but screened out straight away: $reason" : 'Added to the role and scored.'));
-        Http::redirect(Http::input('back') === 'matches' ? "/roles/$id/matches" : "/roles/$id");
     }
 
     /** Suggests requirements from a pasted JD, using only the skills dictionary. */

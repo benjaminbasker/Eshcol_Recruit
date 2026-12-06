@@ -25,7 +25,6 @@ final class AiReadingController extends Controller
             'batch' => $this->app->setting('fit_batch', '0') === '1',
             'limit' => $ai->limit(),
             'used' => $ai->usedThisMonth(),
-            'cost' => $ai->costThisMonth(),
             'counts' => $ai->counts(),
             'waiting' => $ai->waitingForApproval(),
             'names' => $ai->nameChecks(),

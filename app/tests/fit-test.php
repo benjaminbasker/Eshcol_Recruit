@@ -157,23 +157,6 @@ $h0 = count($h);
 $check("re-scoring works it out again from Claude's stored answers, without asking Claude [$rn, $rch changed]", (int) $db->col('SELECT score FROM fit_assessments WHERE id = ?', [$id]) === 86
     && $db->col('SELECT band FROM fit_assessments WHERE id = ?', [$id]) === 'Strong' && count($h) === $h0 && $rch >= 1);
 
-echo "\nReady to shortlist\n";
-$db->update('roles', ['ctc_max_lpa' => 4.2, 'notice_max_days' => 30], $roleId);
-$db->run("UPDATE candidates SET ctc_min_lpa = 3.8, notice_days = 15, location = 'Pune' WHERE id = ?", [$acc['candidate_id']]);
-$rl = $fa->readyList($roleId);
-$mine = fn (array $list) => array_values(array_filter($list, fn ($r) => (int) $r['candidate_id'] === (int) $acc['candidate_id']))[0] ?? null;
-$r0 = $mine($rl['ready']);
-$check('Strong on the CV, lowest salary 3.8 within 4.2, 15 days within 30, lives in Pune: ready to shortlist',
-    $r0 && $r0['checks']['salary'][0] === 'ok' && $r0['checks']['notice'][0] === 'ok' && $r0['checks']['place'][0] === 'ok');
-$db->run('UPDATE candidates SET ctc_min_lpa = 5 WHERE id = ?', [$acc['candidate_id']]);
-$r1 = $mine($fa->readyList($roleId)['check']);
-$check('lowest salary 5 against a 4.2 budget: "one thing to check", with the reason', $r1 && $r1['checks']['salary'] === ['no', 'lowest ' . lpa(5) . ' (budget ' . lpa(4.2) . ')']);
-$db->run('UPDATE candidates SET ctc_min_lpa = NULL, ctc_expected_lpa = NULL, notice_days = NULL WHERE id = ?', [$acc['candidate_id']]);
-$check('Strong, salary and notice not given yet: waiting for their details (not lost among the rest)', (bool) $mine($fa->readyList($roleId)['waiting']));
-$db->run('UPDATE candidates SET ctc_min_lpa = 5, notice_days = 60 WHERE id = ?', [$acc['candidate_id']]);
-$check('salary and notice both over the limit: the rest', (bool) $mine($fa->readyList($roleId)['rest']));
-$db->update('roles', ['ctc_max_lpa' => null, 'notice_max_days' => null], $roleId);
-
 echo "\nScoring rules\n";
 $reqs = $fit->requirements($roleId);
 $sc = fn (array $over) => FitAssessor::score($over + $reply, $reqs, $role, $l);

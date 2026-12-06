@@ -16,10 +16,8 @@ $batchOn = \Eshcol\Ats\App::get()->setting('fit_batch', '0') === '1';
 $notRel = array_filter($fit['notRelevant'], fn ($w) => $w !== '');
 $relevantNew = count(array_filter($fit['notRelevant'], fn ($w) => $w === ''));
 $bandTone = ['Strong' => 'yes', 'Possible' => 'sand', 'Weak' => 'no'];
-// proven / partly / related / not mentioned / contradicted (old words map across). Its own name: _ready.php, included
-// below, sets its own $mark, and sharing the name showed every requirement mark in the ranking as "?" (10-16 Nov 2026).
+// proven / partly / related / not mentioned / contradicted (old words map across).
 $verdictMark = \Eshcol\Ats\Services\FitAssessor::VERDICTS;
-$inr = fn (float $usd) => '₹' . number_format($usd * INR_PER_USD);
 $reqs = $fit['reqs'];
 $ladder = $fit['ladder'];
 // The same key details on every list (16 Nov 2026).
@@ -33,7 +31,7 @@ $exIds = !$extras ? [] : array_flip(array_map('intval', array_column(\Eshcol\Ats
     Claude then assesses each against the requirements below, quoting the CV, and the app scores the answers:
     <b>must-haves 40, relevant experience 30, seniority 10, qualification 10, stability and fit 10.</b> Commute, notice and salary are shown but not scored.
     <b>Strong</b> 75+, <b>Possible</b> 60–74, <b>Weak</b> below 60; a critical requirement not shown or contradicted makes it Weak. Each requirement is marked <b>proven</b> (full credit), <b>partly proven</b> or <b>related, check on the call</b> (half), <b>not mentioned</b> or <b>contradicted</b> (none), with the line from the CV. It only helps you sort: you decide.</p>
-  <p class="small muted" style="margin:0">This month: <?= (int) $fit['used'] ?> of <?= (int) $fit['limit'] ?> assessments · about <?= $inr($fit['cost']) ?></p>
+  <p class="small muted" style="margin:0">This month: <?= (int) $fit['used'] ?> of <?= (int) $fit['limit'] ?> assessments used.</p>
   <?php if (!$fit['on']): ?><p class="small" style="margin:10px 0 0;color:var(--red)"><b>Claude assessment is off</b>, or there is no Claude API key (Settings › AI analysis).</p><?php endif; ?>
   <div class="actions" style="margin-top:12px">
     <?php if ($waiting): ?>
@@ -54,8 +52,6 @@ $exIds = !$extras ? [] : array_flip(array_map('intval', array_column(\Eshcol\Ats
   <?php if ($waiting && $batchOn): ?><p class="small muted" style="margin:6px 0 0">Waiting ones go to Claude at half price within five minutes. "Assess now" gives results straight away, at the full price.</p><?php endif; ?>
   <p class="small" id="fit-progress" role="status" aria-live="polite"></p>
 </div>
-
-<?php include __DIR__ . '/_ready.php'; ?>
 
 <?php if ($done): ?>
 <div class="card">

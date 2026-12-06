@@ -177,7 +177,6 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
       <summary class="btn ghost" aria-label="More actions"><?= icon('more') ?></summary>
       <div class="menu-list">
         <?php if (!$isPool): ?><a href="/roles/<?= $role['id'] ?>/post"><?= icon('external') ?><div>Post this job<small>LinkedIn, Naukri and WhatsApp text</small></div></a><?php endif; ?>
-        <a href="/roles/<?= $role['id'] ?>/matches"><?= icon('search') ?><div>Find in your database<small>Everyone on file who fits</small></div></a>
         <?php if (!$isPool && ($user['role'] ?? '') === 'owner'): ?><a href="/roles/<?= $role['id'] ?>/email-all"><?= icon('mail') ?><div>Email everyone on this position<small>One personal email each, with files</small></div></a><?php endif; ?>
         <?php if (!$isPool): ?><a href="/roles/<?= $role['id'] ?>/questions"><?= icon('clipboard') ?><div>Screening questions</div></a><?php endif; ?>
         <form method="post" action="/roles/<?= $role['id'] ?>/rescore"><?= csrf() ?><button type="submit"><?= icon('sparkles') ?><div>Re-score everyone<small>After you change the must-haves</small></div></button></form>
@@ -193,7 +192,7 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
 </div>
 
 <?php if ($isPool): ?>
-  <div class="card sand"><b>Talent pool.</b> CVs land here by the position the candidate holds, when they applied for a role in a different field, fell outside its experience allowance, or arrived with no role and fit no open one. It isn't a client role and nobody is emailed. When a client asks for this position, create the role and use <i>Find in your database</i>.</div>
+  <div class="card sand"><b>Talent pool.</b> CVs land here by the position the candidate holds, when they applied for a role in a different field, fell outside its experience allowance, or arrived with no role and fit no open one. It isn't a client role and nobody is emailed. When a client asks for this position, create the role: Recruit adds the people who fit from your database by itself, every hour.</div>
 <?php endif; ?>
 
 <?php if (!$isPool):
@@ -245,11 +244,9 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
 
 <section class="tab-panel" id="tab-pipeline" data-panel="pipeline">
   <?php // One candidate table with tabs (17 Nov 2026): Responded, Yet to respond, Shortlisted, Found in database, Everyone.
-  $tabUrl = fn (string $w): string => '/roles/' . (int) $role['id'] . '?who=' . $w . '#tab-pipeline';
-  // The side panel shows beside the ranked lists (the board needs the full width).
-  $pipeAside = !$isPool && in_array($who, ['responded', 'waiting', 'short'], true); ?>
-  <div class="pipe-layout<?= $pipeAside ? ' with-aside' : '' ?>"><div class="pipe-main">
-  <?php if (!$isPool && !$pipeAside && ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner')): ?>
+  $tabUrl = fn (string $w): string => '/roles/' . (int) $role['id'] . '?who=' . $w . '#tab-pipeline'; ?>
+  <div class="pipe-layout"><div class="pipe-main">
+  <?php if (!$isPool && ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner')): ?>
     <p class="small" style="margin:0 0 8px;text-align:right"><a href="/roles/<?= (int) $role['id'] ?>/suitability"><?= icon('sparkles', 'sm') ?> Kind of work: does each CV match this job?</a> &nbsp;·&nbsp;
       <a href="/roles/<?= (int) $role['id'] ?>/screen"><?= icon('check', 'sm') ?> Screening rules: check who doesn't meet them</a></p>
   <?php endif; ?>
@@ -266,14 +263,15 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
     <?php include __DIR__ . '/_recruit_picks.php'; ?>
     <?php include __DIR__ . '/_shortlisted.php'; ?>
     <?php if (!$shortN && empty($picksN)): ?><div class="card empty">Nobody is shortlisted yet. Move someone to Shortlisted and they appear here, ready to send to the client.</div><?php endif; ?>
-  <?php elseif ($who === 'found'): ?>
+  <?php elseif ($who === 'found'): $sw = \Eshcol\Ats\Services\DatabaseSweep::last(\Eshcol\Ats\App::get(), (int) $role['id']); ?>
+    <p class="small" id="sweep"><b>Added from your database by Recruit</b> every hour, 7 am to 9 pm. <?= $sw ? 'Last run ' . e(nice_date($sw['at'], true)) . ': ' . ($sw['added'] ? count($sw['added']) . ' added (' . e(implode(', ', array_slice($sw['added'], 0, 8))) . (count($sw['added']) > 8 ? '…' : '') . ')' : 'nobody new') . '.' : 'Not run yet.' ?></p>
     <?php if (!empty($found) && ($found['fits'] || $found['elsewhere'])) { include __DIR__ . '/_found.php'; } else { echo '<div class="card empty">Nobody else on file fits this position\'s field, experience and location right now.</div>'; } ?>
   <?php elseif (!$apps && !$below && !$stageFilter): ?>
     <div class="card empty">
       <?= icon('users') ?>
       <h3>No candidates on this role yet</h3>
       <p>Upload the CVs you've received, or check who you already have on file.</p>
-      <p class="actions" style="justify-content:center"><a class="btn" href="/upload?role=<?= $role['id'] ?>"><?= icon('upload') ?>Upload CVs</a><a class="btn ghost" href="/roles/<?= $role['id'] ?>/matches"><?= icon('search') ?>Find in your database</a></p>
+      <p class="actions" style="justify-content:center"><a class="btn" href="/upload?role=<?= $role['id'] ?>"><?= icon('upload') ?>Upload CVs</a><?php if (!empty($found)): ?><a class="btn ghost" href="<?= $tabUrl('found') ?>"><?= icon('search') ?>Found in your database</a><?php endif; ?></p>
     </div>
   <?php else: ?>
     <?php if (!$who): // Stage tabs with the numbers (16 Nov 2026): every stage, so you can see exactly where everyone is; a click lists them. ?>
@@ -393,31 +391,6 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
     <?php endif; ?>
   <?php endif; ?>
   </div>
-  <?php if ($pipeAside): // The side panel from the new design (20 Nov 2026): the best matches at a glance, and what to do next.
-    $topThree = array_slice($likely, 0, 3);
-    $pct = $total ? (int) round(count($likely) * 100 / $total) : 0; ?>
-  <aside class="insights" aria-label="At a glance">
-    <p class="ins-head"><?= icon('sparkles', 'sm') ?>At a glance</p>
-    <h3><?= $likely ? count($likely) . ' strong or possible match' . (count($likely) === 1 ? '' : 'es') : 'No strong matches yet' ?></h3>
-    <p><?= $likely ? 'Start with the strongest and keep the conversation going.' : 'Upload more CVs, or look in your database for people who fit.' ?></p>
-    <?php if ($topThree): ?>
-      <div class="match-stack">
-        <?php foreach ($topThree as $tp): $tn = $tp['full_name'] ?: 'Name not found'; ?><a class="avatar sm" style="--h:<?= avatar_hue($tn) ?>" href="/candidates/<?= (int) $tp['candidate_id'] ?>?role=<?= (int) $role['id'] ?>" title="<?= e($tn) ?>, Claude <?= (int) $fitRows[(int) $tp['id']]['score'] ?>"><?= e(initials($tn)) ?></a><?php endforeach; ?>
-        <?php if (count($likely) > 3): ?><b>+<?= count($likely) - 3 ?></b><?php endif; ?>
-      </div>
-    <?php endif; ?>
-    <hr>
-    <div class="ins-row"><b>Candidate fit</b><span><?= count($likely) ?> of <?= number_format($total) ?></span></div>
-    <div class="ins-track"><i style="width:<?= $pct ?>%"></i></div>
-    <p class="small muted" style="margin:6px 0 0">Strong or possible, still to decide</p>
-    <div class="ins-row" style="margin-top:14px"><b>Replies</b><span><?= count($responded) ?> responded · <?= count($waitingList) ?> waiting</span></div>
-    <?php if ($likely): ?><a class="btn ins-btn" href="/candidates/<?= (int) $likely[0]['candidate_id'] ?>?role=<?= (int) $role['id'] ?>">Open the best match</a><?php endif; ?>
-    <?php if ($shortN && \Eshcol\Ats\Services\Engagement::of($role) !== 'inhouse'): ?><a class="btn ghost ins-btn" href="/roles/<?= (int) $role['id'] ?>/shortlist/new"><?= icon('send', 'sm') ?>Send <?= $shortN ?> shortlisted</a><?php endif; ?>
-    <?php if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner'): ?>
-      <div class="ins-foot"><?= icon('check', 'sm') ?><div><b>Screening rules</b><p>Check who doesn't meet this position's rules.</p><a href="/roles/<?= (int) $role['id'] ?>/screen">View screening rules</a></div></div>
-    <?php endif; ?>
-  </aside>
-  <?php endif; ?>
   </div>
 </section>
 
