@@ -85,10 +85,14 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
       <?php endif; ?>
     </header>
     <div class="page" id="content" tabindex="-1">
+      <?php // The Settings sidebar around every settings page (6 Dec 2026), for owners.
+      $settingsRail = $isOwner && (str_starts_with($path, '/settings') || in_array($path, ['/account', '/connector'], true));
+      if ($settingsRail): ?><div class="settings-layout"><?php include __DIR__ . '/../settings/_rail.php'; ?><div class="settings-main"><?php endif; ?>
       <?php foreach ($flashes as [$type, $msg]): ?>
         <div class="flash <?= e($type) ?>" role="status"><?= icon($type === 'error' ? 'alert' : ($type === 'ok' ? 'check' : 'bell'), 'sm') ?><div><?= e($msg) ?></div></div>
       <?php endforeach; ?>
       <?= $content ?>
+      <?php if ($settingsRail): ?></div></div><?php endif; ?>
     </div>
   </main>
 </div>

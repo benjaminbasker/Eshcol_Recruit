@@ -15,9 +15,24 @@ use Eshcol\Ats\Services\Retention;
 
 final class SettingsController extends Controller
 {
+    /**
+     * The areas of the settings page (Benjamin, 6 Dec 2026: "very cluttered"; the sidebar design). Each has its own
+     * address, /settings/<area>; the sidebar (views/settings/_rail.php) also lists the pages that have their own controller.
+     */
+    public const AREAS = ['stages', 'routing', 'dictionary', 'email', 'email-delivery', 'inbox', 'ai', 'users', 'retention', 'system'];
+
+    /** The area an address asks for: "/settings/email" -> "email"; "/settings" -> "stages". Pure. */
+    public static function areaOf(string $path): string
+    {
+        $a = trim(substr(rtrim($path, '/'), strlen('/settings')), '/');
+        return in_array($a, self::AREAS, true) ? $a : 'stages';
+    }
+
     public function index(): never
     {
         Auth::requireOwner();
+        $section = self::areaOf((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/settings'), PHP_URL_PATH));
+        $need = fn (string ...$areas) => in_array($section, $areas, true);
         $q = trim((string) ($_GET['q'] ?? ''));
         $area = trim((string) ($_GET['area'] ?? ''));
         $where = [];
@@ -34,39 +49,41 @@ final class SettingsController extends Controller
         if ($q === '' && $area === '') {
             $where[] = "(source IS NULL OR source <> 'onet')";
         }
-        $dict = $this->db->all('SELECT canonical, category, MAX(area) AS area, GROUP_CONCAT(term ORDER BY term SEPARATOR \', \') AS terms FROM skills_dictionary'
-            . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' GROUP BY canonical, category ORDER BY category, MAX(area), canonical', $args);
-        $areas = array_column($this->db->all('SELECT area, COUNT(DISTINCT canonical) n FROM skills_dictionary WHERE area IS NOT NULL GROUP BY area ORDER BY area'), 'n', 'area');
+        $dict = $need('dictionary') ? $this->db->all('SELECT canonical, category, MAX(area) AS area, GROUP_CONCAT(term ORDER BY term SEPARATOR \', \') AS terms FROM skills_dictionary'
+            . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' GROUP BY canonical, category ORDER BY category, MAX(area), canonical', $args) : [];
+        $areas = $need('dictionary') ? array_column($this->db->all('SELECT area, COUNT(DISTINCT canonical) n FROM skills_dictionary WHERE area IS NOT NULL GROUP BY area ORDER BY area'), 'n', 'area') : [];
+        $pendingNow = (new Migrator($this->app))->pending();
         $this->view('settings/index', [
             'title' => 'Settings',
-            'stages' => $this->db->all('SELECT s.*, (SELECT COUNT(*) FROM applications a WHERE a.stage_id = s.id) AS used FROM stages s ORDER BY sort'),
+            'section' => $section,
+            'stages' => !$need('stages') ? [] : $this->db->all('SELECT s.*, (SELECT COUNT(*) FROM applications a WHERE a.stage_id = s.id) AS used FROM stages s ORDER BY sort'),
             'dict' => $dict,
-            'onet' => ['titles' => (int) $this->db->col("SELECT COUNT(*) FROM skills_dictionary WHERE source = 'onet' AND category = 'designation'"),
+            'onet' => !$need('dictionary') ? ['titles' => 0, 'software' => 0] : ['titles' => (int) $this->db->col("SELECT COUNT(*) FROM skills_dictionary WHERE source = 'onet' AND category = 'designation'"),
                 'software' => (int) $this->db->col("SELECT COUNT(*) FROM skills_dictionary WHERE source = 'onet' AND category = 'skill'")],
-            'newWords' => (int) $this->db->col("SELECT COUNT(*) FROM dictionary_suggestions WHERE status = 'new' AND origin = 'cv'"),
+            'newWords' => !$need('dictionary') ? 0 : (int) $this->db->col("SELECT COUNT(*) FROM dictionary_suggestions WHERE status = 'new' AND origin = 'cv'"),
             'q' => $q,
             'area' => $area,
             'areas' => $areas,
-            'users' => $this->db->all('SELECT id, name, email, role, totp_enabled, is_active, last_login_at FROM users ORDER BY is_active DESC, role, name'),
-            'roleAccess' => (new Migrator($this->app))->pending() ? [] : array_reduce($this->db->all('SELECT user_id, role_id FROM role_access'), function ($c, $r) { $c[(int) $r['user_id']][] = (int) $r['role_id']; return $c; }, []),
-            'assignable' => $this->db->all("SELECT r.id, r.title, r.code, r.status, cl.name AS client FROM roles r JOIN clients cl ON cl.id = r.client_id WHERE r.is_pool = 0 AND r.status IN ('open','on_hold','draft') ORDER BY cl.name, r.title"),
+            'users' => !$need('users') ? [] : $this->db->all('SELECT id, name, email, role, totp_enabled, is_active, last_login_at FROM users ORDER BY is_active DESC, role, name'),
+            'roleAccess' => !$need('users') || $pendingNow ? [] : array_reduce($this->db->all('SELECT user_id, role_id FROM role_access'), function ($c, $r) { $c[(int) $r['user_id']][] = (int) $r['role_id']; return $c; }, []),
+            'assignable' => !$need('users') ? [] : $this->db->all("SELECT r.id, r.title, r.code, r.status, cl.name AS client FROM roles r JOIN clients cl ON cl.id = r.client_id WHERE r.is_pool = 0 AND r.status IN ('open','on_hold','draft') ORDER BY cl.name, r.title"),
             'newPassword' => $_SESSION['new_password'] ?? null,
             'retentionMonths' => (new Retention($this->app))->months(),
-            'due' => (new Retention($this->app))->due(200),
-            'pending' => (new Migrator($this->app))->pending(),
+            'due' => $need('retention') ? (new Retention($this->app))->due(200) : [],
+            'pending' => $pendingNow,
             'cron' => $this->app->setting('cron_heartbeat'),
             // 14 Nov 2026: scheduled jobs (B8), bounces (B1) and consent (B2), once update 037 is applied.
-            'jobs' => (new Migrator($this->app))->pending() ? null : ['tasks' => (new \Eshcol\Ats\Services\JobsHealth($this->app))->tasks(), 'queues' => (new \Eshcol\Ats\Services\JobsHealth($this->app))->queues()],
-            'emailHealth' => (new Migrator($this->app))->pending() ? null : (new \Eshcol\Ats\Services\EmailHealth($this->app))->summary() + ['url' => (new \Eshcol\Ats\Services\EmailHealth($this->app))->webhookUrl()],
-            'consent' => (new Migrator($this->app))->pending() ? null : (new \Eshcol\Ats\Services\Consents($this->app))->summary(),
+            'jobs' => $pendingNow || !$need('system') ? null : ['tasks' => (new \Eshcol\Ats\Services\JobsHealth($this->app))->tasks(), 'queues' => (new \Eshcol\Ats\Services\JobsHealth($this->app))->queues()],
+            'emailHealth' => $pendingNow || !$need('email-delivery') ? null : (new \Eshcol\Ats\Services\EmailHealth($this->app))->summary() + ['url' => (new \Eshcol\Ats\Services\EmailHealth($this->app))->webhookUrl()],
+            'consent' => $pendingNow || !$need('retention') ? null : (new \Eshcol\Ats\Services\Consents($this->app))->summary(),
             'backupLast' => $this->app->setting('backup_last_ok'),
             'backupRemote' => Backup::remote($this->app) !== null,
             'offsite' => (function () { $s = json_decode((string) Secrets::get($this->app, 'backup_r2'), true); return is_array($s) ? ['account_id' => $s['account_id'], 'bucket' => $s['bucket'], 'access_key' => substr($s['access_key'], 0, 6) . '…'] : null; })(),
-            'cvSynced' => (int) $this->db->col('SELECT COUNT(*) FROM cv_files WHERE backed_up_at IS NOT NULL'),
-            'cvTotal' => (int) $this->db->col('SELECT COUNT(*) FROM cv_files'),
+            'cvSynced' => !$need('system') ? 0 : (int) $this->db->col('SELECT COUNT(*) FROM cv_files WHERE backed_up_at IS NOT NULL'),
+            'cvTotal' => !$need('system') ? 0 : (int) $this->db->col('SELECT COUNT(*) FROM cv_files'),
             'filesSynced' => count((array) json_decode((string) $this->app->setting('backup_files_sent'), true)),
-            'inbox' => MailIntakeController::viewData($this->app),
-            'ai' => AiController::viewData($this->app),
+            'inbox' => $need('inbox') ? MailIntakeController::viewData($this->app) : null,
+            'ai' => $need('ai') ? AiController::viewData($this->app) : null,
             'routingEnabled' => $this->app->setting('routing_enabled', '1') === '1',
             'autoSort' => $this->app->setting('auto_sort_unassigned', '1') === '1',
             'pools' => $this->app->setting('talent_pools_enabled', '1') === '1',
@@ -98,13 +115,13 @@ final class SettingsController extends Controller
         $m = (int) ($_POST['months'] ?? 24);
         if ($m < 6 || $m > 120) {
             Http::flash('error', 'Choose between 6 and 120 months.');
-            Http::redirect('/settings#retention');
+            Http::redirect('/settings/retention');
         }
         $this->db->run('INSERT INTO settings (k, v) VALUES (\'retention_months\', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [(string) $m]);
         $n = (new Retention($this->app))->recalculateAll();
         Audit::log('retention_changed', null, null, ['months' => $m]);
         Http::flash('ok', "Retention set to $m months, counted from each candidate's last contact. $n dates recalculated. Make sure your privacy policy and acknowledgement email say the same.");
-        Http::redirect('/settings#retention');
+        Http::redirect('/settings/retention');
     }
 
     public function retentionAction(): never
@@ -116,7 +133,7 @@ final class SettingsController extends Controller
         $ids = array_values(array_intersect($ids, $dueIds));
         if (!$ids) {
             Http::flash('info', 'Nothing selected.');
-            Http::redirect('/settings#retention');
+            Http::redirect('/settings/retention');
         }
         if (($_POST['do'] ?? '') === 'extend') {
             $reason = $this->str('reason', 255) ?: 'Kept on review';
@@ -130,7 +147,7 @@ final class SettingsController extends Controller
             }
             Http::flash('ok', count($ids) . ' deleted permanently, with their CV files.');
         }
-        Http::redirect('/settings#retention');
+        Http::redirect('/settings/retention');
     }
 
     public function saveRouting(): never
@@ -147,7 +164,7 @@ final class SettingsController extends Controller
         }
         Audit::log('routing_settings_changed');
         Http::flash('ok', 'Routing settings saved.');
-        Http::redirect('/settings#routing');
+        Http::redirect('/settings/routing');
     }
 
     public function saveEmail(): never
@@ -157,18 +174,18 @@ final class SettingsController extends Controller
         $from = mb_strtolower(trim((string) ($_POST['mail_from_email'] ?? '')));
         if (!filter_var($from, FILTER_VALIDATE_EMAIL) || !str_ends_with($from, '@eshcolglobal.com')) {
             Http::flash('error', 'The sending address must be an @eshcolglobal.com address (your domain is the one set up in Brevo).');
-            Http::redirect('/settings#email');
+            Http::redirect('/settings/email');
         }
         // Clients and colleges from your own address (6 Dec 2026): blank = everything from the main address, as before.
         $clientFrom = mb_strtolower(trim((string) ($_POST['client_from_email'] ?? '')));
         if ($clientFrom !== '' && (!filter_var($clientFrom, FILTER_VALIDATE_EMAIL) || !str_ends_with($clientFrom, '@eshcolglobal.com'))) {
             Http::flash('error', 'The address for clients and colleges must be an @eshcolglobal.com address. Nothing was changed.');
-            Http::redirect('/settings#email');
+            Http::redirect('/settings/email');
         }
         $key = trim((string) ($_POST['brevo_api_key'] ?? ''));
         if ($key !== '' && !preg_match('/^xkeysib-[A-Za-z0-9\-]{20,}$/', $key)) {
             Http::flash('error', 'That does not look like a Brevo API key (they start with "xkeysib-"). Nothing was changed.');
-            Http::redirect('/settings#email');
+            Http::redirect('/settings/email');
         }
         $own = [];
         foreach (preg_split('/[\s,;]+/', mb_strtolower((string) ($_POST['mail_own_addresses'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) as $a) {
@@ -199,7 +216,7 @@ final class SettingsController extends Controller
         }
         $set('mail_live', $wantLive ? '1' : '0');
         Audit::log('email_settings_changed', null, null, ['live' => $wantLive]);
-        Http::redirect('/settings#email');
+        Http::redirect('/settings/email');
     }
 
     /** Sends a sample thank-you email to you, straight away, to check how it looks and that sending works. */
@@ -215,7 +232,7 @@ final class SettingsController extends Controller
         Http::flash($ok ? 'ok' : 'error', $ok
             ? ($m->live() ? "Test email sent to {$u['email']}. Check your inbox (and spam folder) in a minute." : 'Test mode: the email was written to the server, not sent. You can see it under Emails › Sent.')
             : 'Sending failed: ' . $row['last_error']);
-        Http::redirect('/settings#email');
+        Http::redirect('/settings/email');
     }
 
     /** Sends this week's summary to you now, to see what Monday's will look like. */
@@ -228,7 +245,7 @@ final class SettingsController extends Controller
         $ok = $m->sendRow($row);
         Http::flash($ok ? 'ok' : 'error', $ok ? ($m->live() ? "This week's summary was sent to {$u['email']}." : "Test mode: the summary was written to the server, not sent. You can read it under Emails › Sent.")
             : 'Sending failed: ' . $this->db->col('SELECT last_error FROM email_queue WHERE id = ?', [$row['id']]));
-        Http::redirect('/settings#email');
+        Http::redirect('/settings/email');
     }
 
     /** Saves the Cloudflare R2 details, but only after a test file has been written and removed with them. */
@@ -239,7 +256,7 @@ final class SettingsController extends Controller
             Secrets::forget($this->app, 'backup_r2');
             Audit::log('offsite_backup_removed');
             Http::flash('info', 'Off-site backup details removed. Backups stay on the server only.');
-            Http::redirect('/settings#system');
+            Http::redirect('/settings/system');
         }
         $old = json_decode((string) Secrets::get($this->app, 'backup_r2'), true) ?: [];
         $acct = strtolower(trim((string) ($_POST['account_id'] ?? '')));
@@ -271,12 +288,12 @@ final class SettingsController extends Controller
         }
         if ($error) {
             Http::flash('error', $error);
-            Http::redirect('/settings#system');
+            Http::redirect('/settings/system');
         }
         Secrets::put($this->app, 'backup_r2', json_encode(['account_id' => $acct, 'bucket' => $bucket, 'access_key' => $access, 'secret_key' => $secret]));
         Audit::log('offsite_backup_saved', null, null, ['bucket' => $bucket]);
         Http::flash('ok', 'Connected to Cloudflare R2: a test file was written and removed. Click "Back up now" to send the first backup.');
-        Http::redirect('/settings#system');
+        Http::redirect('/settings/system');
     }
 
     /** Runs a backup straight away (and copies CVs off-site), instead of waiting for 2 am. */
@@ -295,7 +312,7 @@ final class SettingsController extends Controller
         } catch (\Throwable $e) {
             Http::flash('error', 'Backup failed: ' . mb_substr($e->getMessage(), 0, 240));
         }
-        Http::redirect('/settings#system');
+        Http::redirect('/settings/system');
     }
 
     /** Re-reads every CV with the current reader, filling only what is missing. */
@@ -315,7 +332,7 @@ final class SettingsController extends Controller
         }
         Http::flash('ok', "Re-read {$r['candidates']} CVs. " . ($bits ? 'Filled in: ' . implode(', ', $bits) . '. ' : 'Nothing was missing that the CVs could tell us. ')
             . ($r['skills'] ? "{$r['skills']} more skills recognised. " : '') . 'Every role they are on has been re-scored. Nothing you or the candidates entered was changed.');
-        Http::redirect('/settings#system');
+        Http::redirect('/settings/system');
     }
 
     public function migrate(): never
@@ -331,14 +348,14 @@ final class SettingsController extends Controller
                 Http::flash('error', 'Nothing applied: the safety copy of the database could not be made (' . mb_strimwidth($e->getMessage(), 0, 160, '…')
                     . '). Try again in a minute, or press "Apply without a copy" if the nightly backup is recent.');
                 $_SESSION['offer_without_copy'] = true;
-                Http::redirect('/settings#system');
+                Http::redirect('/settings/system');
             }
         }
         unset($_SESSION['offer_without_copy']);
         $applied = (new Migrator($this->app))->run();
         Audit::log('migrations_applied', null, null, ['versions' => $applied, 'copy' => $copy]);
         Http::flash('ok', $applied ? 'Applied ' . count($applied) . ' update(s): ' . implode(', ', $applied) . '.' . ($copy ? ' A copy of the database was saved first.' : '') : 'Already up to date.');
-        Http::redirect('/settings#system');
+        Http::redirect('/settings/system');
     }
 
     public function saveStages(): never
@@ -362,7 +379,7 @@ final class SettingsController extends Controller
         }
         Audit::log('stages_updated');
         Http::flash('ok', 'Stages saved.');
-        Http::redirect('/settings#stages');
+        Http::redirect('/settings/stages');
     }
 
     public function addSkill(): never
@@ -397,19 +414,19 @@ final class SettingsController extends Controller
         $role = in_array($_POST['role'] ?? '', ['owner', 'contractor'], true) ? $_POST['role'] : 'recruiter';
         if ($role === 'contractor' && !array_filter((array) ($_POST['positions'] ?? []))) {
             Http::flash('error', 'Tick the position(s) the contractor will work on.');
-            Http::redirect('/settings#users');
+            Http::redirect('/settings/users');
         }
         if (!$name || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             Http::flash('error', 'Give a name and a valid email address.');
-            Http::redirect('/settings#users');
+            Http::redirect('/settings/users');
         }
         if (!Mailer::deliverable($email)) {
             Http::flash('error', 'The domain of ' . $email . ' can\'t receive email. Check it for a typo.');
-            Http::redirect('/settings#users');
+            Http::redirect('/settings/users');
         }
         if ($this->db->col('SELECT id FROM users WHERE email = ?', [$email])) {
             Http::flash('error', 'Someone already uses that email address.');
-            Http::redirect('/settings#users');
+            Http::redirect('/settings/users');
         }
         $pass = rtrim(strtr(base64_encode(random_bytes(15)), '+/', '-_'), '=');
         $id = $this->db->insert('users', ['name' => $name, 'email' => $email, 'role' => $role, 'password_hash' => password_hash($pass, PASSWORD_ARGON2ID)]);
@@ -418,7 +435,7 @@ final class SettingsController extends Controller
             \Eshcol\Ats\Access::assign($id, (array) $_POST['positions'], (int) Auth::user()['id']);
         }
         $_SESSION['new_password'] = ['email' => $email, 'pass' => $pass];
-        Http::redirect('/settings#users');
+        Http::redirect('/settings/users');
     }
 
     /** A contractor's positions (B6, 14 Nov 2026). */
@@ -431,7 +448,7 @@ final class SettingsController extends Controller
         }
         \Eshcol\Ats\Access::assign($id, (array) ($_POST['positions'] ?? []), (int) $me['id']);
         Http::flash('ok', $u['name'] . '\x27s positions are saved.');
-        Http::redirect('/settings#users');
+        Http::redirect('/settings/users');
     }
 
     /** Switches an account off (they can no longer sign in; their history stays) or on again. Never your own. */
@@ -450,14 +467,14 @@ final class SettingsController extends Controller
         }
         Audit::log($on ? 'user_activated' : 'user_deactivated', 'user', $id);
         Http::flash('ok', $u['name'] . ($on ? ' can sign in again.' : ' can no longer sign in, and any sign-in of theirs has ended. Their history stays.'));
-        Http::redirect('/settings#users');
+        Http::redirect('/settings/users');
     }
 
     public function dismissPassword(): never
     {
         Auth::requireOwner();
         unset($_SESSION['new_password']);
-        Http::redirect('/settings#users');
+        Http::redirect('/settings/users');
     }
 
     public function account(): never

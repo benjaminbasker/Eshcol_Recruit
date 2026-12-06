@@ -53,7 +53,7 @@ final class DashboardController extends Controller
             }
             $bk = $this->app->setting('backup_last_ok');
             if (!$this->app->isLocal() && (!$bk || strtotime($bk) < time() - 2 * 86400)) {
-                $alerts[] = ['error', 'No successful backup in the last two days. See <a href="/settings#system">Settings › System</a>.'];
+                $alerts[] = ['error', 'No successful backup in the last two days. See <a href="/settings/system">Settings › System</a>.'];
             }
             if ($ba = (new \Eshcol\Ats\Services\FitAssessor($this->app))->batchAlert()) {
                 $alerts[] = ['error', "Claude has not taken the half-price batch since " . e(nice_date($ba[0], true)) . ": {$ba[2]} candidate(s) wait for Claude's assessment. "
@@ -69,11 +69,11 @@ final class DashboardController extends Controller
             // Scheduled jobs that failed twice in a row (B8, 14 Nov 2026).
             if (!(new \Eshcol\Ats\Services\Migrator($this->app))->pending()) {
                 foreach ((new \Eshcol\Ats\Services\JobsHealth($this->app))->failing() as $t) {
-                    $alerts[] = ['error', '<b>' . e($t['name']) . '</b> failed ' . (int) $t['failing'] . ' times in a row: ' . e(mb_strimwidth((string) $t['last']['message'], 0, 160, '…')) . ' <a href="/settings#jobs">See the jobs</a>.'];
+                    $alerts[] = ['error', '<b>' . e($t['name']) . '</b> failed ' . (int) $t['failing'] . ' times in a row: ' . e(mb_strimwidth((string) $t['last']['message'], 0, 160, '…')) . ' <a href="/settings/system#jobs">See the jobs</a>.'];
                 }
                 $rate = (new \Eshcol\Ats\Services\EmailHealth($this->app))->summary()['bounce_rate'];
                 if ($rate !== null && $rate >= 5) {
-                    $alerts[] = ['error', "Emails bounced at <b>$rate%</b> in the last 30 days. Above about 5% Brevo may stop your sending. <a href=\"/settings#bounces\">See the bounces</a>."];
+                    $alerts[] = ['error', "Emails bounced at <b>$rate%</b> in the last 30 days. Above about 5% Brevo may stop your sending. <a href=\"/settings/email-delivery\">See the bounces</a>."];
                 }
             }
             // The client portal (13 Nov 2026): positions clients asked for, waiting as drafts.
@@ -122,7 +122,7 @@ final class DashboardController extends Controller
                 }
             }
             if ($pending = (new \Eshcol\Ats\Services\Migrator($this->app))->pending()) {
-                $alerts[] = ['info', count($pending) . ' app update' . (count($pending) > 1 ? 's are' : ' is') . ' ready to apply. <a href="/settings#system">Apply now</a>.'];
+                $alerts[] = ['info', count($pending) . ' app update' . (count($pending) > 1 ? 's are' : ' is') . ' ready to apply. <a href="/settings/system">Apply now</a>.'];
             }
         }
         if (!(new \Eshcol\Ats\Services\Migrator($this->app))->pending()) {
@@ -159,12 +159,12 @@ final class DashboardController extends Controller
         if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner') {
             if ($p = $mailer->keyProblem()) {
                 $waiting = (int) $this->db->col("SELECT COUNT(*) FROM email_queue WHERE status = 'pending'");
-                $alerts[] = ['error', 'Emails are paused: Brevo refused the API key (' . e($p[1]) . "). $waiting waiting, nothing lost. In Brevo, create a new API key (Settings › SMTP &amp; API › API keys &amp; MCP, Transactional email: All) and paste it into <a href=\"/settings#email\">Settings › Email</a>. If Brevo mentions an IP address, add 162.0.217.16 under Brevo › Security › Authorized IPs instead."];
+                $alerts[] = ['error', 'Emails are paused: Brevo refused the API key (' . e($p[1]) . "). $waiting waiting, nothing lost. In Brevo, create a new API key (Settings › SMTP &amp; API › API keys &amp; MCP, Transactional email: All) and paste it into <a href=\"/settings/email\">Settings › Email</a>. If Brevo mentions an IP address, add 162.0.217.16 under Brevo › Security › Authorized IPs instead."];
             }
             $lastOk = $this->app->setting('mail_last_brevo_ok');
             if ($mailer->live() && $lastOk && strtotime($lastOk) < time() - 75 * 86400) {
                 $days = (int) floor((time() - strtotime($lastOk)) / 86400);
-                $alerts[] = ['info', "No email has gone through Brevo for $days days. Brevo switches off API keys after 90 days unused, so <a href=\"/settings#email\">send a test email</a> to keep the key alive."];
+                $alerts[] = ['info', "No email has gone through Brevo for $days days. Brevo switches off API keys after 90 days unused, so <a href=\"/settings/email\">send a test email</a> to keep the key alive."];
             }
             $failed = (int) $this->db->col("SELECT COUNT(*) FROM email_queue WHERE status = 'failed' AND created_at >= NOW() - INTERVAL 7 DAY");
             if ($failed) {
@@ -179,7 +179,7 @@ final class DashboardController extends Controller
         }
         if (!$this->app->isLocal() && !$mailer->live() && (\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner'
             && $this->db->col("SELECT 1 FROM email_queue WHERE kind <> 'test' LIMIT 1")) {
-            $alerts[] = ['info', 'Emails are in <b>test mode</b>: they are written to the server, not sent. Switch them on in <a href="/settings#email">Settings › Email</a> when you are ready.'];
+            $alerts[] = ['info', 'Emails are in <b>test mode</b>: they are written to the server, not sent. Switch them on in <a href="/settings/email">Settings › Email</a> when you are ready.'];
         }
         $ai = new \Eshcol\Ats\Services\AiReading($this->app);
         $scanAlerts = \Eshcol\Ats\Services\AiReading::scanAlerts($stats['needs_text'], (int) $this->db->col("SELECT COUNT(*) FROM cv_ai_reads WHERE status = 'pending'"),

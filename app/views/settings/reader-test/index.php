@@ -1,4 +1,4 @@
-<div class="page-head"><div><p class="eyebrow"><a href="/settings#ai">Settings</a> › Reader test</p><h1>Which reader gets CV details right?</h1></div></div>
+<div class="page-head"><div><p class="eyebrow"><a href="/settings/ai">Settings</a> › Reader test</p><h1>Which reader gets CV details right?</h1></div></div>
 <section class="card" style="max-width:820px">
   <p>This runs three readers on the same CVs already in the app, side by side, and scores each one:</p>
   <ul class="small">
@@ -9,7 +9,7 @@
   <p class="small">The CVs are picked hardest first: scans, experience flagged "Check", CVs with details missing, then 10 that looked complete.
     Where the readers agree, the answer is filled in for you; where they disagree, you open the CV and decide. Only checked CVs are scored.</p>
   <p class="small"><b>Nothing changes</b> for any candidate: the test only records what each reader found. Spending stops at US$<?= number_format(\Eshcol\Ats\Services\ReaderTest::BUDGET_USD, 2) ?> per test whatever happens.</p>
-  <?php if (!$hasKey): ?><div class="flash error">Add the Claude API key in <a href="/settings#ai">Settings › AI analysis</a> first.</div><?php endif; ?>
+  <?php if (!$hasKey): ?><div class="flash error">Add the Claude API key in <a href="/settings/ai">Settings › AI analysis</a> first.</div><?php endif; ?>
   <form method="post" action="/settings/reader-test" class="actions"><?= csrf() ?>
     <label class="small" style="font-weight:normal">CVs <input type="number" name="max" value="50" min="5" max="80" style="width:80px"></label>
     <button class="btn" type="submit">Create a test</button>

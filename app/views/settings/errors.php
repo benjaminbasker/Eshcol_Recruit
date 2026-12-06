@@ -2,7 +2,7 @@
 <div class="page-head">
   <div><p class="eyebrow">Settings › System</p><h1>Recent errors</h1>
     <p class="muted">The last errors the server recorded, newest first. When a page says "Something went wrong. Reference abc123", the same reference is here. Read-only.</p></div>
-  <div class="actions"><a class="btn ghost" href="/settings#system">Back to Settings</a></div>
+  <div class="actions"><a class="btn ghost" href="/settings/system">Back to Settings</a></div>
 </div>
 <div class="card" id="text-encoding" style="margin-bottom:12px"><p style="margin:0"><b>Text encoding:</b> <?php if (!$latin): ?>every text column stores any language and symbol (utf8mb4).<?php else: ?><?= count($latin) ?> column<?= count($latin) === 1 ? '' : 's' ?> still use an older encoding, which cannot hold symbols such as ₹ or Tamil letters:<?php endif; ?></p>
   <?php if ($latin): ?><p class="small" style="margin:6px 0 0"><?= e(implode(', ', array_map(fn ($x) => $x['t'] . '.' . $x['c'] . ' (' . $x['k'] . ')', $latin))) ?></p><?php endif; ?></div>

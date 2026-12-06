@@ -2,7 +2,7 @@
 /** @var array $words @var array $canonicals @var array $areas */
 $kinds = \Eshcol\Ats\Services\NewTerms::KINDS;
 ?>
-<div class="page-head"><div><p class="eyebrow"><a href="/settings#dictionary">Settings</a> › Skills dictionary</p><h1>New words from CVs</h1>
+<div class="page-head"><div><p class="eyebrow"><a href="/settings/dictionary">Settings</a> › Skills dictionary</p><h1>New words from CVs</h1>
   <p class="muted">Job titles and software that Claude read in CVs but the dictionary doesn't know yet, most-mentioned first. Add the useful ones and the free check, search and talent pools recognise them from then on. Ignore the rest: they won't come back.</p></div></div>
 
 <datalist id="nw-titles"><?php foreach ($canonicals as $c): if ($c['category'] === 'designation'): ?><option value="<?= e($c['canonical']) ?>"><?php endif; endforeach; ?></datalist>

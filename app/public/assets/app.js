@@ -531,3 +531,44 @@ document.addEventListener('keydown', function (ev) {
     if (b) { b.click(); }
   }
 });
+
+// Settings (6 Dec 2026): each area has its own address; an old link to "/settings#email" opens "/settings/email".
+// "Find a setting" in the sidebar filters the list as you type.
+(function () {
+  var old = { stages: 'stages', users: 'users', retention: 'retention', system: 'system', jobs: 'system#jobs', routing: 'routing', inbox: 'inbox', ai: 'ai', email: 'email', bounces: 'email-delivery', dictionary: 'dictionary' };
+  var h = (location.hash || '').slice(1);
+  if (location.pathname === '/settings' && old[h]) {
+    location.replace('/settings/' + old[h]);
+    return;
+  }
+  var find = document.querySelector('[data-settings-find]');
+  if (!find) {
+    return;
+  }
+  // On a phone the sidebar is one row: bring the open page into view.
+  var open = document.querySelector('.settings-rail a.on');
+  if (open && window.matchMedia('(max-width: 860px)').matches) {
+    open.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  find.addEventListener('input', function () {
+    var q = find.value.trim().toLowerCase();
+    var any = false;
+    document.querySelectorAll('[data-settings-group]').forEach(function (g) {
+      var shown = 0;
+      g.querySelectorAll('a[data-k]').forEach(function (a) {
+        var hit = q === '' || a.getAttribute('data-k').indexOf(q) !== -1;
+        a.hidden = !hit;
+        shown += hit ? 1 : 0;
+      });
+      g.hidden = shown === 0;
+      any = any || shown > 0;
+    });
+    document.querySelector('[data-settings-none]').hidden = any;
+  });
+  find.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      var first = document.querySelector('.settings-rail a[data-k]:not([hidden])');
+      if (first) { e.preventDefault(); location.href = first.getAttribute('href'); }
+    }
+  });
+})();

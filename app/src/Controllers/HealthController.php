@@ -62,7 +62,7 @@ final class HealthController extends Controller
         Auth::requireOwner();
         $problem = (new EmailHealth($this->app))->connectBrevo();
         Http::flash($problem ? 'error' : 'ok', $problem ?: 'Connected: Brevo will now tell the app about bounces, blocks, spam complaints and unsubscribes.');
-        Http::redirect('/settings#email');
+        Http::redirect('/settings/email-delivery');
     }
 
     public function clearEmail(int $id): never

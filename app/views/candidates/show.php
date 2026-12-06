@@ -299,7 +299,7 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
         <form method="post" action="/candidates/<?= (int) $c['id'] ?>/ai" data-ai-form><?= csrf() ?><button class="btn small ghost"><?= icon('sparkles', 'sm') ?>Analyse the new CV</button></form>
       <?php endif; ?>
     <?php elseif (!$aiOn): ?>
-      <p class="small muted" style="margin-top:0">AI analysis is not set up.<?= \Eshcol\Ats\Access::restricted(\Eshcol\Ats\Auth::user()) ? '' : ' Add a Claude API key in <a href="/settings#ai">Settings › AI analysis</a>.' ?> The free summary works without it.</p>
+      <p class="small muted" style="margin-top:0">AI analysis is not set up.<?= \Eshcol\Ats\Access::restricted(\Eshcol\Ats\Auth::user()) ? '' : ' Add a Claude API key in <a href="/settings/ai">Settings › AI analysis</a>.' ?> The free summary works without it.</p>
     <?php elseif ($c['do_not_contact'] || $c['removal_requested_at']): ?>
       <p class="small muted" style="margin-top:0">Not available: this person is marked do not contact, or asked us not to keep their details.</p>
     <?php else: ?>

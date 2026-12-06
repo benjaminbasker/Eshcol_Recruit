@@ -57,7 +57,7 @@ final class MailIntakeController extends Controller
         }
         if ($error) {
             Http::flash('error', $error);
-            Http::redirect('/settings#inbox');
+            Http::redirect('/settings/inbox');
         }
         Secrets::put($this->app, 'mail_intake', json_encode($cfg));
         $this->set('mail_intake_on', '1');
@@ -70,7 +70,7 @@ final class MailIntakeController extends Controller
         $this->set('mail_intake_last_error', '');
         Audit::log('mail_intake_connected', null, null, ['mailbox' => $box]);
         Http::flash('ok', $msg . ' CVs emailed there will now come in every few minutes. Click "Check now" to bring them in straight away.');
-        Http::redirect('/settings#inbox');
+        Http::redirect('/settings/inbox');
     }
 
     public function action(): never
@@ -100,7 +100,7 @@ final class MailIntakeController extends Controller
             $this->set('mail_intake_ack', isset($_POST['ack']) ? '1' : '0');
             Http::flash('ok', 'Saved.');
         }
-        Http::redirect('/settings#inbox');
+        Http::redirect('/settings/inbox');
     }
 
     private function set(string $k, string $v): void

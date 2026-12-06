@@ -7,7 +7,7 @@ $pct = fn ($v) => $v === null ? '–' : rtrim(rtrim(number_format((float) $v, 1)
 $aiRuns = count($pending);
 $toCheck = array_filter($items, fn ($it) => $it['truth'] === null && count($it['readers']) === count($readers));
 ?>
-<div class="page-head"><div><p class="eyebrow"><a href="/settings#ai">Settings</a> › <a href="/settings/reader-test">Reader test</a></p><h1><?= e($test['name']) ?></h1></div></div>
+<div class="page-head"><div><p class="eyebrow"><a href="/settings/ai">Settings</a> › <a href="/settings/reader-test">Reader test</a></p><h1><?= e($test['name']) ?></h1></div></div>
 
 <section class="card">
   <h2>1. Run the AI readers</h2>
@@ -20,7 +20,7 @@ $toCheck = array_filter($items, fn ($it) => $it['truth'] === null && count($it['
         <button class="btn ghost small" type="button" id="rt-stop" hidden>Stop</button>
       </div>
       <p class="small" id="rt-progress" role="status" aria-live="polite"></p>
-    <?php else: ?><div class="flash error">Add the Claude API key in <a href="/settings#ai">Settings › AI analysis</a> first.</div><?php endif; ?>
+    <?php else: ?><div class="flash error">Add the Claude API key in <a href="/settings/ai">Settings › AI analysis</a> first.</div><?php endif; ?>
   <?php else: ?>
     <p class="small">Done: every CV has been read by all three. Spent <?= $inr($spent) ?> (US$<?= number_format($spent, 2) ?>).</p>
   <?php endif; ?>

@@ -45,12 +45,12 @@ final class AiController extends Controller
             Secrets::forget($this->app, 'anthropic_api_key');
             Audit::log('ai_key_removed');
             Http::flash('info', 'Claude API key removed. The free CV report keeps working.');
-            Http::redirect('/settings#ai');
+            Http::redirect('/settings/ai');
         }
         $key = trim((string) ($_POST['api_key'] ?? ''));
         if ($key !== '' && !preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,}$/', $key)) {
             Http::flash('error', 'That doesn\'t look like a Claude API key (it starts with sk-ant-). Nothing was saved.');
-            Http::redirect('/settings#ai');
+            Http::redirect('/settings/ai');
         }
         if ($key !== '') {
             Secrets::put($this->app, 'anthropic_api_key', $key);
@@ -61,6 +61,6 @@ final class AiController extends Controller
         }
         Audit::log('ai_settings_saved', null, null, ['limit' => $limit, 'key_changed' => $key !== '']);
         Http::flash('ok', 'Saved.' . ($key !== '' ? ' The key is stored encrypted. Try it with "Analyse with AI" on any candidate.' : ''));
-        Http::redirect('/settings#ai');
+        Http::redirect('/settings/ai');
     }
 }

@@ -1,4 +1,4 @@
-<div class="page-head"><div><p class="eyebrow">Owner only</p><h1>Settings</h1></div></div>
+<?php /** One settings area at a time (6 Dec 2026): $section is the area this address opens; the sidebar is in the layout. */ $show = fn (string $a) => $section === $a; ?>
 
 <?php if ($newPassword): ?>
   <div class="card sand">
@@ -9,10 +9,7 @@
   </div>
 <?php endif; ?>
 
-<p class="small" style="margin:-8px 0 16px"><a class="btn small ghost" href="/settings/staffing">Staffing: statutory rates, minimum wages, licence</a> <a class="btn small ghost" href="/settings/whatsapp">WhatsApp to candidates</a></p>
-
-<div class="sections-ruled">
-<div class="grid g2">
+<?php if ($show('stages')): ?>
   <section class="card" id="stages">
     <h2>Pipeline stages</h2>
     <?php $missingCodes = (new \Eshcol\Ats\Services\Migrator(\Eshcol\Ats\App::get()))->pending() ? [] : \Eshcol\Ats\Services\Stages::missing(\Eshcol\Ats\App::get()); ?>
@@ -38,7 +35,9 @@
       <button class="btn" type="submit">Save stages</button>
     </form>
   </section>
+<?php endif; ?>
 
+<?php if ($show('users')): ?>
   <section class="card" id="users">
     <h2>People</h2>
     <table class="list" style="font-size:14px">
@@ -78,9 +77,9 @@
         <b>Contractors</b> see only the positions you tick, and the candidates on them: they can move stages, add notes, arrange interviews, upload CVs to their positions and send shortlists, but never see your database, clients, other positions, emails, messages or Settings.</p>
     </form>
   </section>
-</div>
+<?php endif; ?>
 
-<div class="grid g2">
+<?php if ($show('retention')): ?>
   <section class="card" id="retention">
     <h2>Keeping candidate data</h2>
     <p class="small">Candidates are kept for <b><?= (int) $retentionMonths ?> months after their last contact</b> with you: applying, sending a new CV, or having their details confirmed. Anyone in an active stage on an open role is never due. Nothing is deleted without your say-so.</p>
@@ -119,7 +118,9 @@
       </form>
     <?php endif; ?>
   </section>
+<?php endif; ?>
 
+<?php if ($show('system')): ?>
   <section class="card" id="system">
     <h2>System</h2>
     <p class="small"><b>App updates:</b> <?= $pending ? count($pending) . ' waiting (' . e(implode(', ', $pending)) . ')' : 'up to date' ?></p>
@@ -156,8 +157,9 @@
       </form>
     </details>
   </section>
-</div>
+<?php endif; ?>
 
+<?php if ($show('routing')): ?>
 <section class="card" id="routing">
   <h2>Sending CVs to the right role</h2>
   <form method="post" action="/settings/routing"><?= csrf() ?>
@@ -178,7 +180,9 @@
   <?php $catMode = \Eshcol\Ats\Services\Categoriser::mode(\Eshcol\Ats\App::get()); ?>
   <p class="small" style="margin:14px 0 0"><a href="/settings/categories"><b>Categories</b></a> (<?= e(\Eshcol\Ats\Services\Categoriser::MODES[$catMode]) ?>): every CV filed by the person's field of work, seniority and where they'd work; positions take CVs by field, experience and location<?= $catMode === 'on' ? ' (switched on: this replaces the must-have words above)' : '' ?>.</p>
 </section>
+<?php endif; ?>
 
+<?php if ($show('inbox')): ?>
 <section class="card" id="inbox">
   <div class="card-head"><h2><?= icon('inbox') ?> CV inbox (resume@)</h2>
     <?php if ($inbox['cfg']): ?><span class="badge <?= $inbox['on'] ? 'open' : 'on_hold' ?>"><?= $inbox['on'] ? 'On' : 'Paused' ?></span><?php endif; ?></div>
@@ -232,7 +236,9 @@
     </form>
   </details>
 </section>
+<?php endif; ?>
 
+<?php if ($show('ai')): ?>
 <section class="card" id="ai">
   <div class="card-head"><h2><?= icon('sparkles') ?> AI analysis (Claude)</h2>
     <?php if ($ai['hasKey']): ?><span class="badge <?= $ai['on'] ? 'open' : 'on_hold' ?>"><?= $ai['on'] ? 'On' : 'Off' ?></span><?php endif; ?></div>
@@ -253,6 +259,9 @@
   <p class="small" style="margin:14px 0 0"><a href="/settings/ai-reading"><b>AI reading</b></a>: Claude reads every CV (new ones automatically; re-read the ones already here and approve the changes).<br>
     <a href="/settings/reader-test">Reader test</a>: compare the free reader, Claude Haiku and Claude Sonnet on the same CVs.</p>
 </section>
+<?php endif; ?>
+
+<?php if ($show('email')): ?>
 <section class="card" id="email">
   <h2>Email</h2>
   <p class="small">Status: <?= $mail['reallyLive'] ? '<span class="badge open">live</span> emails go out through Brevo.' : '<span class="badge on_hold">test mode</span> emails are written to the server and listed under Emails, but not sent.' ?>
@@ -290,8 +299,15 @@
     <button class="btn small" type="submit">Send a test thank-you email to me</button>
     <button class="btn ghost small" type="submit" formaction="/settings/email/digest">Send me this week's summary now</button>
   </form>
+  <p class="small" style="margin:14px 0 0"><a href="/settings/email-delivery">Bounces and complaints</a> · <a href="/emails">Emails sent</a> · <a href="/outreach">Emails to colleges</a></p>
+</section>
+<?php endif; ?>
+
+<?php if ($show('email-delivery')): ?>
+<section class="card" id="bounces">
+  <h2>Bounces and complaints</h2>
+  <?php if (empty($emailHealth)): ?><p class="small muted">Shown once the app updates are applied.</p><?php endif; ?>
   <?php if (!empty($emailHealth)): $eh = $emailHealth; $ev = $eh['events']; ?>
-    <h3 style="margin:18px 0 4px" id="bounces">Bounces and complaints</h3>
     <p class="small" style="margin-top:0">Brevo tells the app when an email bounces, is blocked, is marked as spam or unsubscribed, and the app stops emailing that address.
       A bounce rate above about 5% puts Brevo's sending at risk, so this matters before emailing old applicants.</p>
     <?php if ($eh['connected']): ?>
@@ -306,7 +322,9 @@
     <details style="margin-top:6px"><summary class="small">Connect by hand instead</summary><p class="small" style="margin:6px 0 0">In Brevo › Settings › Webhooks › Transactional, add this address with the events hard bounce, soft bounce, blocked, spam, invalid, unsubscribed and delivered:<br><code style="word-break:break-all"><?= e($eh['url']) ?></code><br>Keep it private: it is the key to this webhook.</p></details>
   <?php endif; ?>
 </section>
+<?php endif; ?>
 
+<?php if ($show('dictionary')): ?>
 <section class="card" id="dictionary">
   <h2>Skills dictionary</h2>
   <p class="small muted">How the app recognises skills, qualifications and places in CVs: <?= array_sum($areas) ?> skills and qualifications in <?= count($areas) ?> areas, plus places and job titles. Each line is one name with every way people write it. When the app misses something, add it here.</p>
@@ -322,14 +340,14 @@
     <div class="field" style="flex:0 1 150px"><label for="category">Type</label><select id="category" name="category"><option value="skill">Skill</option><option value="qualification">Qualification</option><option value="location">Place</option><option value="designation">Job title</option></select></div>
     <div class="field"><button class="btn" type="submit">Add</button></div>
   </form>
-  <form method="get" action="/settings" class="row" style="align-items:flex-end;margin-top:8px">
+  <form method="get" action="/settings/dictionary" class="row" style="align-items:flex-end;margin-top:8px">
     <div class="field" style="flex:3;margin:0"><label for="dq">Find</label><input type="search" id="dq" name="q" value="<?= e($q) ?>" placeholder="Search the dictionary"></div>
     <div class="field" style="flex:2;margin:0"><label for="dfa">Area</label><select id="dfa" name="area" data-autosubmit><option value="">All areas</option><?php foreach ($areas as $a => $n): ?><option value="<?= e($a) ?>"<?= $a === $area ? ' selected' : '' ?>><?= e($a) ?> (<?= (int) $n ?>)</option><?php endforeach; ?></select></div>
-    <div><button class="btn ghost" type="submit">Search</button><?php if ($q !== '' || $area !== ''): ?> <a class="small" href="/settings#dictionary">Show all</a><?php endif; ?></div>
+    <div><button class="btn ghost" type="submit">Search</button><?php if ($q !== '' || $area !== ''): ?> <a class="small" href="/settings/dictionary">Show all</a><?php endif; ?></div>
   </form>
   <div class="table-wrap" style="margin-top:14px;max-height:460px;overflow:auto"><table class="list" style="font-size:14px">
     <thead><tr><th>Name</th><th>Area</th><th>Type</th><th>Also matches</th></tr></thead>
     <tbody><?php foreach ($dict as $d): ?><tr><td><b><?= e($d['canonical']) ?></b></td><td class="small"><?= e((string) $d['area']) ?></td><td><?= e(ucfirst($d['category'])) ?></td><td class="small muted"><?= e($d['terms']) ?></td></tr><?php endforeach; ?></tbody>
   </table></div>
 </section>
-</div>
+<?php endif; ?>

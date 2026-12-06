@@ -1428,3 +1428,23 @@ body.public { background: var(--bg); }
 @media (max-width:640px){.agr .sigs td{display:block;width:auto;padding:0 0 14px}.agr .cl{padding-left:0;text-indent:0}.agr .cl .n{width:auto;margin-right:.4em}}
 /* Inside the agreement's own text, headings read as in the PDF (no gold band): it is a legal document, not a page. */
 .page .agr h1, .page .agr h2, .pub-main .agr h1, .pub-main .agr h2 { background: none; padding: 0; border-radius: 0; }
+
+/* Settings sidebar (6 Dec 2026): every settings page grouped on the left; the open one marked. */
+.settings-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 28px; align-items: start; }
+.settings-rail { padding: 4px 0 16px; }
+.settings-rail-title { font-family: var(--display); font-size: 22px; font-weight: 800; color: var(--aubergine); margin: 0 0 10px 12px; }
+.settings-find { width: 100%; margin: 0 0 6px; }
+.settings-rail-label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px 12px; }
+.settings-rail a { display: block; padding: 7px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px; line-height: 1.3; }
+.settings-rail a:hover { background: var(--surface-2); color: var(--grape); }
+.settings-rail a.on { background: var(--primary-soft); color: var(--grape); font-weight: 700; box-shadow: inset 3px 0 0 var(--grape); }
+.settings-rail a:focus-visible { outline: none; box-shadow: var(--ring); }
+.settings-main { min-width: 0; }
+.settings-main > .card:first-of-type, .settings-main > section:first-of-type { margin-top: 0; }
+@media (max-width: 860px) {
+  .settings-layout { display: block; }
+  .settings-rail { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .settings-rail-title, .settings-rail-label, .settings-find, .settings-rail-none { display: none; }
+  .settings-rail-group { display: contents; }
+  .settings-rail a { white-space: nowrap; border: 1px solid var(--line); background: var(--white); }
+}

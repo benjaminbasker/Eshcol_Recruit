@@ -4,7 +4,7 @@ $status = ['pending' => 'Waiting to go', 'held' => 'Held', 'sent' => 'Sent', 'fa
 ?>
 <h1>Emails to colleges and others</h1>
 <p class="muted">For people who are not candidates or client contacts: college placement cells, polytechnics and others. Each person gets their own email, with their own greeting, from <b><?= e($fromName) ?> &lt;<?= e($from) ?>&gt;</b>, with your signature and a copy to you. Replies come to you in Outlook, not into Recruit.</p>
-<?php if (!$own): ?><div class="flash error" role="status">These would go from <?= e($from) ?>. To send them from your own address, set "Clients and colleges: from and reply-to" in <a href="/settings#email">Settings › Email</a> first.</div><?php endif; ?>
+<?php if (!$own): ?><div class="flash error" role="status">These would go from <?= e($from) ?>. To send them from your own address, set "Clients and colleges: from and reply-to" in <a href="/settings/email">Settings › Email</a> first.</div><?php endif; ?>
 <?php if ($problems): ?><div class="flash error" role="status"><?= implode('<br>', array_map('e', $problems)) ?><?= $problems ? '<br>Please choose any files again.' : '' ?></div><?php endif; ?>
 
 <form method="post" action="/outreach" enctype="multipart/form-data" class="card form"><?= csrf() ?>

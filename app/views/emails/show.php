@@ -7,7 +7,7 @@
 </div>
 <?php if ($e['status'] === 'sent'): ?>
   <div class="card small"><?php if (str_starts_with((string) $e['provider_id'], 'outbox:')): ?>
-    <b>Test mode:</b> written to the server, <b>not sent</b>. To send for real, add the Brevo key and tick "Send for real" in <a href="/settings#email">Settings › Email</a>.
+    <b>Test mode:</b> written to the server, <b>not sent</b>. To send for real, add the Brevo key and tick "Send for real" in <a href="/settings/email">Settings › Email</a>.
   <?php else: ?>
     <b>Accepted by Brevo</b> on <?= e(nice_date($e['sent_at'], true)) ?> (message ID <code><?= e((string) $e['provider_id']) ?></code>). If it hasn't arrived, Brevo › Transactional › Logs shows what happened next (delivered, deferred, bounced or blocked).
   <?php endif; ?></div>

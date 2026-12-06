@@ -398,3 +398,7 @@ $router->get('/outreach', [\Eshcol\Ats\Controllers\OutreachController::class, 'i
 $router->post('/outreach', [\Eshcol\Ats\Controllers\OutreachController::class, 'queue']);
 $router->post('/outreach/cancel', [\Eshcol\Ats\Controllers\OutreachController::class, 'cancel']);
 $router->get('/outreach/{id}', [\Eshcol\Ats\Controllers\OutreachController::class, 'show']);
+// Settings, one area per address (6 Dec 2026, the sidebar design); /settings opens Pipeline stages.
+foreach (SettingsController::AREAS as $settingsArea) {
+    $router->get('/settings/' . $settingsArea, [SettingsController::class, 'index']);
+}
