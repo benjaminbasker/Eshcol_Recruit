@@ -21,7 +21,34 @@ final class Mailer
     /** Emails sent to many candidates at once: these carry one-click unsubscribe. */
     public const BULK = ['cv_request', 'questionnaire', 'ack'];
 
-    public const PRIORITY = ['test' => 1, 'message' => 5, 'interview' => 10, 'questionnaire' => 30, 'ack' => 50, 'rejection' => 90, 'cv_request' => 95];
+    public const PRIORITY = ['test' => 1, 'message' => 5, 'interview' => 10, 'questionnaire' => 30, 'ack' => 50, 'rejection' => 90, 'cv_request' => 95, 'outreach' => 60];
+
+    /**
+     * Emails to clients and colleges go from your own address (Benjamin, 6 Dec 2026: "candidates' email only in
+     * resume@"; replies to these come to you in Outlook, and each carries a copy to you). Candidate emails stay on the
+     * main address, so their replies keep coming into Recruit.
+     */
+    public const OWN_SENDER_KINDS = ['shortlist', 'client_interview', 'agreement', 'portal', 'outreach'];
+
+    /** [email, name] this kind of email goes from: your own address for clients and colleges, when it is set; else the main one. */
+    public function senderFor(string $kind): array
+    {
+        $own = mb_strtolower(trim((string) $this->app->setting('client_from_email', '')));
+        if ($own !== '' && in_array($kind, self::OWN_SENDER_KINDS, true)) {
+            return [$own, (string) ($this->app->setting('client_from_name', '') ?: 'Benjamin Basker')];
+        }
+        return [(string) $this->app->setting('mail_from_email', 'resume@eshcolglobal.com'), (string) $this->app->setting('mail_from_name', 'Eshcol Global')];
+    }
+
+    /** The copy to yourself (Bcc) of an email that goes from your own address, unless you are already on it. Pure. */
+    public static function selfCopy(string $from, array $row, array $cc, string $main): ?string
+    {
+        $from = mb_strtolower($from);
+        if ($from === mb_strtolower($main) || $from === mb_strtolower((string) $row['to_email']) || in_array($from, $cc, true)) {
+            return null;
+        }
+        return $from;
+    }
 
     /** @var callable|null replaces the real sending in tests: fn(array $row): string (provider id) or throws MailError */
     public $transport = null;
@@ -193,9 +220,9 @@ final class Mailer
     private function viaBrevo(array $row): string
     {
         $key = Secrets::get($this->app, 'brevo_api_key');
-        $from = (string) $this->app->setting('mail_from_email', 'resume@eshcolglobal.com');
+        [$from, $fromName] = $this->senderFor((string) $row['kind']);
         $payload = [
-            'sender' => ['name' => (string) $this->app->setting('mail_from_name', 'Eshcol Global'), 'email' => $from],
+            'sender' => ['name' => $fromName, 'email' => $from],
             'to' => [array_filter(['email' => $row['to_email'], 'name' => $row['to_name']])],
             'replyTo' => ['email' => $from],
             'subject' => $row['subject'],
@@ -210,6 +237,9 @@ final class Mailer
         $cc = self::ccList($row);
         if ($cc) {
             $payload['cc'] = array_map(fn ($e) => ['email' => $e], $cc);
+        }
+        if ($self = self::selfCopy($from, $row, $cc, (string) $this->app->setting('mail_from_email', 'resume@eshcolglobal.com'))) {
+            $payload['bcc'] = [['email' => $self]];
         }
         $files = $this->attachments($row);
         if ($files) {
@@ -277,7 +307,9 @@ final class Mailer
         }
         $base = $dir . '/' . date('Ymd-His') . "-{$row['id']}-{$row['kind']}";
         $cc = self::ccList($row) ? ' | Cc: ' . implode(', ', self::ccList($row)) : '';
-        file_put_contents("$base.html", "<!-- To: {$row['to_email']}$cc | Subject: " . htmlspecialchars($row['subject']) . " -->\n" . $row['html']);
+        [$from] = $this->senderFor((string) $row['kind']);
+        $bcc = ($b = self::selfCopy($from, $row, self::ccList($row), (string) $this->app->setting('mail_from_email', 'resume@eshcolglobal.com'))) ? " | Bcc: $b" : '';
+        file_put_contents("$base.html", "<!-- From: $from | To: {$row['to_email']}$cc$bcc | Subject: " . htmlspecialchars($row['subject']) . " -->\n" . $row['html']);
         foreach ($this->attachments($row) as $i => $a) {
             file_put_contents("$base-att$i-" . preg_replace('/[^A-Za-z0-9._-]+/', '_', $a['name']), $a['body']);
         }

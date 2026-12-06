@@ -393,3 +393,8 @@ $router->get('/agreement/{token}/pdf', [\Eshcol\Ats\Controllers\AgreementControl
 $router->get('/settings/skills-inventory', [\Eshcol\Ats\Controllers\SkillsInventoryController::class, 'index']);
 $router->get('/settings/skills-inventory/nqr/{id}', [\Eshcol\Ats\Controllers\SkillsInventoryController::class, 'nqrFile']);
 $router->post('/settings/skills-inventory/take-out', [\Eshcol\Ats\Controllers\SkillsInventoryController::class, 'takeOut']);
+// Emails to colleges and others (6 Dec 2026), from your own address, now or at a time you choose.
+$router->get('/outreach', [\Eshcol\Ats\Controllers\OutreachController::class, 'index']);
+$router->post('/outreach', [\Eshcol\Ats\Controllers\OutreachController::class, 'queue']);
+$router->post('/outreach/cancel', [\Eshcol\Ats\Controllers\OutreachController::class, 'cancel']);
+$router->get('/outreach/{id}', [\Eshcol\Ats\Controllers\OutreachController::class, 'show']);

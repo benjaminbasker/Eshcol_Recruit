@@ -50,6 +50,7 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
       <?php endif; ?>
       <?php if ($isOwner): ?>
         <a href="/placements"<?= $on('/placements') ?>><?= icon('check') ?>Placements</a>
+        <a href="/outreach"<?= $on('/outreach') ?>><?= icon('mail') ?>Emails to colleges</a>
         <?php if ($isOwner): $joinWait = (int) $db->col("SELECT COUNT(*) FROM joinings WHERE status = 'ready'"); ?><a href="/joinings"<?= $on('/joinings') ?>><?= icon('users') ?>Joinings<?= $joinWait ? ' <span class="count">' . $joinWait . '</span>' : '' ?></a><?php endif; ?>
         <a href="/reports"<?= $on('/reports') ?>><?= icon('list') ?>Reports</a>
         <a href="/settings"<?= $on('/settings') ?>><?= icon('sliders') ?>Settings</a>

@@ -82,6 +82,8 @@ final class SettingsController extends Controller
                 'fromEmail' => $this->app->setting('mail_from_email', 'resume@eshcolglobal.com'),
                 'fromName' => $this->app->setting('mail_from_name', 'Eshcol Global'),
                 'own' => $this->app->setting('mail_own_addresses', ''),
+                'clientFrom' => $this->app->setting('client_from_email', ''),
+                'clientFromName' => $this->app->setting('client_from_name', '') ?: 'Benjamin Basker',
                 'hasKey' => Secrets::has($this->app, 'brevo_api_key'),
                 'problem' => (new Mailer($this->app))->keyProblem(),
                 'lastOk' => $this->app->setting('mail_last_brevo_ok'),
@@ -157,6 +159,12 @@ final class SettingsController extends Controller
             Http::flash('error', 'The sending address must be an @eshcolglobal.com address (your domain is the one set up in Brevo).');
             Http::redirect('/settings#email');
         }
+        // Clients and colleges from your own address (6 Dec 2026): blank = everything from the main address, as before.
+        $clientFrom = mb_strtolower(trim((string) ($_POST['client_from_email'] ?? '')));
+        if ($clientFrom !== '' && (!filter_var($clientFrom, FILTER_VALIDATE_EMAIL) || !str_ends_with($clientFrom, '@eshcolglobal.com'))) {
+            Http::flash('error', 'The address for clients and colleges must be an @eshcolglobal.com address. Nothing was changed.');
+            Http::redirect('/settings#email');
+        }
         $key = trim((string) ($_POST['brevo_api_key'] ?? ''));
         if ($key !== '' && !preg_match('/^xkeysib-[A-Za-z0-9\-]{20,}$/', $key)) {
             Http::flash('error', 'That does not look like a Brevo API key (they start with "xkeysib-"). Nothing was changed.');
@@ -175,6 +183,8 @@ final class SettingsController extends Controller
         $set('mail_from_name', mb_substr(trim((string) ($_POST['mail_from_name'] ?? '')) ?: 'Eshcol Global', 0, 80));
         $set('mail_daily_cap', (string) max(1, min(5000, (int) ($_POST['mail_daily_cap'] ?? 250))));
         $set('mail_own_addresses', implode(', ', array_unique($own)));
+        $set('client_from_email', $clientFrom);
+        $set('client_from_name', mb_substr(trim((string) ($_POST['client_from_name'] ?? '')) ?: 'Benjamin Basker', 0, 80));
         if ($key !== '') {
             Secrets::put($this->app, 'brevo_api_key', $key);
             $this->db->run("DELETE FROM settings WHERE k = 'mail_key_problem'");

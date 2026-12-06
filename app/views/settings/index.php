@@ -271,6 +271,11 @@
       <div class="field"><label for="mail_from_email">From and reply-to address</label><input type="email" id="mail_from_email" name="mail_from_email" value="<?= e($mail['fromEmail']) ?>" required></div>
       <div class="field" style="flex:0 1 150px"><label for="mail_daily_cap">Daily ceiling</label><input type="number" id="mail_daily_cap" name="mail_daily_cap" min="1" max="5000" value="<?= e($mail['cap']) ?>"></div>
     </div>
+    <div class="row">
+      <div class="field"><label for="client_from_name">Clients and colleges: sent as</label><input type="text" id="client_from_name" name="client_from_name" value="<?= e($mail['clientFromName']) ?>"></div>
+      <div class="field"><label for="client_from_email">Clients and colleges: from and reply-to <span class="hint">blank = the address above</span></label><input type="email" id="client_from_email" name="client_from_email" value="<?= e($mail['clientFrom']) ?>" placeholder="benjamin@eshcolglobal.com"></div>
+    </div>
+    <p class="hint" style="margin-top:-8px">Shortlists, client interviews, agreements, client portal emails and <a href="/outreach">emails to colleges and others</a> go from this address, and replies come to you in Outlook. Each one sends you a copy. Candidate emails always go from the address above, so their replies come into Recruit. Add this address in Brevo first (Senders, domains &amp; dedicated IPs › Senders).</p>
     <p class="hint" style="margin-top:-8px">Brevo's free plan allows 300 a day and your website forms share it, so 250 leaves the website room. Raise it if you move to a paid Brevo plan.</p>
     <div class="field"><label for="mail_own_addresses">Your own forwarding addresses <span class="hint">never thanked; comma-separated</span></label>
       <input type="text" id="mail_own_addresses" name="mail_own_addresses" value="<?= e($mail['own']) ?>" placeholder="e.g. your Yahoo and Gmail addresses that forward Indeed mail"></div>
