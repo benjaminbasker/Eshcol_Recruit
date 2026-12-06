@@ -48,7 +48,8 @@
       <h3>For interview letters</h3>
       <p class="small" style="margin:0"><b>Website:</b> <?= $client['website'] ? '<a href="' . e($client['website']) . '" target="_blank" rel="noopener">' . e(preg_replace('#^https?://(www\.)?#', '', rtrim($client['website'], '/'))) . '</a>' : '<span class="muted">not set</span>' ?><br>
         <b>Online meetings:</b> <?= $client['meeting_link'] ? e(preg_replace('#^https?://#', '', $client['meeting_link'])) : '<span class="muted">not set</span>' ?><br>
-        <b>Interview address:</b> <?= $client['interview_address'] ? nl2br(e($client['interview_address'])) : '<span class="muted">not set</span>' ?><?= $client['maps_url'] ? ' · <a href="' . e($client['maps_url']) . '" target="_blank" rel="noopener">map</a>' : '' ?></p>
+        <b>Interview address:</b> <?= $client['interview_address'] ? nl2br(e($client['interview_address'])) : '<span class="muted">not set</span>' ?><?= $client['maps_url'] ? ' · <a href="' . e($client['maps_url']) . '" target="_blank" rel="noopener">map</a>' : '' ?><br>
+        <b>Working hours:</b> <?= !empty($client['work_start']) ? e(date('g:i A', strtotime('2000-01-01 ' . $client['work_start'])) . (!empty($client['work_end']) ? ' to ' . date('g:i A', strtotime('2000-01-01 ' . $client['work_end'])) : '')) : '<span class="muted">not set</span>' ?></p>
       <p class="small" style="margin:8px 0 0"><a href="/clients/<?= $client['id'] ?>/edit">Edit these</a></p>
     </div>
     <?php $ownerType = 'client'; $ownerId = (int) $client['id']; $kinds = ['company_profile', 'other']; include __DIR__ . '/../partials/documents.php'; ?>

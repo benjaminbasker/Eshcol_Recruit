@@ -139,6 +139,8 @@ final class ClientController extends Controller
             'website' => ($w = $this->str('website', 255)) && !preg_match('#^https?://#i', $w) ? 'https://' . $w : $w,
             'interview_address' => $this->str('interview_address', 1000),
             'maps_url' => $this->str('maps_url', 1000),
+            'work_start' => preg_match('/^\d{2}:\d{2}$/', (string) ($_POST['work_start'] ?? '')) ? $_POST['work_start'] : null,
+            'work_end' => preg_match('/^\d{2}:\d{2}$/', (string) ($_POST['work_end'] ?? '')) ? $_POST['work_end'] : null,
             'meeting_link' => ($m = $this->str('meeting_link', 255)) && !preg_match('#^https?://#i', $m) ? 'https://' . $m : $m,
             'billing_address' => $this->str('billing_address', 2000),
             'gstin' => ($g = $this->str('gstin', 20)) ? strtoupper($g) : null,

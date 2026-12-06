@@ -28,13 +28,26 @@ final class WaMessages
     /** The application with what the messages need, or null. */
     private function app(int $appId): ?array
     {
-        $a = $this->app->db->one('SELECT a.id, a.candidate_id, a.role_id, a.stage_id, c.full_name, c.first_name, r.title, r.location AS role_location, r.engagement, cl.name AS client_name, cl.legal_name
+        $a = $this->app->db->one('SELECT a.id, a.candidate_id, a.role_id, a.stage_id, c.full_name, c.first_name, r.title, r.location AS role_location, r.engagement, cl.name AS client_name, cl.legal_name, cl.work_start, cl.work_end
             FROM applications a JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id LEFT JOIN clients cl ON cl.id = r.client_id WHERE a.id = ?', [$appId]);
         if ($a) {
             $a['first'] = Questionnaires::firstName($a) ?: 'there';
             $a['client_display'] = Engagement::of($a) === 'inhouse' ? Engagement::NAME : ($a['legal_name'] ?: ($a['client_name'] ?: Engagement::NAME));
         }
         return $a;
+    }
+
+    /**
+     * The time in the joining reminder (6 Dec 2026): the client's own start time, with its working hours when both are
+     * set ("10:00 AM (working hours 10:00 AM to 6:30 PM)"); otherwise the reporting time in Settings › WhatsApp.
+     */
+    public static function reportTime(array $a, string $fallback): string
+    {
+        if (empty($a['work_start'])) {
+            return $fallback;
+        }
+        $t = fn(string $h): string => date('g:i A', strtotime('2000-01-01 ' . $h));
+        return $t((string) $a['work_start']) . (!empty($a['work_end']) ? ' (working hours ' . $t((string) $a['work_start']) . ' to ' . $t((string) $a['work_end']) . ')' : '');
     }
 
     // ---- "No longer interested" link ----
@@ -184,7 +197,7 @@ final class WaMessages
             $p = json_decode((string) $j['payload'], true) ?: [];
             $designation = (string) ($p['job']['designation'] ?? $a['title']);
             $place = trim($a['client_display'] . (!empty($p['job']['work_location']) ? ', ' . $p['job']['work_location'] : ''));
-            if ($this->wa()->toCandidate((int) $a['candidate_id'], 'joining_reminder', [$a['first'], $designation, 'tomorrow, ' . date('l j F', strtotime($tomorrow)), $place ?: Engagement::NAME, $time], 'joining', (int) $j['id'])) {
+            if ($this->wa()->toCandidate((int) $a['candidate_id'], 'joining_reminder', [$a['first'], $designation, 'tomorrow, ' . date('l j F', strtotime($tomorrow)), $place ?: Engagement::NAME, self::reportTime($a, $time)], 'joining', (int) $j['id'])) {
                 $n++;
             }
         }
@@ -197,7 +210,7 @@ final class WaMessages
             }
             $addr = trim((string) $db->col('SELECT c.interview_address FROM roles r JOIN clients c ON c.id = r.client_id WHERE r.id = ?', [$a['role_id']]));
             $place = trim($a['client_display'] . ($addr !== '' ? ', ' . preg_replace('/\s+/', ' ', $addr) : ''));
-            if ($this->wa()->toCandidate((int) $a['candidate_id'], 'joining_reminder', [$a['first'], (string) $a['title'], 'tomorrow, ' . date('l j F', strtotime($tomorrow)), mb_substr($place, 0, 200) ?: Engagement::NAME, $time], 'placement', (int) $pl['id'])) {
+            if ($this->wa()->toCandidate((int) $a['candidate_id'], 'joining_reminder', [$a['first'], (string) $a['title'], 'tomorrow, ' . date('l j F', strtotime($tomorrow)), mb_substr($place, 0, 200) ?: Engagement::NAME, self::reportTime($a, $time)], 'placement', (int) $pl['id'])) {
                 $n++;
             }
             $db->run('UPDATE placements SET eve_reminder_at = NOW() WHERE id = ?', [$pl['id']]);

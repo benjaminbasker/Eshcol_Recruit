@@ -86,6 +86,7 @@ try {
     }
 
     echo "Joining reminder\n";
+    $db->run("UPDATE clients SET work_start = '10:00:00', work_end = '18:30:00' WHERE id = ?", [$client]);
     $j = $db->insert('joinings', ['application_id' => $app1, 'candidate_id' => $cand, 'full_name' => 'Zz Wamsg Priya', 'engagement' => 'staffing', 'joining_date' => date('Y-m-d', strtotime('+1 day')), 'status' => 'ready',
         'payload' => json_encode(['job' => ['designation' => 'Trainee Technician', 'work_location' => 'Thiruvallur plant']])]);
     $out = $M->joiningReminders();
@@ -93,6 +94,9 @@ try {
     $check('queued the evening before: ' . $out, $jr && json_decode((string) $jr['variables'], true)[1] === 'Trainee Technician'
         && str_starts_with(json_decode((string) $jr['variables'], true)[2], 'tomorrow, ') && str_contains(json_decode((string) $jr['variables'], true)[3], 'Thiruvallur plant'));
     $check('and only once', $M->joiningReminders() === '');
+    $check('the client\'s own working hours: ' . json_decode((string) $jr['variables'], true)[4], json_decode((string) $jr['variables'], true)[4] === '10:00 AM (working hours 10:00 AM to 6:30 PM)');
+    $check('no working hours: the time in Settings', WaMessages::reportTime(['work_start' => null], '9:00 AM') === '9:00 AM');
+    $check('a start time alone', WaMessages::reportTime(['work_start' => '09:30:00', 'work_end' => null], '9:00 AM') === '9:30 AM');
 
     echo "Remind about the details form\n";
     $c3 = $db->insert('candidates', ['full_name' => "Zz Wamsg Kavya", 'first_name' => 'Kavya', 'email' => "zz.wamsg.k.$tag@example.test", 'phone' => '98765 12803', 'phone_norm' => '9876512803', 'source' => 'manual']);

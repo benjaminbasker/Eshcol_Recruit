@@ -36,7 +36,11 @@ $editing = !empty($c['id']);
       <div class="field" style="flex-basis:100%"><label for="interview_address">Address for in-person interviews</label><textarea id="interview_address" name="interview_address" rows="2" placeholder="Company name, office, floor, building, street, area"><?= e($c['interview_address'] ?? '') ?></textarea></div>
       <div class="field" style="flex-basis:100%"><label for="maps_url">Google Maps link</label><input type="text" id="maps_url" name="maps_url" value="<?= e($c['maps_url'] ?? '') ?>" placeholder="https://maps.app.goo.gl/..."><?= $err('maps_url') ?></div>
     </div>
-    <p class="hint" style="margin:0">Used to fill in your call letters automatically. You can change them for any single interview.</p>
+    <div class="row">
+      <div class="field" style="flex:0 1 200px"><label for="work_start">Working hours: from</label><input type="time" id="work_start" name="work_start" value="<?= e(substr((string) ($c['work_start'] ?? ''), 0, 5)) ?>"></div>
+      <div class="field" style="flex:0 1 200px"><label for="work_end">to</label><input type="time" id="work_end" name="work_end" value="<?= e(substr((string) ($c['work_end'] ?? ''), 0, 5)) ?>"></div>
+    </div>
+    <p class="hint" style="margin:0">Used to fill in your call letters automatically. You can change them for any single interview. The working hours go in the WhatsApp reminder the evening before someone joins (left blank, it uses the time in Settings › WhatsApp).</p>
   </fieldset>
   <fieldset>
     <legend>Main contact</legend>

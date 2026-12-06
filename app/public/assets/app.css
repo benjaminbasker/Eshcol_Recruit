@@ -1434,7 +1434,7 @@ body.public { background: var(--bg); }
 .settings-rail { padding: 4px 0 16px; }
 .settings-rail-title { font-family: var(--display); font-size: 22px; font-weight: 800; color: var(--aubergine); margin: 0 0 10px 12px; }
 .settings-find { width: 100%; margin: 0 0 6px; }
-.settings-rail-label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px 12px; }
+.settings-rail-label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #fff; background: #320A67; border-radius: 6px; padding: 6px 12px; margin: 16px 0 4px; }
 .settings-rail a { display: block; padding: 7px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px; line-height: 1.3; }
 .settings-rail a:hover { background: var(--surface-2); color: var(--grape); }
 .settings-rail a.on { background: var(--primary-soft); color: var(--grape); font-weight: 700; box-shadow: inset 3px 0 0 var(--grape); }
