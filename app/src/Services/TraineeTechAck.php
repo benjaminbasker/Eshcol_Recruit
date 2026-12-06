@@ -141,7 +141,7 @@ final class TraineeTechAck
         $rows[] = '<tr><td class="px" style="padding:30px 32px 0 32px;">' . $label("WHAT YOU'RE WORKING TOWARDS")
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
             . '<td class="stack" width="33%" valign="top" style="padding-right:8px;">' . $tile('&#128467;&#65039;', '5 days a week only', 'Saturday &amp; Sunday off. Every week.') . '</td>'
-            . '<td class="stack" width="33%" valign="top" style="padding:0 4px;">' . $tile('&#128184;', '&#8377;21,500 a month', 'Gross. About &#8377;19,700 after PF.') . '</td>'
+            . '<td class="stack" width="33%" valign="top" style="padding:0 4px;">' . $tile('&#128184;', '&#8377;21,500 a month', 'Gross. About &#8377;19,500 in hand.') . '</td>'
             . '<td class="stack" width="33%" valign="top" style="padding-left:8px;">' . $tile('&#127857;', 'Food + ride, free', 'Breakfast, lunch and transport.') . '</td>'
             . '</tr></table></td></tr>';
         // side quest: follow on LinkedIn
@@ -209,7 +209,7 @@ final class TraineeTechAck
         $t[] = '';
         $t[] = "WHAT YOU'RE WORKING TOWARDS";
         $t[] = '5 days a week only: Saturday and Sunday off, every week.';
-        $t[] = '₹21,500 a month gross, about ₹19,700 after PF.';
+        $t[] = '₹21,500 a month gross, about ₹19,500 in hand.';
         $t[] = 'Free breakfast, lunch and transport.';
         $t[] = '';
         $t[] = 'SIDE QUEST (10 SECONDS)';
