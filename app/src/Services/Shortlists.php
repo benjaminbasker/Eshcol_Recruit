@@ -319,7 +319,7 @@ final class Shortlists
         $link = $this->link($id);
         $n = count($items);
         $words = [1 => 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-        $first = trim((string) strtok((string) $s['to_name'], ' '));
+        $first = greeting_name(null, (string) $s['to_name']);
         $intro = trim((string) $s['note']) !== '' ? trim((string) $s['note'])
             : ($s['mode'] === 'cvs' ? 'I am attaching ' . ($words[$n] ?? $n) . ' profile' . ($n === 1 ? '' : 's') . " for the {$s['title']} position. Kindly review the same and let me know your feedback."
                 : "Please find " . ($words[$n] ?? $n) . " candidate profile" . ($n === 1 ? '' : 's') . " for the {$s['title']} position. Kindly review the same and let me know your feedback.");

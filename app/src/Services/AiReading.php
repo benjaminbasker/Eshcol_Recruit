@@ -376,7 +376,7 @@ final class AiReading
             }
         }
         if (array_key_exists('full_name', $set) && $set['full_name']) {
-            $set['first_name'] = explode(' ', $set['full_name'])[0];
+            $set['first_name'] = greeting_name(null, $set['full_name']);
         }
         if (array_key_exists('email', $set)) {
             $set['email_norm'] = $set['email'] ? mb_strtolower($set['email']) : null;
@@ -541,7 +541,7 @@ final class AiReading
             $c = $db->one('SELECT field_sources FROM candidates WHERE id = ?', [$f['candidate_id']]);
             $src = json_decode((string) ($c['field_sources'] ?? '{}'), true) ?: [];
             $src['full_name'] = 'ai';
-            $db->update('candidates', ['full_name' => $f['suggested'], 'first_name' => explode(' ', $f['suggested'])[0], 'field_sources' => json_encode($src)], $f['candidate_id']);
+            $db->update('candidates', ['full_name' => $f['suggested'], 'first_name' => greeting_name(null, $f['suggested']), 'field_sources' => json_encode($src)], $f['candidate_id']);
             Audit::log('name_corrected', 'candidate', $f['candidate_id'], ['by' => $userId, 'via' => 'names to check']);
             $n++;
         }

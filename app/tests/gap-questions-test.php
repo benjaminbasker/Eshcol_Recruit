@@ -174,4 +174,28 @@ $again = $gq->rescore($appId);
 $fit2 = $fa->forApplication($appId);
 $check('re-applied to a fresh answer from the CV: same verdicts, same score', $fit2['result']['requirements'][0]['verdict'] === 'related' && (int) $fit2['score'] === (int) $fit['score']);
 $fa->saveRequirements($roleId, [['text' => 'Maintained books of accounts in Tally', 'critical' => true]]);
-$check('the position\'s requirements changed: the old assessment is out of date, so no questions until it is redone', $gq->forRole($cid, $roleId) === []);
+$check('requirements changed (assessment out of date) and the new one has no matching words: nothing asked', $gq->forRole($cid, $roleId) === []);
+
+echo "\nNo assessment: the matching words decide (6 Dec 2026)\n";
+$db->run('DELETE FROM fit_assessments WHERE application_id = ?', [$appId]);
+$db->run('DELETE FROM gap_answers WHERE application_id = ?', [$appId]);
+$wq = ["Zz GST returns $tag", "Zz Bank reconciliation $tag", "Zz Tally Prime $tag", "Zz Nobody looks for this $tag"];
+$fa->saveRequirements($roleId, [['text' => $wq[0], 'critical' => true], ['text' => $wq[3], 'critical' => true], ['text' => $wq[2], 'critical' => false], ['text' => $wq[1], 'critical' => true]]);
+$rt = new \Eshcol\Ats\Services\RequirementTerms($app);
+$rt->save($wq[0], ['gstr-1', 'gst return filing'], 'manual', $roleId);
+$rt->save($wq[1], ['bank reconciliation', 'brs'], 'manual', $roleId);
+$rt->save($wq[2], ['tally prime', 'tally erp'], 'manual', $roleId);
+\Eshcol\Ats\Services\Skills::forgetRequirementTerms();
+$texts = array_column($gq->forRole($cid, $roleId), 'text');
+$check('a CV too short to read: nothing asked', $texts === []);
+$db->run("UPDATE cv_files SET text = CONCAT(text, ?) WHERE candidate_id = ?", ["\nResponsibilities: month end closing, ledger scrutiny, vendor payments and statutory compliance for the group companies; worked closely with auditors every quarter.", $cid]);
+$texts = array_column($gq->forRole($cid, $roleId), 'text');
+$check('asked about requirements whose words are not in the CV, critical first', $texts === [$wq[1], $wq[2]]);
+$check('a requirement found in the CV (GSTR-1) is not asked', !in_array($wq[0], $texts, true));
+$check('a requirement Recruit has no words for is never put to the candidate', !in_array($wq[3], $texts, true));
+$db->insert('gap_answers', ['application_id' => $appId, 'candidate_id' => $cid, 'role_id' => $roleId, 'req_hash' => G::hash($wq[1]), 'requirement' => $wq[1], 'answer' => 'recent']);
+$check('an answered one is not asked again', array_column($gq->forRole($cid, $roleId), 'text') === [$wq[2]]);
+foreach ($wq as $q) {
+    $db->run('DELETE FROM requirement_terms WHERE phrase_key = ?', [\Eshcol\Ats\Services\Skills::phraseKey($q)]);
+}
+$db->run('DELETE FROM gap_answers WHERE application_id = ?', [$appId]);

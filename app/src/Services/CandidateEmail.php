@@ -205,8 +205,12 @@ final class CandidateEmail
         }
 
         // ---- signature: Benjamin's, unless the email is from someone else (an interview booked by a recruiter)
-        $sigName = (string) ($p['signature']['name'] ?? 'Benjamin Basker');
-        $sigLines = (array) ($p['signature']['lines'] ?? ['Founder and Managing Director', 'Eshcol Global Services (P) Ltd']);
+        // The plain-text copy signs as the HTML one does: the same person and their profile title. He signs as
+        // "Director" (17 Nov 2026); the old fallback said "Founder and Managing Director" (fixed 6 Dec 2026).
+        $sigUser = $p['signature']['user'] ?? null;
+        $sigUser ??= \Eshcol\Ats\App::get()->db->one("SELECT * FROM users WHERE role = 'owner' AND is_active = 1 ORDER BY id LIMIT 1") ?: [];
+        $sigName = (string) ($p['signature']['name'] ?? (trim((string) ($sigUser['name'] ?? '')) ?: 'Benjamin Basker'));
+        $sigLines = (array) ($p['signature']['lines'] ?? [trim((string) ($sigUser['title'] ?? '')) ?: 'Director', 'Eshcol Global Services (P) Ltd']);
         // Benjamin's formatted signature (17 Nov 2026): logo, name, title, company, mobile, website, social icons.
         $html[] = '<tr><td class="px" style="padding:18px 40px 0 40px;">' . signature_html($p['signature']['user'] ?? null) . '</td></tr>';
         $text[] = '';

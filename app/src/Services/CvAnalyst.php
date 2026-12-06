@@ -193,7 +193,7 @@ TXT;
         $name = $str('full_name', 160);
         if (trim((string) $c['full_name']) === '' && $name !== '' && FieldExtractor::looksLikeName($name) && preg_match('/^[\p{L}][\p{L}.\' ]{2,}$/u', $name)) {
             $name = mb_convert_case(mb_strtolower($name), MB_CASE_TITLE, 'UTF-8');
-            $set += ['full_name' => $name, 'first_name' => explode(' ', $name)[0]];
+            $set += ['full_name' => $name, 'first_name' => greeting_name(null, $name)];
             $filled[] = 'name';
         }
         $email = mb_strtolower($str('email', 190));

@@ -8,7 +8,8 @@ use Eshcol\Ats\Audit;
 
 /**
  * Asking candidates about gaps in their CV (audit B7, wording approved by Benjamin, 15 Nov 2026).
- * When the assessment finds a requirement "not mentioned" in the CV, the "Complete your application" form asks
+ * When the assessment finds a requirement "not mentioned" in the CV (or, with no up-to-date assessment, its matching
+ * words are not in the CV: 6 Dec 2026), the "Complete your application" form asks
  * "Have you done this in a job?" with the requirement quoted: at most 3 per position, critical ones first, worked
  * out when the form opens (so a later assessment adds its questions; nothing new is emailed). Free: no AI call.
  * Their answer, until someone checks it on the call:
@@ -97,10 +98,10 @@ final class GapQuestions
             return [];
         }
         $fit = (new FitAssessor($this->app))->forApplication($appId);
-        if (!$fit || $fit['status'] !== 'done' || $fit['outdated']) {
-            return [];
-        }
         $done = $this->answers($appId);
+        if (!$fit || $fit['status'] !== 'done' || $fit['outdated']) {
+            return $this->fromWords($candidateId, $roleId, $appId, $done);
+        }
         $gaps = [];
         foreach ($fit['requirements'] as $i => $r) {
             $row = null;
@@ -114,6 +115,33 @@ final class GapQuestions
             if ($base === 'not_mentioned' && !isset($done[$h]) && trim((string) $r['text']) !== '') {
                 $gaps[] = ['text' => (string) $r['text'], 'critical' => (bool) $r['critical'], 'hash' => $h, 'application_id' => $appId, 'order' => $i];
             }
+        }
+        usort($gaps, fn ($a, $b) => [$b['critical'], $a['order']] <=> [$a['critical'], $b['order']]);
+        return array_map(fn ($g) => array_diff_key($g, ['order' => 1]), array_slice($gaps, 0, self::MAX));
+    }
+
+    /**
+     * No up-to-date assessment (Benjamin, 6 Dec 2026: "3a"): the requirements whose matching words are not found in
+     * the CV ("? not found" on the checklist). Only requirements that have matching words are asked about, so a
+     * requirement Recruit cannot look for is never put to the candidate. Critical first, at most 3. Free.
+     * @param array<string, string> $done answers already given
+     */
+    private function fromWords(int $candidateId, int $roleId, int $appId, array $done): array
+    {
+        $db = $this->app->db;
+        $text = (string) $db->col('SELECT text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1', [$candidateId]);
+        if (preg_match_all('/\p{L}/u', $text) < 200) {
+            return []; // no readable CV: nothing to compare
+        }
+        $skills = new Skills($db);
+        $gaps = [];
+        foreach ((new FitAssessor($this->app))->requirements($roleId) as $i => $r) {
+            $t = trim((string) $r['text']);
+            $h = self::hash($t);
+            if ($t === '' || isset($done[$h]) || !$skills->wordsFor($t) || $skills->locate($text, $t) !== null) {
+                continue;
+            }
+            $gaps[] = ['text' => $t, 'critical' => (bool) $r['critical'], 'hash' => $h, 'application_id' => $appId, 'order' => $i];
         }
         usort($gaps, fn ($a, $b) => [$b['critical'], $a['order']] <=> [$a['critical'], $b['order']]);
         return array_map(fn ($g) => array_diff_key($g, ['order' => 1]), array_slice($gaps, 0, self::MAX));

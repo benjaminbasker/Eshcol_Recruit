@@ -57,6 +57,9 @@ final class AutoReview
         if (!$a || $a['is_pool'] || !$first || (int) $a['stage_id'] !== (int) $first['id']) {
             return null;
         }
+        if ($a['role_status'] === 'draft') {
+            return null; // held for a draft position (6 Dec 2026): left as it is until the position opens
+        }
         $other = (int) $db->col("SELECT COUNT(*) FROM applications x JOIN roles r ON r.id = x.role_id JOIN stages s ON s.id = x.stage_id
             WHERE x.candidate_id = ? AND x.id <> ? AND r.client_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold') AND s.kind = 'active'",
             [$a['candidate_id'], $applicationId, $a['client_id']]);

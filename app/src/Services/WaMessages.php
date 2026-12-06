@@ -235,7 +235,7 @@ final class WaMessages
             if (isset($out[$lead])) {
                 continue;
             }
-            $out[$lead] = ['lead' => $lead, 'candidate_id' => (int) $r['candidate_id'], 'first' => Questionnaires::firstName($r), 'title' => (string) $r['title'],
+            $out[$lead] = ['lead' => $lead, 'candidate_id' => (int) $r['candidate_id'], 'first' => Questionnaires::firstName($r), 'title' => wa_role((string) $r['title']),
                 'role_id' => (int) $r['role_id'], 'expired' => $r['lead_status'] === 'expired'];
         }
         return array_values($out);

@@ -5,7 +5,7 @@ $live = array_filter($roles, fn ($r) => in_array($r['status'], ['open', 'on_hold
 $waiting = array_sum(array_column($roles, 'undecided'));
 $sent = array_sum(array_column($roles, 'sent'));
 $ivs = array_sum(array_column($roles, 'interviews'));
-$first = trim((string) strtok((string) $me['name'], ' '));
+$first = greeting_name(null, (string) $me['name']);
 ?>
 <section class="portal-hero">
   <div>

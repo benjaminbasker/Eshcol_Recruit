@@ -36,7 +36,7 @@ final class FieldExtractor
         [$name, $nameSrc] = $this->name($text, $filename);
         $set('full_name', $name, $nameSrc);
         if ($name) {
-            $set('first_name', explode(' ', $name)[0], $nameSrc);
+            $set('first_name', greeting_name(null, $name), $nameSrc);
         }
         $set('email', $this->email($text), 'cv');
         $set('phone', $this->phone($text), 'cv');

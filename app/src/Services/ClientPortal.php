@@ -577,7 +577,7 @@ final class ClientPortal
     private function emailCode(array $c, string $code): void
     {
         $u = $this->app->db->one("SELECT name, title, mobile, email, role FROM users WHERE role = 'owner' ORDER BY id LIMIT 1") ?: ['name' => 'Eshcol Global'];
-        $first = trim((string) strtok((string) $c['name'], ' '));
+        $first = greeting_name(null, (string) $c['name']);
         $esc = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $font = 'font-family:Calibri, Arial, Helvetica, sans-serif; font-size:15px; line-height:22px; color:#222222;';
         $intro = 'Here is your code to sign in to the Eshcol Global client portal for ' . $c['client'] . '. It works once, for the next ' . self::CODE_MINUTES . ' minutes.';
@@ -606,7 +606,7 @@ final class ClientPortal
         $link = $this->url('/in/' . $token);
         $u = ($userId ? $db->one('SELECT name, title, mobile, email, role FROM users WHERE id = ?', [$userId]) : null)
             ?: ($db->one("SELECT name, title, mobile, email, role FROM users WHERE role = 'owner' ORDER BY id LIMIT 1") ?: ['name' => 'Eshcol Global']);
-        $first = trim((string) strtok((string) $c['name'], ' '));
+        $first = greeting_name(null, (string) $c['name']);
         if ($purpose === 'invite') {
             $subject = 'Your Eshcol Global client portal';
             $paras = ["We have set up a client portal for {$c['client']}. In one place you can see every candidate we send you for each position, give your decision and comments, offer interview times, and ask us for new positions.",

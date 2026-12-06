@@ -457,8 +457,8 @@ final class Questionnaires
 
     public static function firstName(?array $c): string
     {
-        $first = trim((string) (($c['first_name'] ?? '') ?: strtok((string) ($c['full_name'] ?? ''), ' ')));
-        return $first !== '' ? mb_convert_case(mb_strtolower($first), MB_CASE_TITLE) : '';
+        // Initials first ("B Benjamin") are skipped: greeting_name() (6 Dec 2026).
+        return greeting_name($c['first_name'] ?? null, $c['full_name'] ?? null);
     }
 
     // ---------------------------------------------------------------- the candidate's side
@@ -675,7 +675,7 @@ final class Questionnaires
                 $src[$col] = 'candidate';
             }
             if (isset($upd['full_name']) && $upd['full_name'] !== (string) $cand['full_name']) {
-                $upd['first_name'] = mb_substr((string) strtok($upd['full_name'], ' '), 0, 80);
+                $upd['first_name'] = mb_substr(greeting_name(null, $upd['full_name']), 0, 80);
             }
             if (isset($upd['exp_months'])) {
                 $upd['exp_as_of'] = date('Y-m-d');

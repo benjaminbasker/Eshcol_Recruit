@@ -96,7 +96,7 @@ final class AutoHousekeeping
             $link = $Q->link((int) $r['id']);
             $token = substr($link, strrpos($link, '/') + 1);
             $first = Questionnaires::firstName($r);
-            if ($token !== '' && $W->toCandidate((int) $r['candidate_id'], 'questions_request', [$first !== '' ? $first : 'there', (string) ($r['title'] ?: 'the role')], 'details_reminder', (int) $r['id'], null, [$token]) !== null) {
+            if ($token !== '' && $W->toCandidate((int) $r['candidate_id'], 'questions_request', [$first !== '' ? $first : 'there', wa_role((string) $r['title'])], 'details_reminder', (int) $r['id'], null, [$token]) !== null) {
                 $n++;
             }
         }

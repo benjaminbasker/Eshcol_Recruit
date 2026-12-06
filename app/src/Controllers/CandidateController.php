@@ -407,7 +407,7 @@ final class CandidateController extends Controller
                 $sources[$k] = 'you';
             }
         }
-        $data['first_name'] = $data['full_name'] ? explode(' ', $data['full_name'])[0] : null;
+        $data['first_name'] = $data['full_name'] ? greeting_name(null, $data['full_name']) : null;
         $data['email_norm'] = $data['email'];
         $data['phone_norm'] = FieldExtractor::normalisePhone($data['phone']);
         $data['field_sources'] = json_encode($sources);

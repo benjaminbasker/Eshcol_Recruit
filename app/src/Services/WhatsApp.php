@@ -32,7 +32,7 @@ final class WhatsApp
      */
     public function messages(array $c, ?array $application, string $senderName): array
     {
-        $first = trim((string) ($c['first_name'] ?: strtok((string) $c['full_name'], ' ')));
+        $first = greeting_name($c['first_name'] ?? null, $c['full_name'] ?? null);
         $first = $first !== '' ? mb_convert_case(mb_strtolower($first), MB_CASE_TITLE) : '';
         $me = trim((string) strtok($senderName, ' ')) ?: 'Benjamin';
         $hello = 'Hello' . ($first !== '' ? " $first" : '') . ", this is $me from Eshcol Global";

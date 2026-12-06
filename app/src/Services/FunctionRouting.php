@@ -865,6 +865,52 @@ final class FunctionRouting
         return $id;
     }
 
+    // ---------------------------------------------------------------- held for a draft position
+
+    /**
+     * People held for a client's draft position (Benjamin, 6 Dec 2026, "5b"): experienced Trainee Technicians apply
+     * to the open freshers' position (269) and were turned down there for experience, while their own position
+     * (270) waits as a draft for the client's pay. Each night, anyone on one of the client's open positions who fits
+     * the draft by its own rules (field or branch, place, qualification, experience) is put on it at the first stage,
+     * with a note. Nobody is messaged and nothing goes to the client; the automatic review leaves them alone while it
+     * is a draft. When the position opens, they are already on it.
+     * Only drafts that take CVs sent for others and have an experience band and a field or branch set, at a client
+     * with an open position. Free: no Claude. One line for Scheduled jobs.
+     */
+    public function holdForDrafts(int $perDraft = 400): string
+    {
+        $db = $this->app->db;
+        $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' AND is_active = 1 ORDER BY id LIMIT 1");
+        if (!$owner) {
+            return '';
+        }
+        $importer = new CandidateImporter($this->app);
+        $out = [];
+        foreach ($db->all("SELECT d.* FROM roles d WHERE d.status = 'draft' AND d.is_pool = 0 AND d.accepts_routed = 1
+                AND (d.exp_min IS NOT NULL OR d.exp_max IS NOT NULL) AND (COALESCE(d.function_codes, '') <> '' OR COALESCE(d.eng_branches, '') <> '')
+                AND EXISTS (SELECT 1 FROM roles o WHERE o.client_id = d.client_id AND o.status = 'open' AND o.is_pool = 0) ORDER BY d.id") as $d) {
+            $n = 0;
+            foreach ($db->all("SELECT c.* FROM candidates c WHERE c.unreliable_at IS NULL AND c.red_listed_at IS NULL
+                    AND EXISTS (SELECT 1 FROM applications a JOIN roles o ON o.id = a.role_id WHERE a.candidate_id = c.id AND o.client_id = ? AND o.status = 'open' AND o.is_pool = 0)
+                    AND NOT EXISTS (SELECT 1 FROM applications x WHERE x.candidate_id = c.id AND x.role_id = ?)
+                    ORDER BY c.id DESC LIMIT " . (int) $perDraft, [(int) $d['client_id'], (int) $d['id']]) as $cand) {
+                [$res, $why] = $this->decide($cand, $this->cat->current((int) $cand['id']), $d);
+                if ($res !== 'pipeline' || !$importer->attach((int) $cand['id'], (int) $d['id'], $owner, 'routed')) {
+                    continue;
+                }
+                $m = exp_now($cand);
+                $note = 'Held for this position while it is a draft: ' . ($m === null ? 'experience not known' : round($m / 12, 1) . ' yrs') . ($why !== '' ? "; $why" : '');
+                $db->run('UPDATE applications SET fit_note = ? WHERE candidate_id = ? AND role_id = ?', [mb_substr($note, 0, 255), $cand['id'], $d['id']]);
+                Audit::log('cv_routed', 'candidate', (int) $cand['id'], ['to' => [(int) $d['id']], 'by' => 'draft_hold']);
+                $n++;
+            }
+            if ($n) {
+                $out[] = "$n held for {$d['title']}";
+            }
+        }
+        return $out ? 'draft positions: ' . implode('; ', $out) : '';
+    }
+
     // ---------------------------------------------------------------- found in your database
 
     /**

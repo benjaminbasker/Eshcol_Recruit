@@ -119,6 +119,11 @@ $tasks = [
     'field_inventory' => [fn () => $dueDaily('field_inventory', 1) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\FieldInventory($app))->runDue(2);
     }],
+    // People held for a client's draft position (6 Dec 2026): experienced trainees turned down on the freshers' 269
+    // are put on the draft 270 by its own rules, at 6 am. Nobody is messaged.
+    'draft_holds' => [fn () => $dueDaily('draft_holds', 6) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\FunctionRouting($app))->holdForDrafts();
+    }],
     // The local copy of the NQR catalogue (update 096, 5 Dec 2026): every sector and qualification name, read a few
     // sectors a run (about 5 s each) until all are in, then again once a month. Never more than a minute of a run.
     'nqr_catalogue' => [fn () => $dueEvery('nqr_catalogue', 10) && !(new \Eshcol\Ats\Services\Migrator($app))->pending() && (new \Eshcol\Ats\Services\FieldInventory($app))->catalogueDue(), function () use ($app, $tickStart) {

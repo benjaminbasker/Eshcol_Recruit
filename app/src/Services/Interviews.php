@@ -527,7 +527,7 @@ final class Interviews
         $told = '';
         $contact = $db->one('SELECT name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL ORDER BY id LIMIT 1', [$a['client_id']]);
         if ($contact) {
-            $cfirst = trim((string) strtok((string) $contact['name'], ' '));
+            $cfirst = greeting_name(null, (string) $contact['name']);
             $where = $kind === 'virtual' ? "Online: {$iv['meeting_link']}" : ($kind === 'in_person' ? 'In person at: ' . one_line($iv['address']) : 'By phone');
             $fix = $round !== $oldRound ? " (please note this is round $round, not round $oldRound as in our earlier email)" : '';
             $body = ($cfirst !== '' ? "$cfirst," : 'Hello,') . "\n\nPlease note that the round $round interview with {$a['full_name']} (" . ref_candidate($a['candidate_id']) . ") for the {$a['title']} position has been rescheduled$fix:\n\n"
@@ -596,7 +596,7 @@ final class Interviews
         }
         if ($contact) {
             $when = $this->when($iv);
-            $cfirst = trim((string) strtok((string) $contact['name'], ' '));
+            $cfirst = greeting_name(null, (string) $contact['name']);
             $where = $iv['kind'] === 'virtual' ? "Online: {$iv['meeting_link']}" : ($iv['kind'] === 'in_person' ? 'In person at: ' . one_line($iv['address']) : 'By phone');
             $cbody = ($cfirst !== '' ? "$cfirst," : 'Hello,') . "\n\nThis confirms the round {$iv['round']} interview with {$a['full_name']} (" . ref_candidate($a['candidate_id']) . ") for the {$a['title']} position:\n\n"
                 . "Date & Time: $when\n$where\n\nA calendar invite is attached. I'll be in touch for your feedback after the interview.";
@@ -679,7 +679,7 @@ final class Interviews
                 $wheres[$where] = true;
                 $files[] = ['ics' => $this->ics($iv, $a, true), 'name' => 'Interview ' . ($n + 1) . ' - ' . preg_replace('/[^\p{L}\p{N} .-]/u', '', (string) $a['full_name']) . '.ics'];
             }
-            $cfirst = trim((string) strtok((string) $contact['name'], ' '));
+            $cfirst = greeting_name(null, (string) $contact['name']);
             $count = count($ids);
             $oneWhere = count($wheres) === 1 ? array_key_first($wheres) : null; // the same Meet link for all: once, under the table
             $intro = ($cfirst !== '' ? "$cfirst," : 'Hello,') . "\n\nThis confirms the " . ($count === 1 ? 'interview' : "$count interviews") . ' arranged today:';
@@ -1059,7 +1059,7 @@ final class Interviews
         }
         $contact = $tellClient ? $db->one('SELECT name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL ORDER BY id LIMIT 1', [$a['client_id']]) : null;
         if ($contact) {
-            $cfirst = trim((string) strtok((string) $contact['name'], ' '));
+            $cfirst = greeting_name(null, (string) $contact['name']);
             $body = ($cfirst !== '' ? "$cfirst," : 'Hello,') . "\n\nPlease note that the round {$iv['round']} interview with {$a['full_name']} (" . ref_candidate($a['candidate_id']) . ") for the {$a['title']} position, on $whenTxt, has been cancelled"
                 . ($reason !== '' ? ": $reason." : '.') . " Please remove it from your calendar; I'll be in touch.";
             $this->queue('client_interview', ['email' => $contact['email'], 'full_name' => $contact['name'], 'candidate_id' => null],
@@ -1109,8 +1109,7 @@ final class Interviews
 
     private function firstName(array $a): string
     {
-        $f = trim((string) ($a['first_name'] ?: strtok((string) $a['full_name'], ' ')));
-        return $f !== '' ? mb_convert_case(mb_strtolower($f), MB_CASE_TITLE) : '';
+        return greeting_name($a['first_name'] ?? null, $a['full_name'] ?? null);
     }
 
     private function url(string $u): string

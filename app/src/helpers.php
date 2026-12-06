@@ -248,6 +248,52 @@ function signature_lines(array $u): array
 }
 
 /**
+ * The name to greet someone by (Benjamin, 6 Dec 2026). In India initials often come first: "B Benjamin",
+ * "B. Benjamin", "S.K. Arun", "K.S.Ravi", "BK Benjamin". Messages said "Dear B". The leading (or trailing) initials
+ * are skipped and the name is used: "Benjamin". A two-letter capital word counts as initials only when the rest of the
+ * name is not all capitals ("BK Benjamin", not "OM PRAKASH"). A name that is nothing but initials is used whole.
+ * $first: the stored first name, used when it is a real name (so a name corrected by hand wins). Title case.
+ */
+function greeting_name(?string $first, ?string $full = null): string
+{
+    $pick = function (string $s): string {
+        $s = trim((string) preg_replace('/\s+/u', ' ', str_replace(['.', ','], ['. ', ' '], $s)));
+        if ($s === '') {
+            return '';
+        }
+        $tokens = explode(' ', $s);
+        $allCaps = mb_strtoupper($s) === $s;
+        foreach ($tokens as $t) {
+            $w = trim($t, '. ');
+            $letters = (int) preg_match_all('/\p{L}/u', $w);
+            $initial = $letters <= 1 || ($letters === 2 && !$allCaps && count($tokens) > 1 && mb_strtoupper($w) === $w);
+            if (!$initial) {
+                return $w;
+            }
+        }
+        return '';
+    };
+    $name = $pick((string) $first);
+    if ($name === '') {
+        $name = $pick((string) $full);
+    }
+    if ($name === '') {
+        $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($full ?: $first)));
+    }
+    return $name === '' ? '' : mb_convert_case(mb_strtolower($name), MB_CASE_TITLE);
+}
+
+/**
+ * The position as a WhatsApp template reads it ("thank you for your interest in the {{2}} role"). With no position
+ * (or only a talent pool) it says "suitable": "the suitable role", never "the a role role" (Benjamin, 6 Dec 2026).
+ */
+function wa_role(?string $title): string
+{
+    $t = trim((string) $title);
+    return $t !== '' ? $t : 'suitable';
+}
+
+/**
  * The formatted email signature (Benjamin's design, Eshcol_Email_Signature.html; 17 Nov 2026), for every email the
  * app sends: "Regards," then the logo beside name, title, company, mobile and website, then the LinkedIn, Facebook,
  * X and "Follow Us" icons. The images are served from this app (assets/sig/), not embedded, so Gmail shows them.

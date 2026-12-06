@@ -1,6 +1,6 @@
 <?php /** @var array $iv @var array $a @var array $slots @var string $token @var ?string $error @var ?string $when */
 $kinds = \Eshcol\Ats\Services\Interviews::KINDS;
-$first = trim((string) ($a['first_name'] ?: strtok((string) $a['full_name'], ' ')));
+$first = greeting_name($a['first_name'] ?? null, $a['full_name'] ?? null);
 ?>
 <section class="pub-card">
   <?php $cl = client_logo($a + ['name' => $a['client_display']], 'pub', '/i/' . $token . '/logo'); if ($cl): ?><div class="pub-for"><?= $cl ?></div><?php endif; ?>

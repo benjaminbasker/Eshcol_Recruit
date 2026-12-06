@@ -1,4 +1,4 @@
-<?php $labels = \Eshcol\Ats\Services\Shortlists::DECISIONS; $first = trim((string) strtok((string) $s['to_name'], ' ')); ?>
+<?php $labels = \Eshcol\Ats\Services\Shortlists::DECISIONS; $first = greeting_name(null, (string) $s['to_name']); ?>
 <section class="pub-card">
   <?php $cl = client_logo($s, 'pub', '/s/' . $token . '/logo'); if ($cl): ?><div class="pub-for"><span class="small muted">Prepared for</span><?= $cl ?></div><?php endif; ?>
   <p class="eyebrow">Shortlist for your review</p>

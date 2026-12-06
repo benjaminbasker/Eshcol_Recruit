@@ -99,8 +99,7 @@ final class QuestionnaireController extends Controller
     private function firstName(int $candidateId): string
     {
         $c = $this->db->one('SELECT first_name, full_name FROM candidates WHERE id = ?', [$candidateId]);
-        $f = trim((string) ($c['first_name'] ?: strtok((string) ($c['full_name'] ?? ''), ' ')));
-        return $f !== '' ? mb_convert_case(mb_strtolower($f), MB_CASE_TITLE) : '';
+        return greeting_name($c['first_name'] ?? null, $c['full_name'] ?? null);
     }
 
     private function public(string $template, array $data, int $code = 200): never

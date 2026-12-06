@@ -460,7 +460,7 @@ final class ClientAgreements
     private function mail(string $to, string $toName, string $subject, array $paras, ?array $button, array $u, array $attach, ?int $userId, string $small = ''): void
     {
         $esc = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $first = trim((string) strtok($toName, ' '));
+        $first = greeting_name(null, $toName);
         $font = 'font-family:Calibri, Arial, Helvetica, sans-serif; font-size:15px; line-height:22px; color:#222222;';
         $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0; padding:16px; background:#FFFFFF;">'
             . '<div style="' . $font . ' max-width:600px;"><p style="margin:0 0 14px 0;">' . ($first !== '' ? $esc($first) . ',' : 'Hello,') . '</p>'

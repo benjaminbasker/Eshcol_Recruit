@@ -426,7 +426,7 @@ final class MailIntake
         $src = json_decode((string) ($c['field_sources'] ?? '{}'), true) ?: [];
         $src['full_name'] = $src['first_name'] = 'email';
         $db->run('UPDATE candidates SET full_name = ?, first_name = ?, field_sources = ? WHERE id = ?',
-            [$name, explode(' ', $name)[0], json_encode($src), $candidateId]);
+            [$name, greeting_name(null, $name), json_encode($src), $candidateId]);
     }
 
     /** A person's own address: not a job board, not a no-reply, not one of ours. */

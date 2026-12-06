@@ -103,9 +103,9 @@ final class Acknowledger
         Audit::log('ack_queued', 'candidate', $candidateId, ['email' => $id, 'held' => (bool) $hold, 'details_link' => (bool) $lead]);
         // WhatsApp too, at the same time as the email (not while the address is held for a check).
         if (!$hold) {
-            $title = (string) ($db->col('SELECT title FROM roles WHERE id = ?', [$roleId]) ?: 'a role'); // the template reads "applying for {{2}} with Eshcol Global"
-            $first = trim((string) ($c['first_name'] ?: strtok((string) $c['full_name'], ' ')));
-            $name = $first !== '' ? mb_convert_case(mb_strtolower($first), MB_CASE_TITLE) : 'there';
+            // The template reads "thank you for your interest in the {{2}} role": with no position (or only a talent pool), "suitable".
+            $title = wa_role((string) $db->col('SELECT title FROM roles WHERE id = ? AND is_pool = 0', [$roleId]));
+            $name = Questionnaires::firstName($c) ?: 'there';
             $when = date('Y-m-d H:i:s', time() + self::DELAY_MINUTES * 60);
             // When the email asks for their details (salary, notice, location), the WhatsApp asks too, with the button to
             // their own form (1 Dec 2026: Benjamin saw only "thank you" on WhatsApp): questions_request, not application_received.
