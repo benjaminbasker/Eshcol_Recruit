@@ -647,6 +647,7 @@ final class FitAssessor
         [$res] = self::checkQuotes($res, $text . "\n" . self::blind($text, $cand) . "\n" . json_encode($jobs, JSON_UNESCAPED_UNICODE));
         // What the candidate told us about gaps in the CV (B7) still counts after a new assessment.
         $res = GapQuestions::apply($res, $reqs, (new GapQuestions($this->app))->answers((int) $fit['application_id']));
+        $res = self::markWords($res, $reqs, $text, new Skills($db));
         $scored = self::score($res, $reqs, $role, $ladder);
         $db->update('fit_assessments', ['status' => 'done', 'batch_id' => null, 'role_version' => $version ?? $this->roleVersion($role), 'result' => json_encode($res, JSON_UNESCAPED_UNICODE),
             'score' => $scored['score'], 'band' => $scored['band'], 'breakdown' => json_encode($scored, JSON_UNESCAPED_UNICODE), 'model' => (string) $msg->model,
@@ -921,10 +922,15 @@ final class FitAssessor
         $met = 0;
         foreach ($reqs as $i => $r) {
             $v = self::verdictFor($res, $i);
+            // The requirement's matching words found in the CV (Benjamin, 7 Dec 2026: "GST filing" proves "GST returns
+            // (GSTR-1 and GSTR-3B)"): proven, whatever Claude said, unless the CV contradicts it. See markWords().
+            if ($v !== 'contradicted' && self::wordsFoundFor($res, $i) !== null) {
+                $v = 'proven';
+            }
             $w = $r['critical'] ? 2 : 1;
             $sumW += $w;
             // The candidate's own answer about a gap (B7): "some exposure" counts a quarter until checked.
-            $got += $w * (self::gapCredit($res, $i) ?? self::VERDICTS[$v][3]);
+            $got += $w * ($v === 'proven' ? 1.0 : (self::gapCredit($res, $i) ?? self::VERDICTS[$v][3]));
             $met += $v === 'proven' ? 1 : 0;
             if ($r['critical'] && in_array($v, ['not_mentioned', 'contradicted'], true) && $knock === null) {
                 $knock = ($v === 'contradicted' ? 'Critical requirement contradicted by the CV: ' : 'Critical requirement not shown: ') . $r['text'];
@@ -933,15 +939,16 @@ final class FitAssessor
         $parts['must'] = ['label' => 'Must-haves', 'max' => $W['must'], 'points' => $sumW ? $W['must'] * $got / $sumW : $W['must'],
             'note' => "$met of " . count($reqs) . ' proven'];
         // Relevant experience against the band (Benjamin, 10 Nov 2026): rises from 70% at the bottom of the
-        // band to 100% at the top; above it within the allowance 100%; below it 50% down to 30% at the
-        // allowance limit, less beyond; well above 30%. The same rule as the free score (RoleRouter::expFit).
+        // band to 100% at the top; above it 100% (7 Dec 2026: more experience never costs points, the note says so);
+        // below it 50% down to 30% at the allowance limit, less beyond. The same rule as the free score (RoleRouter::expFit).
         $months = max(0, (int) ($res['relevant_experience_months'] ?? 0));
         [$f, $n] = RoleRouter::expFit($role, $months / 12);
         $parts['experience'] = ['label' => 'Relevant experience', 'max' => $W['experience'], 'points' => $W['experience'] * $f,
             'note' => experience($months) . " relevant, $n"];
         $sen = (string) ($res['seniority'] ?? '');
-        $parts['seniority'] = ['label' => 'Seniority', 'max' => $W['seniority'], 'points' => $W['seniority'] * (['right' => 1.0, 'above' => 0.5, 'below' => 0.4][$sen] ?? 0.0),
-            'note' => ['right' => 'right level', 'above' => 'more senior than the role', 'below' => 'more junior than the role'][$sen] ?? 'unclear'];
+        // More senior than the role costs nothing (Benjamin, 7 Dec 2026); the note says so, for the call.
+        $parts['seniority'] = ['label' => 'Seniority', 'max' => $W['seniority'], 'points' => $W['seniority'] * (['right' => 1.0, 'above' => 1.0, 'below' => 0.4][$sen] ?? 0.0),
+            'note' => ['right' => 'right level', 'above' => 'more senior than the role (no points off; check salary and fit)', 'below' => 'more junior than the role'][$sen] ?? 'unclear'];
         // Qualification ladder: base 5, higher 7, top 10, below 0; a role asking for one level only gives it 10.
         $lvl = (string) ($res['qualification_level'] ?? '');
         $tiers = trim($ladder['higher'] ?? '') !== '' || trim($ladder['top'] ?? '') !== '';
@@ -1011,6 +1018,39 @@ final class FitAssessor
             }
         }
         return [$res, $missing];
+    }
+
+    /** The matching word found in the CV for requirement $i (0-based), or null. Set by markWords(). */
+    public static function wordsFoundFor(array $res, int $i): ?string
+    {
+        foreach ((array) ($res['requirements'] ?? []) as $r) {
+            if ((int) ($r['number'] ?? 0) === $i + 1) {
+                $w = trim((string) ($r['words_found'] ?? ''));
+                return $w !== '' ? $w : null;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Marks each requirement whose matching words (requirement_terms, the dictionary) are in the CV text, with the
+     * words found (7 Dec 2026). score() then counts it proven: Claude asks for the form names ("GSTR-1 and GSTR-3B"),
+     * the words accept the way CVs write it ("GST Filing"). Free: plain code, no Claude call.
+     */
+    public static function markWords(array $res, array $reqs, string $cvText, Skills $skills): array
+    {
+        foreach ((array) ($res['requirements'] ?? []) as $k => $r) {
+            unset($res['requirements'][$k]['words_found']);
+            $req = $reqs[(int) ($r['number'] ?? 0) - 1] ?? null;
+            if ($req === null || trim($cvText) === '' || !$skills->wordsFor((string) $req['text'])) {
+                continue; // no matching words written for this requirement yet: Claude's verdict stands
+            }
+            $hit = $skills->locate($cvText, (string) $req['text']);
+            if ($hit) {
+                $res['requirements'][$k]['words_found'] = mb_substr((string) $hit['term'], 0, 80);
+            }
+        }
+        return $res;
     }
 
     private static function gapCredit(array $res, int $i): ?float
@@ -1203,13 +1243,16 @@ TXT;
      * as they are (their answers are numbered against the old list). Returns [rescored, changed].
      * @return array{0:int, 1:int}
      */
-    public function rescoreAll(): array
+    public function rescoreAll(?int $roleId = null): array
     {
         $db = $this->app->db;
         $n = 0;
         $changed = 0;
         $roles = [];
-        foreach ($db->all("SELECT id, role_id, result, score, band, role_version FROM fit_assessments WHERE status = 'done' AND result IS NOT NULL") as $f) {
+        $skills = new Skills($db);
+        Skills::forgetRequirementTerms(); // words saved a moment ago are used
+        $only = $roleId !== null ? ' AND role_id = ' . (int) $roleId : '';
+        foreach ($db->all("SELECT id, role_id, candidate_id, result, score, band, role_version FROM fit_assessments WHERE status = 'done' AND result IS NOT NULL$only") as $f) {
             $rid = (int) $f['role_id'];
             if (!isset($roles[$rid])) {
                 $role = $db->one('SELECT * FROM roles WHERE id = ?', [$rid]);
@@ -1220,8 +1263,12 @@ TXT;
                 continue;
             }
             [$role, $reqs, $ladder] = $roles[$rid];
+            // The requirement's matching words, looked for again in the latest CV (7 Dec 2026): free, no Claude call.
+            $cv = (string) $db->col('SELECT text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1', [(int) $f['candidate_id']]);
+            $res = self::markWords($res, $reqs, $cv, $skills);
             $s = self::score($res, $reqs, $role, $ladder);
-            $db->update('fit_assessments', ['score' => $s['score'], 'band' => $s['band'], 'breakdown' => json_encode($s, JSON_UNESCAPED_UNICODE)], (int) $f['id']);
+            $db->update('fit_assessments', ['result' => json_encode($res, JSON_UNESCAPED_UNICODE), 'score' => $s['score'], 'band' => $s['band'],
+                'breakdown' => json_encode($s, JSON_UNESCAPED_UNICODE)], (int) $f['id']);
             $n++;
             $changed += ((int) $f['score'] !== $s['score'] || $f['band'] !== $s['band']) ? 1 : 0;
         }

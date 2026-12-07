@@ -155,7 +155,7 @@ $band = ['exp_min' => 5, 'exp_max' => 10, 'exp_allow_below' => 1, 'exp_allow_abo
 $fit = fn (float $y) => round(Eshcol\Ats\Services\RoleRouter::expFit($band, $y)[0], 2);
 check('5–10 band: 5 yrs 70%, 7.5 yrs 85%, 10 yrs 100% (rises through the band)', [$fit(5), $fit(7.5), $fit(10)], [0.7, 0.85, 1.0]);
 check('below the band, inside the −1 allowance: 4.5 yrs 40%, 4 yrs 30% (Deepa Rani was 90%)', [$fit(4.5), $fit(4)], [0.4, 0.3]);
-check('above the band, inside the allowance: 100% (Benjamin); beyond it 30%', [$fit(12), $fit(15), $fit(16)], [1.0, 1.0, 0.3]);
+check('above the band: 100% inside the allowance and beyond it (Benjamin, 7 Dec 2026)', [$fit(12), $fit(15), $fit(16)], [1.0, 1.0, 1.0]);
 check('below the allowance falls towards 0', $fit(2) < 0.3 && $fit(0) === 0.0, true);
 
 echo "\nBlind assessment (10 Nov 2026)\n";

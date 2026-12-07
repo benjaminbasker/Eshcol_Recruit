@@ -228,7 +228,8 @@ final class RoleRouter
             }
             return [$lo > 0 ? max(0.0, 0.3 * $years / $lo) : 0.0, 'below the allowance'];
         }
-        return self::inWindow($role, $years) ? [1.0, 'above band, within allowance'] : [0.3, 'well above band'];
+        // More experience than asked never costs points (Benjamin, 7 Dec 2026): full marks, and the note says so.
+        return self::inWindow($role, $years) ? [1.0, 'above band, within allowance'] : [1.0, 'well above band (more experience than asked)'];
     }
 
     public static function inWindow(array $role, float $years): bool

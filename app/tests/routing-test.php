@@ -135,7 +135,7 @@ $role = $db->one('SELECT * FROM roles WHERE id = ?', [$exec]);
 $crit = $db->all('SELECT kind, value FROM role_criteria WHERE role_id = ?', [$exec]);
 $score = fn (int $months) => $sc->score($role, $crit, ['exp_months' => $months, 'exp_as_of' => null] + array_fill_keys(['qualifications', 'location', 'notice_days', 'ctc_expected_lpa'], null), 'Tally GST')['breakdown']['parts']['experience'];
 $check('score: 8 yrs on a 2–5 role is "within allowance"', str_contains($score(96)['note'], 'within allowance'));
-$check('score: 14 yrs is "well above band" and scores lower', str_contains($score(168)['note'], 'well above band') && $score(168)['points'] < $score(96)['points']);
+$check('score: 14 yrs is "well above band", full points, the note says so (7 Dec 2026)', str_contains($score(168)['note'], 'well above band') && $score(168)['points'] == $score(96)['points']);
 
 echo "\nSwitches\n";
 $db->run('UPDATE settings SET v = \'0\' WHERE k = \'routing_enabled\'');

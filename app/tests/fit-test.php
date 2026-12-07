@@ -171,9 +171,9 @@ $check('in the band it rises: 2 yrs (bottom of 2–5) 70% = 21, 5 yrs 100% = 30'
     && $sc(['relevant_experience_months' => 60])['parts']['experience']['points'] == 30);
 $check('below the band: 1.5 yrs 40% = 12, 1 yr (the allowance limit) 30% = 9', $sc(['relevant_experience_months' => 18])['parts']['experience']['points'] == 12
     && $sc(['relevant_experience_months' => 12])['parts']['experience']['points'] == 9);
-$check('above the band within the allowance 100%, beyond it 30%', $sc(['relevant_experience_months' => 84])['parts']['experience']['points'] == 30
-    && $sc(['relevant_experience_months' => 132])['parts']['experience']['points'] == 9);
-$check('seniority: above 5, below 4', $sc(['seniority' => 'above'])['parts']['seniority']['points'] == 5 && $sc(['seniority' => 'below'])['parts']['seniority']['points'] == 4);
+$check('above the band: 100% within the allowance and beyond it, the note says so (7 Dec 2026)', $sc(['relevant_experience_months' => 84])['parts']['experience']['points'] == 30
+    && $sc(['relevant_experience_months' => 132])['parts']['experience']['points'] == 30 && str_contains($sc(['relevant_experience_months' => 132])['parts']['experience']['note'], 'more experience than asked'));
+$check('seniority: above 10 (no points off, 7 Dec 2026), below 4', $sc(['seniority' => 'above'])['parts']['seniority']['points'] == 10 && $sc(['seniority' => 'below'])['parts']['seniority']['points'] == 4 && str_contains($sc(['seniority' => 'above'])['parts']['seniority']['note'], 'no points off'));
 $check('stability and fit both poor: 0', $sc(['stability' => 'poor', 'fit' => 'poor'])['parts']['stability']['points'] == 0);
 $check('commute, notice and salary are not scored', array_keys($sc([])['parts']) === ['must', 'experience', 'seniority', 'qualification', 'stability']);
 

@@ -114,6 +114,13 @@ $tasks = [
     'requirement_words' => [fn () => \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\RequirementTerms($app))->runMissing(3);
     }],
+    // The scoring rules of 7 Dec 2026 (more experience and seniority cost nothing; matching words prove a must-have):
+    // every stored Claude assessment scored again once, free, with no Claude call.
+    'fit_rescore' => [fn () => $app->setting('fit_rescored') !== '2026-12-07' && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        [$n, $changed] = (new \Eshcol\Ats\Services\FitAssessor($app))->rescoreAll();
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('fit_rescored', '2026-12-07') ON DUPLICATE KEY UPDATE v = VALUES(v)");
+        return "$n Claude assessments scored again, $changed changed";
+    }],
     // The skills inventory for every field open positions are in (5 Dec 2026): official NQR files + our own CVs,
     // every wording checked against our CVs. Fields never built, or with 100 more CVs since; two a night.
     'field_inventory' => [fn () => $dueDaily('field_inventory', 1) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

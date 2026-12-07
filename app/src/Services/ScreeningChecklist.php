@@ -155,6 +155,10 @@ final class ScreeningChecklist
         if ($keep) {
             return self::line('exp', 'Experience', self::CHECK, $f($y) . " years; the position asks for $band. Over-experienced: kept for you to decide.");
         }
+        // Above the range is never a miss (Benjamin, 7 Dec 2026): salary has its own line. Below the allowance still is.
+        if ($max !== null && $y > $max) {
+            return self::line('exp', 'Experience', self::CHECK, $f($y) . " years; the position asks for $band. More experience than asked: check salary and fit.");
+        }
         return self::line('exp', 'Experience', RoleRouter::inWindow($role, $y) ? self::CHECK : self::MISS,
             $f($y) . " years; the position asks for $band" . (RoleRouter::inWindow($role, $y) ? ', within the allowance.' : '.'));
     }
@@ -205,6 +209,8 @@ final class ScreeningChecklist
             foreach ((array) ($f['result']['requirements'] ?? []) as $x) {
                 if ((int) ($x['number'] ?? 0) === $i + 1) {
                     $v = FitAssessor::verdict($x['verdict'] ?? null);
+                    // Its matching words are in the CV (7 Dec 2026): shown, as in the score.
+                    $v = $v !== 'contradicted' && !empty($x['words_found']) ? 'proven' : $v;
                 }
             }
             if (in_array($v, ['proven', 'partly'], true)) {

@@ -112,7 +112,8 @@ final class GapQuestions
             }
             $base = $row ? FitAssessor::verdict($row['verdict_cv'] ?? $row['verdict'] ?? null) : null;
             $h = self::hash((string) $r['text']);
-            if ($base === 'not_mentioned' && !isset($done[$h]) && trim((string) $r['text']) !== '') {
+            // Found in the CV by its matching words (7 Dec 2026): proven, so never asked.
+            if ($base === 'not_mentioned' && empty($row['words_found']) && !isset($done[$h]) && trim((string) $r['text']) !== '') {
                 $gaps[] = ['text' => (string) $r['text'], 'critical' => (bool) $r['critical'], 'hash' => $h, 'application_id' => $appId, 'order' => $i];
             }
         }

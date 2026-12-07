@@ -95,3 +95,41 @@ ob_start();
 include dirname(__DIR__) . '/views/partials/fit_detail.php';
 $html = ob_get_clean();
 $check('the page marks the quote that was not found', substr_count($html, 'quote not found in the CV') === 1);
+
+echo "\nMatching words found in the CV count as proven (Benjamin, 7 Dec 2026)\n";
+$withWords = function (array $v, array $found) use ($reply): array {
+    $r = $reply($v);
+    foreach ($found as $i => $w) {
+        $r['requirements'][$i]['words_found'] = $w;
+    }
+    return $r;
+};
+$check('"partly" with its words in the CV: full points', F::score($withWords(['proven', 'partly', 'proven', 'proven'], [1 => 'tally prime']), $reqs, $role, $ladder)['parts']['must']['points'] === 40.0);
+$r = F::score($withWords(['not_mentioned', 'proven', 'proven', 'proven'], [0 => 'gst filing']), $reqs, $role, $ladder);
+$check('a critical one "not mentioned" but found by its words: no knock-out, counted proven', $r['knockout'] === null && $r['parts']['must']['note'] === '4 of 4 proven');
+$r = F::score($withWords(['contradicted', 'proven', 'proven', 'proven'], [0 => 'gst filing']), $reqs, $role, $ladder);
+$check('"contradicted" stays contradicted even when the words are there', $r['band'] === 'Weak' && $r['knockout'] !== null);
+
+// markWords with real words: a temporary requirement with its words, a CV that writes it another way.
+$db = $app->db;
+$phrase = 'Zz GST returns ' . bin2hex(random_bytes(3));
+$db->run('INSERT INTO requirement_terms (phrase_key, phrase, terms, source) VALUES (?, ?, ?, ?)',
+    [\Eshcol\Ats\Services\Skills::phraseKey($phrase), $phrase, json_encode(['gst filing', 'gstr-3b']), 'test']);
+\Eshcol\Ats\Services\Skills::forgetRequirementTerms();
+try {
+    $wReqs = [['text' => $phrase, 'critical' => true], ['text' => 'Something with no words yet', 'critical' => false]];
+    $res = ['requirements' => [['number' => 1, 'verdict' => 'partly'], ['number' => 2, 'verdict' => 'partly']]];
+    $marked = F::markWords($res, $wReqs, "Senior Accountant\nGST Filing & TDS Returns filing on time", new \Eshcol\Ats\Services\Skills($db));
+    $check('markWords: the words found are kept with the requirement', strtolower((string) ($marked['requirements'][0]['words_found'] ?? '')) === 'gst filing');
+    $check('markWords: a requirement with no words yet is left to Claude', !isset($marked['requirements'][1]['words_found']));
+    $again = F::markWords($marked, $wReqs, 'A CV about something else entirely', new \Eshcol\Ats\Services\Skills($db));
+    $check('markWords: a new CV without the words clears the mark', !isset($again['requirements'][0]['words_found']));
+    $f = ['status' => 'done', 'outdated' => false, 'score' => 80, 'band' => 'Strong', 'result' => $marked + $base, 'breakdown' => ['parts' => []], 'model' => F::MODEL, 'created_at' => '2026-12-07 10:00:00'];
+    $reqs = $wReqs;
+    ob_start();
+    include dirname(__DIR__) . '/views/partials/fit_detail.php';
+    $html = ob_get_clean();
+    $check('the page says it was found in the CV, and how', str_contains($html, '✓ in the CV as &ldquo;GST Filing&rdquo;') || str_contains($html, '✓ in the CV as &ldquo;gst filing&rdquo;'));
+} finally {
+    $db->run('DELETE FROM requirement_terms WHERE phrase_key = ?', [\Eshcol\Ats\Services\Skills::phraseKey($phrase)]);
+}

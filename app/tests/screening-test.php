@@ -205,8 +205,8 @@ $check('salary: 4 LPA against 4.5 green; 4.8 amber (within 10%); 6 red; would ta
     && $S::salaryLine(['ctc_expected_lpa' => 6], 4.5)['state'] === 'miss' && $S::salaryLine(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.2], 4.5)['state'] === 'check');
 $check('notice: 30 against 30 green; 45 amber; 90 red; not known grey', $S::noticeLine(['notice_days' => 30], 30)['state'] === 'ok' && $S::noticeLine(['notice_days' => 45], 30)['state'] === 'check'
     && $S::noticeLine(['notice_days' => 90], 30)['state'] === 'miss' && $S::noticeLine([], 30)['state'] === 'unknown');
-$check('experience: 1 year against 2 to 3 is in the allowance (amber); 12 years expecting far over budget is red', $S::experienceLine(['exp_months' => 12, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3])['state'] === 'check'
-    && $S::experienceLine(['exp_months' => 144, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 9], ['exp_min' => 2, 'exp_max' => 3, 'exp_allow_above' => 2, 'ctc_max_lpa' => 4])['state'] === 'miss');
+$check('experience: 1 year against 2 to 3 is in the allowance (amber); 12 years is amber, never red (salary has its own line, 7 Dec 2026)', $S::experienceLine(['exp_months' => 12, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3])['state'] === 'check'
+    && $S::experienceLine(['exp_months' => 144, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 9], ['exp_min' => 2, 'exp_max' => 3, 'exp_allow_above' => 2, 'ctc_max_lpa' => 4])['state'] === 'check');
 // The over-experience rule (Benjamin, 4 Dec 2026: Balaji, 12.4 yrs, on a 3 to 5 year Accounts Executive).
 $acc = ['exp_min' => 3, 'exp_max' => 5, 'exp_allow_above' => 5, 'ctc_max_lpa' => 4.2, 'notice_max_days' => 30];
 $ob = fn (array $c, float $y = 12.4) => FunctionRouting::overBand($acc, $c, $y);
