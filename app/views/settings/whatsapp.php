@@ -31,6 +31,23 @@ foreach ($wa['templates'] as $t) {
   <p class="small muted">A reply of STOP turns WhatsApp off for that candidate.</p>
 </section>
 
+<section class="card" style="max-width:900px" id="wa-cvs">
+  <h2>CVs sent on WhatsApp (last 30 days)</h2>
+  <p class="small">A PDF or Word CV sent to the company number is taken in within 5 minutes, like a CV emailed to resume@: Claude reads it, it joins anyone we already have, goes to the positions that fit, and the person is thanked. A CV forwarded from someone else's number is added, but the sender is not messaged. Photos of a CV are not taken in yet: they are listed here to open on the phone.</p>
+  <?php $waCvs = (new \Eshcol\Ats\Services\WaCvIntake(\Eshcol\Ats\App::get()))->recent(); ?>
+  <?php if (!$waCvs): ?>
+    <p class="small muted">None yet.</p>
+  <?php else: ?>
+    <table class="table"><thead><tr><th>When</th><th>File</th><th>What happened</th><th>Candidate</th></tr></thead><tbody>
+    <?php foreach ($waCvs as $r): ?>
+      <tr><td class="small"><?= e(nice_date($r['received_at'], true)) ?></td><td class="small"><?= e((string) $r['body']) ?></td>
+        <td class="small"><?= e(\Eshcol\Ats\Services\WaCvIntake::outcome($r['handled'])) ?></td>
+        <td class="small"><?php if ($r['candidate_id']): ?><a href="/candidates/<?= (int) $r['candidate_id'] ?>"><?= e($r['full_name'] ?: ref_candidate($r['candidate_id'])) ?></a><?php endif; ?></td></tr>
+    <?php endforeach; ?>
+    </tbody></table>
+  <?php endif; ?>
+</section>
+
 <section class="card" style="max-width:900px" id="details-reminder">
   <h2>Remind about the details form</h2>
   <p class="small">A WhatsApp ("A few questions", with the button to their own form) to everyone on the ticked positions who was mailed for their details and hasn't answered. Only people whose application is still open, with a mobile, and not marked do not contact, red-listed or with WhatsApp off. A link that had run out is opened again for 14 days.</p>

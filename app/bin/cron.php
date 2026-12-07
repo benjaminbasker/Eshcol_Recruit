@@ -60,6 +60,9 @@ $tasks = [
         return Backup::remote($app) ? "$n CV file(s), $docs document/logo file(s) copied off-site" . ($gone ? ", $gone removed" : '') : 'skipped (off-site copy not set up)';
     }],
     // Waits while a database update is pending, so a message is never lost to a table not yet made.
+    // CVs sent on WhatsApp (7 Dec 2026): downloaded from WABridge's link and taken in like an emailed CV.
+    'wa_cv_intake' => [fn () => $dueEvery('wa_cv_intake', 5) && !(new \Eshcol\Ats\Services\Migrator($app))->pending() && (new \Eshcol\Ats\Services\WaCvIntake($app))->waiting(),
+        fn () => (new \Eshcol\Ats\Services\WaCvIntake($app))->run(10)],
     'mail_intake' => [fn () => \Eshcol\Ats\Services\MailIntake::enabled($app) && $dueEvery('mail_intake', 5) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         try {
             $s = (new \Eshcol\Ats\Services\MailIntake($app))->run(25);

@@ -153,6 +153,8 @@ final class WaInbox
     private function message(array $m): array
     {
         $body = $m['button']['text'] ?? $m['interactive']['button_reply']['title'] ?? $m['interactive']['list_reply']['title'] ?? $m['text']['body'] ?? (is_string($m['text'] ?? null) ? $m['text'] : null);
+        // A file (7 Dec 2026): its name, so the inbox shows what came; WaCvIntake takes CVs in.
+        $body ??= isset($m['document']) ? (string) ($m['document']['filename'] ?? $m['document']['caption'] ?? 'file') : null;
         $kind = isset($m['button']) || isset($m['interactive']) ? 'button' : (isset($m['text']) ? 'text' : (string) ($m['type'] ?? 'unknown'));
         return ['kind' => mb_substr($kind, 0, 20), 'from' => isset($m['from']) ? (string) $m['from'] : null, 'body' => $body !== null ? (string) $body : null, 'id' => isset($m['id']) ? (string) $m['id'] : null];
     }
