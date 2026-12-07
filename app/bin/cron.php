@@ -63,6 +63,9 @@ $tasks = [
     // CVs sent on WhatsApp (7 Dec 2026): downloaded from WABridge's link and taken in like an emailed CV.
     'wa_cv_intake' => [fn () => $dueEvery('wa_cv_intake', 5) && !(new \Eshcol\Ats\Services\Migrator($app))->pending() && (new \Eshcol\Ats\Services\WaCvIntake($app))->waiting(),
         fn () => (new \Eshcol\Ats\Services\WaCvIntake($app))->run(10)],
+    // Once (Benjamin's go, 7 Dec 2026): the files that came before that, 30 Nov to 7 Dec, taken in without messages.
+    'wa_cv_backfill' => [fn () => $app->setting('wa_cv_backfill') !== 'done' && $app->setting('wa_cv_since') !== null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(),
+        fn () => (new \Eshcol\Ats\Services\WaCvIntake($app))->backfill(50)],
     'mail_intake' => [fn () => \Eshcol\Ats\Services\MailIntake::enabled($app) && $dueEvery('mail_intake', 5) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         try {
             $s = (new \Eshcol\Ats\Services\MailIntake($app))->run(25);

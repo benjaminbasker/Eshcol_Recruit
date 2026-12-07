@@ -41,7 +41,7 @@ foreach ($wa['templates'] as $t) {
     <table class="table"><thead><tr><th>When</th><th>File</th><th>What happened</th><th>Candidate</th></tr></thead><tbody>
     <?php foreach ($waCvs as $r): ?>
       <tr><td class="small"><?= e(nice_date($r['received_at'], true)) ?></td><td class="small"><?= e((string) $r['body']) ?></td>
-        <td class="small"><?= e(\Eshcol\Ats\Services\WaCvIntake::outcome($r['handled'])) ?></td>
+        <td class="small"><?= e(\Eshcol\Ats\Services\WaCvIntake::outcome($r['handled'], $r['old'])) ?></td>
         <td class="small"><?php if ($r['candidate_id']): ?><a href="/candidates/<?= (int) $r['candidate_id'] ?>"><?= e($r['full_name'] ?: ref_candidate($r['candidate_id'])) ?></a><?php endif; ?></td></tr>
     <?php endforeach; ?>
     </tbody></table>

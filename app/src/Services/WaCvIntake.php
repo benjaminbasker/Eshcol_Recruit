@@ -48,11 +48,27 @@ final class WaCvIntake
 
     public function run(int $max = 10): string
     {
+        return $this->take("id > ?", $max, false);
+    }
+
+    /**
+     * The files that came before this was switched on (30 Nov to 7 Dec 2026, Benjamin's go, 7 Dec): taken in the same
+     * way, once, but nobody is messaged, as they are days old. Then the job is marked done.
+     */
+    public function backfill(int $max = 50): string
+    {
+        $out = $this->take("id <= ?", $max, true);
+        $this->app->db->run("INSERT INTO settings (k, v) VALUES ('wa_cv_backfill', 'done') ON DUPLICATE KEY UPDATE v = VALUES(v)");
+        return 'older ' . $out;
+    }
+
+    private function take(string $where, int $max, bool $quiet): string
+    {
         $db = $this->app->db;
         $counts = ['imported' => 0, 'skipped' => 0, 'failed' => 0];
         $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' AND is_active = 1 ORDER BY id LIMIT 1");
-        foreach ($db->all("SELECT * FROM whatsapp_inbox WHERE kind = 'document' AND handled IS NULL AND id > ? ORDER BY id LIMIT " . (int) $max, [$this->since()]) as $row) {
-            [$handled, $cid] = $this->one($row, $owner);
+        foreach ($db->all("SELECT * FROM whatsapp_inbox WHERE kind = 'document' AND handled IS NULL AND $where ORDER BY id LIMIT " . (int) $max, [$this->since()]) as $row) {
+            [$handled, $cid] = $this->one($row, $owner, $quiet);
             $db->run('UPDATE whatsapp_inbox SET handled = ?, candidate_id = COALESCE(?, candidate_id) WHERE id = ?', [mb_substr($handled, 0, 40), $cid, $row['id']]);
             $counts[str_starts_with($handled, 'cv_failed') ? 'failed' : (str_starts_with($handled, 'cv_skipped') ? 'skipped' : 'imported')]++;
         }
@@ -60,7 +76,7 @@ final class WaCvIntake
     }
 
     /** @return array{0: string, 1: ?int} what happened (whatsapp_inbox.handled), the candidate */
-    private function one(array $row, int $owner): array
+    private function one(array $row, int $owner, bool $quiet = false): array
     {
         $doc = self::document((string) ($row['payload'] ?? ''), (string) ($row['message_id'] ?? ''));
         if (!$doc) {
@@ -106,7 +122,7 @@ final class WaCvIntake
         $db->insert('candidate_messages', ['candidate_id' => $cid, 'direction' => 'in', 'source' => 'whatsapp',
             'body' => ($theirs ? 'Sent their CV on WhatsApp: ' : 'CV forwarded on WhatsApp from another number: ') . $name,
             'received_at' => (string) $row['received_at'], 'read_at' => date('Y-m-d H:i:s')]);
-        if ($r['outcome'] !== 'duplicate_file' && $theirs) {
+        if ($r['outcome'] !== 'duplicate_file' && $theirs && !$quiet) {
             // The usual thank-you (email + WhatsApp template, with their details link). No email address: a plain
             // WhatsApp thank-you instead, allowed because they have just written to us.
             $a = (new Acknowledger($this->app))->acknowledge($cid, null, $owner);
@@ -114,7 +130,7 @@ final class WaCvIntake
                 $this->thank($c, $from);
             }
         }
-        return ['cv_' . $r['outcome'] . ($theirs ? '' : '_fwd'), $cid];
+        return ['cv_' . $r['outcome'] . ($theirs ? '' : '_fwd') . ($quiet ? '_old' : ''), $cid];
     }
 
     private function thank(array $c, string $from): void
@@ -199,15 +215,29 @@ final class WaCvIntake
     /** CVs that came on WhatsApp lately, for Settings › WhatsApp. */
     public function recent(int $days = 30, int $limit = 30): array
     {
-        return $this->app->db->all("SELECT i.id, i.received_at, i.body, i.handled, i.candidate_id, c.full_name
+        $since = $this->since();
+        $rows = $this->app->db->all("SELECT i.id, i.received_at, i.body, i.handled, i.candidate_id, i.message_id, i.payload, c.full_name
             FROM whatsapp_inbox i LEFT JOIN candidates c ON c.id = i.candidate_id
             WHERE i.kind = 'document' AND i.received_at >= NOW() - INTERVAL " . (int) $days . ' DAY ORDER BY i.id DESC LIMIT ' . (int) $limit);
+        foreach ($rows as &$r) {
+            // Files from before 7 Dec were kept without their name: read it from what WABridge sent.
+            if (trim((string) $r['body']) === '') {
+                $r['body'] = (string) (self::document((string) $r['payload'], (string) $r['message_id'])['filename'] ?? '');
+            }
+            $r['old'] = (int) $r['id'] <= $since;
+            unset($r['payload'], $r['message_id']);
+        }
+        return $rows;
     }
 
     /** What a handled value means, in plain words. */
-    public static function outcome(?string $h): string
+    public static function outcome(?string $h, bool $old = false): string
     {
+        if ($h !== null && str_ends_with($h, '_old')) {
+            return self::outcome(substr($h, 0, -4)) . ' (came before 7 Dec; nobody messaged)';
+        }
         return match (true) {
+            $h === null && $old => 'Came before 7 Dec: being taken in once, without messages',
             $h === null => 'Waiting (taken in within 5 minutes)',
             $h === 'cv_new' => 'New candidate added',
             $h === 'cv_updated' => 'Added as their latest CV',

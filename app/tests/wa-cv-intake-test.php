@@ -76,9 +76,9 @@ $check('a file name loses any folders', WaCvIntake::safeName('../../etc/My CV.pd
 
 echo "Only files that arrive once this is live\n";
 $db->run("DELETE FROM settings WHERE k = 'wa_cv_since'");
-$I->record($hook('9000000002', 'Old_CV.pdf'));
+$I->record($hook('9000000002', 'Old_CV.txt', 'text/plain'));
 $oldId = (int) $db->col('SELECT MAX(id) FROM whatsapp_inbox');
-$check('the inbox shows the file name', $db->col('SELECT body FROM whatsapp_inbox WHERE id = ?', [$oldId]) === 'Old_CV.pdf');
+$check('the inbox shows the file name', $db->col('SELECT body FROM whatsapp_inbox WHERE id = ?', [$oldId]) === 'Old_CV.txt');
 $check('a file from before this was switched on is left alone', !$W->waiting());
 
 echo "The candidate sends their own CV (no email in it)\n";
@@ -141,3 +141,25 @@ $check('each outcome has plain words for Settings', str_contains(WaCvIntake::out
     && str_contains(WaCvIntake::outcome(null), 'Waiting'));
 $check('the list for Settings shows them', count($W->recent()) >= 6);
 $check('nothing is left waiting', !$W->waiting());
+
+echo "The files from before, taken in once without messages\n";
+$was['wa_cv_backfill'] = $db->col("SELECT v FROM settings WHERE k = 'wa_cv_backfill'");
+$db->run("DELETE FROM settings WHERE k = 'wa_cv_backfill'");
+$oldRow = array_values(array_filter($W->recent(), fn ($r) => (int) $r['id'] === $oldId))[0] ?? null;
+$check('before: the card says it came before and will be taken in once', $oldRow && $oldRow['old'] && str_contains(WaCvIntake::outcome($oldRow['handled'], $oldRow['old']), 'Came before 7 Dec'));
+$db->run('UPDATE whatsapp_inbox SET body = NULL WHERE id = ?', [$oldId]); // as the files from before 7 Dec were kept
+$oldRow = array_values(array_filter($W->recent(), fn ($r) => (int) $r['id'] === $oldId))[0] ?? null;
+$check('its file name is read from what WABridge sent', $oldRow && $oldRow['body'] === 'Old_CV.txt');
+$p5 = $phone();
+$db->run('UPDATE whatsapp_inbox SET from_number = ? WHERE id = ?', [$p5, $oldId]);
+$files[] = $cv("Zzwa Oldfile $tag", $p5);
+$out = $W->backfill(50);
+$r5 = $db->one('SELECT * FROM whatsapp_inbox WHERE id = ?', [$oldId]);
+$cid5 = (int) $r5['candidate_id'];
+$made[] = $cid5;
+$check('taken in, marked as from before', $r5['handled'] === 'cv_new_old' && $cid5 > 0 && str_contains($out, '1 taken in'));
+$check('nobody is messaged: no thank-you of any kind', !$db->col('SELECT 1 FROM acknowledgements WHERE candidate_id = ?', [$cid5])
+    && !$db->col("SELECT 1 FROM notes WHERE entity_type = 'candidate' AND entity_id = ? AND body LIKE '%thank%'", [$cid5]));
+$check('the card says so', str_contains(WaCvIntake::outcome('cv_new_old'), 'nobody messaged') && str_contains(WaCvIntake::outcome('cv_updated_fwd_old'), 'Forwarded'));
+$check('it runs once', $db->col("SELECT v FROM settings WHERE k = 'wa_cv_backfill'") === 'done');
+$check('later files are not touched by it', $db->col("SELECT COUNT(*) FROM whatsapp_inbox WHERE id > ? AND handled LIKE '%_old'", [$oldId]) == 0);
