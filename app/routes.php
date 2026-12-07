@@ -59,7 +59,6 @@ $router->get('/roles/{id}/matches', [RoleController::class, 'matches']);
 $router->get('/roles/{id}/post', [\Eshcol\Ats\Controllers\PostingController::class, 'show']);
 $router->post('/roles/{id}/fit', [\Eshcol\Ats\Controllers\FitController::class, 'save']);
 $router->post('/roles/{id}/fit/copy', [\Eshcol\Ats\Controllers\FitController::class, 'copy']);
-$router->post('/roles/{id}/fit/suggest',[\Eshcol\Ats\Controllers\FitController::class, 'suggest']);
 $router->post('/roles/{id}/fit/queue', [\Eshcol\Ats\Controllers\FitController::class, 'queue']);
 $router->post('/roles/{id}/fit/step', [\Eshcol\Ats\Controllers\FitController::class, 'step']);
 $router->post('/roles/{id}/examples/client', [\Eshcol\Ats\Controllers\FitController::class, 'examplesFromClient']);

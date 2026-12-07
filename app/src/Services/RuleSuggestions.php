@@ -20,7 +20,8 @@ final class RuleSuggestions
 {
     public const MIN_REASONS = 3;
     public const MAX = 5;
-    public const KINDS = ['add' => 'Add a requirement', 'reword' => 'Reword', 'critical' => 'Make critical', 'not_critical' => 'Make not critical',
+    // No critical ticks any more (one list of must-haves, 7 Dec 2026); old "critical" suggestions can no longer be accepted.
+    public const KINDS = ['add' => 'Add a must-have', 'reword' => 'Reword',
         'remove' => 'Remove', 'ladder' => 'Change the qualification ladder'];
 
     public function __construct(private readonly App $app, private readonly ?\Anthropic\Client $client = null)
@@ -86,8 +87,8 @@ final class RuleSuggestions
             messages: [['role' => 'user', 'content' => $roleText . "\n\nWhere the recruiter and Claude differed:\n" . implode("\n", $cases) . "\n\n"
                 . 'Suggest at most ' . self::MAX . ' changes to the requirements or the qualification ladder that would make Claude\'s judgement closer to the recruiter\'s, '
                 . 'only where the reasons point to a pattern or a clear rule. kind: "add" (a new requirement, in text), "reword" (requirement number, new text), '
-                . '"critical" or "not_critical" (requirement number), "remove" (requirement number), "ladder" (new base, higher and top in ladder_base, ladder_higher, ladder_top). '
-                . 'Each requirement concrete and observable in a CV, plain words, under 15 words. Experience years are set elsewhere: do not add them. '
+                . '"remove" (requirement number), "ladder" (new base, higher and top in ladder_base, ladder_higher, ladder_top). '
+                . 'The requirements are the position\'s must-haves: each a short skill the way a CV writes it, 1 to 4 words ("GST returns", "Attendance management"), never a sentence. Experience years are set elsewhere: do not add them. '
                 . '"why": one plain sentence quoting the recruiter\'s words it comes from. Use number 0 and empty strings where a field does not apply. '
                 . 'If the reasons are one-offs about single candidates, return no suggestions.']],
             outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => self::schema()]],
@@ -190,6 +191,9 @@ final class RuleSuggestions
         }
         $hist = (new Migrator($this->app))->pending() ? null : new RoleHistory($this->app);
         $before = $hist?->snapshot($roleId);
+        if (!isset(self::KINDS[$s['kind']])) {
+            return 'Critical ticks are no longer used: the must-haves are one list now.';
+        }
         if ($s['kind'] === 'ladder') {
             $db->update('roles', ['qual_ladder' => $s['text']], $roleId);
         } else {

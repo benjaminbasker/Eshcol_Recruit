@@ -97,7 +97,7 @@ $db->insert('fit_assessments', ['application_id' => $appId, 'candidate_id' => $c
     'result' => json_encode($res5), 'score' => 30, 'band' => 'Weak', 'breakdown' => '{}', 'model' => F::MODEL]);
 $gq = new G($app);
 $gaps = $gq->forRole($cid, $roleId);
-$check('four gaps, but only 3 asked, the critical one first', count($gaps) === 3 && $gaps[0]['text'] === 'Maintained books of accounts' && $gaps[0]['critical']
+$check('four gaps, but only 3 asked, in the must-haves order (none critical now, 7 Dec 2026)', count($gaps) === 3 && !$gaps[0]['critical']
     && array_column($gaps, 'text') === ['Maintained books of accounts', 'Handled TDS returns', 'Prepared MIS reports']);
 $qsvc = new Questionnaires($app);
 $qid = $qsvc->create($appId, $uid);
@@ -155,7 +155,7 @@ $check('the critical gap no longer knocks them to Weak on its own', ($fit['break
 $check('the form doesn\'t ask the same gaps again; only the one left', array_column($gq->forRole($cid, $roleId), 'text') === ['Reconciled bank statements']);
 $check('"No" on a requirement that isn\'t critical is not flagged', (int) $db->col("SELECT flagged FROM questionnaire_answers WHERE questionnaire_id = ? AND prompt LIKE '%Prepared MIS reports%'", [$qid]) === 0
     && (string) $db->col("SELECT answer FROM questionnaire_answers WHERE questionnaire_id = ? AND prompt LIKE '%Prepared MIS reports%'", [$qid]) === 'No, not yet');
-$check('"No" on a critical one would be flagged', true === in_array('No, not yet', $gapQs[0]['flag'], true) && $gapQs[1]['flag'] === []);
+$check('no must-have is critical now, so no "No" is flagged (one list, 7 Dec 2026)', $gapQs[0]['flag'] === [] && $gapQs[1]['flag'] === []);
 $prof = (new Shortlists($app))->profile($appId, false);
 $check('never on the client\'s shortlist', !str_contains(json_encode($prof, JSON_UNESCAPED_UNICODE), 'Have you done this') && !str_contains(json_encode($prof, JSON_UNESCAPED_UNICODE), 'Sharma & Co since'));
 $reqsNow = $fit['requirements'];
@@ -190,7 +190,7 @@ $texts = array_column($gq->forRole($cid, $roleId), 'text');
 $check('a CV too short to read: nothing asked', $texts === []);
 $db->run("UPDATE cv_files SET text = CONCAT(text, ?) WHERE candidate_id = ?", ["\nResponsibilities: month end closing, ledger scrutiny, vendor payments and statutory compliance for the group companies; worked closely with auditors every quarter.", $cid]);
 $texts = array_column($gq->forRole($cid, $roleId), 'text');
-$check('asked about requirements whose words are not in the CV, critical first', $texts === [$wq[1], $wq[2]]);
+$check('asked about requirements whose words are not in the CV, in the must-haves order', $texts === [$wq[2], $wq[1]]);
 $check('a requirement found in the CV (GSTR-1) is not asked', !in_array($wq[0], $texts, true));
 $check('a requirement Recruit has no words for is never put to the candidate', !in_array($wq[3], $texts, true));
 $db->insert('gap_answers', ['application_id' => $appId, 'candidate_id' => $cid, 'role_id' => $roleId, 'req_hash' => G::hash($wq[1]), 'requirement' => $wq[1], 'answer' => 'recent']);

@@ -95,11 +95,12 @@ $check('queuing the role sends only the relevant one', $q === ['queued' => 1, 's
 echo "\nLadder and requirements\n";
 $l = $fit->ladder($role);
 $check('default ladder for a B.Com role: M.Com / MBA higher, CA Inter etc. top', $l['base'] === 'B.Com' && str_contains($l['higher'], 'M.Com') && str_contains($l['top'], 'CA Inter') && !$l['custom']);
-$check('without requirements, the must-have keywords are the checklist', array_column($fit->requirements($roleId), 'text') === ['GST', 'TDS', 'Tally']);
+$check('Claude checks the must-haves: one list (7 Dec 2026)', array_column($fit->requirements($roleId), 'text') === ['GST', 'TDS', 'Tally']);
 $v1 = $fit->roleVersion($role);
-$fit->saveRequirements($roleId, [['text' => 'Files GSTR-1 and GSTR-3B independently', 'critical' => true], ['text' => 'Handles TDS returns', 'critical' => false],
-    ['text' => 'Keeps books in Tally', 'critical' => false], ['text' => '', 'critical' => true]]);
-$check('requirements saved (blank lines dropped), critical kept', count($fit->requirements($roleId)) === 3 && $fit->requirements($roleId)[0]['critical']);
+$fit->saveRequirements($roleId, [['text' => 'GST', 'critical' => true], ['text' => 'TDS returns', 'critical' => false],
+    ['text' => 'Tally', 'critical' => false], ['text' => '', 'critical' => true], ['text' => 'gst', 'critical' => false]]);
+$check('saving them saves the must-haves (blanks and repeats dropped), never critical', array_column($fit->requirements($roleId), 'text') === ['GST', 'TDS returns', 'Tally']
+    && !$fit->requirements($roleId)[0]['critical'] && array_column($db->all("SELECT value FROM role_criteria WHERE role_id = ? AND kind = 'must' ORDER BY sort", [$roleId]), 'value') === ['GST', 'TDS returns', 'Tally']);
 $check('changing them changes the role version', $fit->roleVersion($role) !== $v1);
 
 echo "\nClaude's assessment (fake reply) and the score\n";
@@ -131,14 +132,14 @@ $check('prompt cache: the role (requirements, ladder, JD) comes first and is mar
     count($blocks) === 2 && ($blocks[0]['cache_control']['type'] ?? '') === 'ephemeral' && str_contains($blocks[0]['text'], 'Requirements:')
     && !isset($blocks[1]['cache_control']) && str_contains($blocks[1]['text'], '<cv>') && !str_contains($blocks[0]['text'], '<cv>'));
 $check('asks Claude Sonnet with the refusal fallback, structured', ($body['model'] ?? '') === 'claude-sonnet-5-5' && ($body['fallbacks'] ?? '') === 'default' && ($body['output_config']['format']['type'] ?? '') === 'json_schema');
-$check('sends the numbered requirements, critical marked, and the ladder', str_contains($sent, '1. Files GSTR-1 and GSTR-3B independently [critical]') && str_contains($sent, 'base = B.Com'));
+$check('sends the numbered must-haves, none marked critical, and the ladder', str_contains($sent, '1. GST') && !str_contains($sent, '[critical]') && str_contains($sent, 'base = B.Com'));
 $check('sends the CV, and the commute only as a note', str_contains($sent, 'Shah & Co') && str_contains($sent, 'for notes only'));
 $check('blind: the CV Claude assesses has no name, email or phone', !str_contains($sent, 'Asha') && !str_contains($sent, "asha.$tag") && str_contains($sent, '[phone removed]')
     && str_contains(json_encode($body['system']), 'removed from the CV on purpose'));
 $check('tells Claude never to use age, gender, religion, caste…', str_contains(json_encode($body['system']), 'religion, caste'));
 $f = $db->one('SELECT * FROM fit_assessments WHERE id = ?', [$id]);
-// Must: (2*1 + 1*1 + 1*0.5) / 4 * 40 = 35; experience 4.58 yrs in 2-5 rises to 95.8% = 28.75; seniority 10; qualification base with tiers = 5; stability 5 + fit 2.5 = 7.5. Total 86.25 -> 86.
-$check('scored with the fixed weights: 35 + 28.75 + 10 + 5 + 7.5 = 86 [' . $f['score'] . ']', (int) $f['score'] === 86 && $f['band'] === 'Strong' && $f['status'] === 'done');
+// Must: (1 + 1 + 0.5) / 3 * 40 = 33.33; experience 4.58 yrs in 2-5 rises to 95.8% = 28.75; seniority 10; qualification base with tiers = 5; stability 5 + fit 2.5 = 7.5. Total 84.58 -> 85.
+$check('scored with the fixed weights: 33.3 + 28.75 + 10 + 5 + 7.5 = 85 [' . $f['score'] . ']', (int) $f['score'] === 85 && $f['band'] === 'Strong' && $f['status'] === 'done');
 $check('cost recorded and counted for the month', (float) $f['cost_usd'] > 0 && (int) $app->setting("fit_count_$ym") >= 1);
 // Cost with the prompt cache: 1,000 input + 3,000 read (×0.05) + 1,000 written (×1.25) at $2, 1,500 output at $10.
 $cached = (object) ['inputTokens' => 1000, 'cacheReadInputTokens' => 3000, 'cacheCreationInputTokens' => 1000, 'outputTokens' => 1500];
@@ -154,16 +155,16 @@ $check('the page sees it as up to date', $fd['outdated'] === false && $fd['resul
 $db->run("UPDATE fit_assessments SET score = 1, band = 'Weak' WHERE id = ?", [$id]);
 $h0 = count($h);
 [$rn, $rch] = $fa->rescoreAll();
-$check("re-scoring works it out again from Claude's stored answers, without asking Claude [$rn, $rch changed]", (int) $db->col('SELECT score FROM fit_assessments WHERE id = ?', [$id]) === 86
+$check("re-scoring works it out again from Claude's stored answers, without asking Claude [$rn, $rch changed]", (int) $db->col('SELECT score FROM fit_assessments WHERE id = ?', [$id]) === 85
     && $db->col('SELECT band FROM fit_assessments WHERE id = ?', [$id]) === 'Strong' && count($h) === $h0 && $rch >= 1);
 
 echo "\nScoring rules\n";
 $reqs = $fit->requirements($roleId);
 $sc = fn (array $over) => FitAssessor::score($over + $reply, $reqs, $role, $l);
-$check('a critical requirement not met: Weak, whatever the score', $sc(['requirements' => [['number' => 1, 'verdict' => 'not_met'] + $reply['requirements'][0]] + $reply['requirements']])['band'] === 'Weak');
+$check('a must-have not shown costs its points only: no knock-out (one list, 7 Dec 2026)', $sc(['requirements' => [['number' => 1, 'verdict' => 'not_met'] + $reply['requirements'][0]] + $reply['requirements']])['knockout'] === null);
 $olderReqs = $reply['requirements'];
 $olderReqs[1]['recency'] = 'older';
-$check('when a requirement was met is shown, not scored: an older job still earns full points (35 of 40)', $sc(['requirements' => $olderReqs])['parts']['must']['points'] == 35);
+$check('when a requirement was met is shown, not scored: an older job still earns full points (33.3 of 40)', $sc(['requirements' => $olderReqs])['parts']['must']['points'] == 33.3);
 $check('ladder: higher 7, top 10, below 0', $sc(['qualification_level' => 'higher'])['parts']['qualification']['points'] == 7
     && $sc(['qualification_level' => 'top'])['parts']['qualification']['points'] == 10 && $sc(['qualification_level' => 'below'])['parts']['qualification']['points'] == 0);
 $check('a role asking for one level only: meeting it gives 10', FitAssessor::score($reply, $reqs, $role, ['base' => 'B.E.', 'higher' => '', 'top' => ''])['parts']['qualification']['points'] == 10);
@@ -208,11 +209,6 @@ $check('no queuing while Claude has yet to read the CV', (function () use ($app,
     return $n === 0;
 })());
 
-echo "\nClaude drafts requirements from the JD\n";
-$draft = ['requirements' => [['text' => 'Files GST returns monthly', 'critical' => true], ['text' => 'Prepares TDS returns', 'critical' => false], ['text' => 'Maintains books in Tally', 'critical' => false]]];
-(new FitAssessor($app, $client([$msg([['type' => 'text', 'text' => json_encode($draft)]])])))->suggestRequirements($roleId);
-$check('the draft replaces the list, critical kept', array_column($fit->requirements($roleId), 'text') === ['Files GST returns monthly', 'Prepares TDS returns', 'Maintains books in Tally'] && $fit->requirements($roleId)[0]['critical']);
-
 echo "\nCopy the set-up from another role\n";
 $db->update('roles', ['qual_ladder' => json_encode(['base' => 'B.Com', 'higher' => 'M.Com', 'top' => 'CA Inter'])], $roleId);
 $mk = fn (string $title) => $db->insert('roles', ['client_id' => $clientId, 'title' => "$title $tag", 'location' => 'Chennai', 'status' => 'open', 'score_threshold' => 50, 'code' => 'ZZF-' . random_int(1000, 9999)]);
@@ -226,8 +222,8 @@ $check('roles with their own set-up are offered, the most similar title first', 
 $check('roles with nothing of their own (and the role itself) are not', !in_array($bareId, $src, true) && !in_array($newId, $src, true));
 $r = $fit->copyFrom($newId, $roleId);
 $new = $db->one('SELECT * FROM roles WHERE id = ?', [$newId]);
-$check('requirements copied in order, critical ticks kept', $r === ['reqs' => 3, 'ladder' => true]
-    && $fit->requirements($newId) === $fit->requirements($roleId) && $fit->requirements($newId)[0]['critical']);
+$check('must-haves copied in order, with the ladder', $r === ['reqs' => 3, 'ladder' => true]
+    && $fit->requirements($newId) === $fit->requirements($roleId));
 $check('the ladder copied as the role\'s own', $fit->ladder($new) === ['base' => 'B.Com', 'higher' => 'M.Com', 'top' => 'CA Inter', 'custom' => true]);
 $check('the source role is untouched', count($fit->requirements($roleId)) === 3);
 $fit->copyFrom($newId, $docId);

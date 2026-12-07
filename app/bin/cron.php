@@ -121,6 +121,20 @@ $tasks = [
         $app->db->run("INSERT INTO settings (k, v) VALUES ('fit_rescored', '2026-12-07') ON DUPLICATE KEY UPDATE v = VALUES(v)");
         return "$n Claude assessments scored again, $changed changed";
     }],
+    // One list (7 Dec 2026): Claude now checks the must-haves. Benjamin: re-assess only Trainee Technicians (269), once,
+    // in the half-price batch. Accounts Executive (354) already used its must-haves; 267, 1 and 2 keep their old scores.
+    'fit_reassess_one_list' => [fn () => $app->setting('fit_reassess_one_list') !== 'done' && !(new \Eshcol\Ats\Services\Migrator($app))->pending()
+        && \Eshcol\Ats\Services\FitAssessor::enabled($app), function () use ($app) {
+        $done = [];
+        foreach ([269] as $roleId) {
+            if ($app->db->col("SELECT 1 FROM roles WHERE id = ? AND status IN ('open','on_hold')", [$roleId])) {
+                $q = (new \Eshcol\Ats\Services\FitAssessor($app))->queueRole($roleId, true);
+                $done[] = "position $roleId: {$q['queued']} queued";
+            }
+        }
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('fit_reassess_one_list', 'done') ON DUPLICATE KEY UPDATE v = VALUES(v)");
+        return 'one list: ' . ($done ? implode('; ', $done) : 'nothing to re-assess');
+    }],
     // The skills inventory for every field open positions are in (5 Dec 2026): official NQR files + our own CVs,
     // every wording checked against our CVs. Fields never built, or with 100 more CVs since; two a night.
     'field_inventory' => [fn () => $dueDaily('field_inventory', 1) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

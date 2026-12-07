@@ -67,7 +67,6 @@ $mkRole = function (string $title, int $min, int $max, ?int $client = null) use 
     foreach (['GST', 'TDS', 'Tally'] as $i => $m) {
         $db->insert('role_criteria', ['role_id' => $id, 'kind' => 'must', 'value' => $m, 'sort' => $i]);
     }
-    $fit->saveRequirements($id, [['text' => 'Files GST returns', 'critical' => false], ['text' => 'Handles TDS', 'critical' => false]]);
     return $id;
 };
 $assoc = $mkRole('Accounting Associate', 2, 3);
@@ -159,7 +158,7 @@ $req = $body['requests'][0] ?? [];
 $check("sent as one batch [$out]", count($body['requests'] ?? []) === 3 && str_contains((string) $h[0]['request']->getUri(), '/v1/messages/batches'));
 $check('each request is the usual assessment: Sonnet, structured', ($req['custom_id'] ?? '') === 'fit-' . $ids[0]
     && ($req['params']['model'] ?? '') === 'claude-sonnet-5-5'
-    && ($req['params']['output_config']['format']['type'] ?? '') === 'json_schema' && str_contains($req['params']['messages'][0]['content'][0]['text'] ?? '', '1. Files GST returns')
+    && ($req['params']['output_config']['format']['type'] ?? '') === 'json_schema' && str_contains($req['params']['messages'][0]['content'][0]['text'] ?? '', '1. GST')
     && ($req['params']['messages'][0]['content'][0]['cache_control']['type'] ?? '') === 'ephemeral');
 // The Batches API rejects the refusal fallback (live, 9 Nov: every batch got 400 Bad Request).
 $check('no refusal fallback in a batch (the Batches API rejects it)', !array_key_exists('fallbacks', $req['params'] ?? [])

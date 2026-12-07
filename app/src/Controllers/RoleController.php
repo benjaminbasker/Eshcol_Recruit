@@ -195,7 +195,7 @@ final class RoleController extends Controller
         $catMode = Categoriser::mode($this->app);
         $found = !$role['is_pool'] && $catMode !== 'off' && !\Eshcol\Ats\Access::restricted(Auth::user()) ? (new FunctionRouting($this->app))->suggestions($role, 100) : null;
         $fit = ['on' => \Eshcol\Ats\Services\FitAssessor::enabled($this->app), 'rows' => $fitRows, 'version' => $fitSvc->roleVersion($role),
-            'reqs' => $fitSvc->requirements($id), 'ownReqs' => (int) $this->db->col('SELECT COUNT(*) FROM role_requirements WHERE role_id = ?', [$id]),
+            'reqs' => $fitSvc->requirements($id),
             'ladder' => $fitSvc->ladder($role), 'copyFrom' => $fitSvc->copySources($role), 'notRelevant' => $notRelevant, 'used' => $fitSvc->usedThisMonth(), 'limit' => $fitSvc->limit()];
         // The Claude tab is drawn only when it is opened (14 Nov 2026): it was over half of a position page
         // (517 KB of 886 on Associate, 1.1 MB of 1.7 on Manager). The page asks for it with ?part=claude.

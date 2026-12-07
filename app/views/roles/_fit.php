@@ -28,9 +28,9 @@ $exIds = !$extras ? [] : array_flip(array_map('intval', array_column(\Eshcol\Ats
 ?>
 <div class="card">
   <p class="small" style="margin:0 0 8px">The free check sorts the CVs first: only candidates in the same field (at least half the must-have keywords) with experience inside this role's allowance go to Claude.
-    Claude then assesses each against the requirements below, quoting the CV, and the app scores the answers:
-    <b>must-haves 40, relevant experience 30, seniority 10, qualification 10, stability and fit 10.</b> Commute, notice and salary are shown but not scored.
-    <b>Strong</b> 75+, <b>Possible</b> 60–74, <b>Weak</b> below 60; a critical requirement not shown or contradicted makes it Weak. Each requirement is marked <b>proven</b> (full credit), <b>partly proven</b> or <b>related, check on the call</b> (half), <b>not mentioned</b> or <b>contradicted</b> (none), with the line from the CV. It only helps you sort: you decide.</p>
+    Claude then assesses each against the position's must-haves below, quoting the CV, and the app scores the answers:
+    <b>must-haves 40, relevant experience 30, seniority 10, qualification 10, stability and fit 10.</b> Commute, notice and salary are shown but not scored. More experience or seniority than asked costs nothing.
+    <b>Strong</b> 75+, <b>Possible</b> 60–74, <b>Weak</b> below 60. A must-have whose matching words are in the CV counts proven. Each must-have is marked <b>proven</b> (full credit), <b>partly proven</b> or <b>related, check on the call</b> (half), <b>not mentioned</b> or <b>contradicted</b> (none), with the line from the CV. It only helps you sort: you decide.</p>
   <p class="small muted" style="margin:0">This month: <?= (int) $fit['used'] ?> of <?= (int) $fit['limit'] ?> assessments used.</p>
   <?php if (!$fit['on']): ?><p class="small" style="margin:10px 0 0;color:var(--red)"><b>Claude assessment is off</b>, or there is no Claude API key (Settings › AI analysis).</p><?php endif; ?>
   <div class="actions" style="margin-top:12px">
@@ -143,13 +143,11 @@ $exIds = !$extras ? [] : array_flip(array_map('intval', array_column(\Eshcol\Ats
 
 <div class="card" id="fit-settings">
   <h2>What Claude checks</h2>
-  <?php if (!$fit['ownReqs']): ?><p class="small" style="margin:0 0 10px"><span class="chip sand">Using your must-have keywords</span> until you add concrete requirements. Better: let Claude draft them from the JD, then edit.</p><?php endif; ?>
   <form method="post" action="/roles/<?= $rid ?>/fit"><?= csrf() ?>
-    <p class="small" style="margin:0 0 8px">Requirements a CV can be checked against, for example "Files GSTR-1 and GSTR-3B independently". Tick <b>critical</b> for the ones a candidate must have.</p>
-    <?php $list = $fit['ownReqs'] ? $reqs : []; for ($i = 0; $i < max(6, count($list) + 2); $i++): $r = $list[$i] ?? ['text' => '', 'critical' => false]; ?>
+    <p class="small" style="margin:0 0 8px">The position's <b>must-haves</b>: one list for Claude, the checklist, the matching words and the questions to candidates. Short skills, the way a CV says them, e.g. "GST returns", "Attendance management". Changing them here changes the position's must-haves.</p>
+    <?php $list = $reqs; for ($i = 0; $i < max(6, count($list) + 2); $i++): $r = $list[$i] ?? ['text' => '']; ?>
       <div class="row" style="align-items:center;margin-bottom:6px">
-        <input type="text" name="req[<?= $i ?>]" value="<?= e($r['text']) ?>" maxlength="250" aria-label="Requirement <?= $i + 1 ?>" style="flex:1">
-        <label class="small" style="font-weight:normal;white-space:nowrap"><input type="checkbox" name="crit[<?= $i ?>]" value="1"<?= $r['critical'] ? ' checked' : '' ?>> critical</label>
+        <input type="text" name="req[<?= $i ?>]" value="<?= e($r['text']) ?>" maxlength="190" aria-label="Must-have <?= $i + 1 ?>" style="flex:1">
       </div>
     <?php endfor; ?>
     <p class="small" style="margin:14px 0 6px"><b>Qualification ladder</b> (10 points): meets the requirement 5, a higher degree 7, a professional qualification 10, below the requirement 0. A level only pursued counts as the one below.<?= $ladder['custom'] ? '' : ' <span class="muted">Shown: the default for this role.</span>' ?></p>
@@ -160,23 +158,19 @@ $exIds = !$extras ? [] : array_flip(array_map('intval', array_column(\Eshcol\Ats
     </div>
     <div class="actions"><button class="btn" type="submit">Save</button></div>
   </form>
-  <form method="post" action="/roles/<?= $rid ?>/fit/suggest" style="margin-top:10px"><?= csrf() ?>
-    <button class="btn ghost small" type="submit"<?= $fit['on'] && trim((string) $role['jd_text']) !== '' ? '' : ' disabled' ?> data-confirm-click="Have Claude draft the requirements from the JD? It replaces the list above (about ₹1).">Draft the requirements from the JD with Claude</button>
-    <?php if (trim((string) $role['jd_text']) === ''): ?><span class="small muted">Needs the JD on the role first.</span><?php endif; ?>
-  </form>
   <?php if ($fit['copyFrom']): ?>
   <form method="post" action="/roles/<?= $rid ?>/fit/copy" class="row" style="align-items:flex-end;margin-top:10px"><?= csrf() ?>
     <div class="field" style="flex:1;min-width:0;margin:0"><label for="fit-copy">Or copy from another role</label>
       <select id="fit-copy" name="from" required style="width:100%">
         <option value="">Choose a role…</option>
-        <?php foreach ($fit['copyFrom'] as $s): $what = array_filter([$s['reqs'] ? $s['reqs'] . ' requirement' . ($s['reqs'] > 1 ? 's' : '') : '', $s['ladder'] ? 'ladder' : '']); ?>
+        <?php foreach ($fit['copyFrom'] as $s): $what = array_filter([$s['reqs'] ? $s['reqs'] . ' must-have' . ($s['reqs'] > 1 ? 's' : '') : '', $s['ladder'] ? 'ladder' : '']); ?>
           <option value="<?= $s['id'] ?>"><?= e(trim(($s['code'] ?? '') . ' ' . $s['title'] . ' · ' . $s['client'])) ?><?= $s['status'] !== 'open' ? ' (' . e(str_replace('_', ' ', $s['status'])) . ')' : '' ?> · <?= e(implode(' + ', $what)) ?></option>
         <?php endforeach; ?>
       </select>
     </div>
-    <button class="btn ghost small" type="submit" data-confirm-click="Copy that role's requirements, critical ticks and qualification ladder here? It replaces what is above (free).">Copy</button>
+    <button class="btn ghost small" type="submit" data-confirm-click="Copy that role's must-haves and qualification ladder here? It replaces what is above (free).">Copy</button>
   </form>
-  <p class="small muted" style="margin:4px 0 0">Brings over the requirements, critical ticks and ladder you refined on that role. Most similar titles are listed first.</p>
+  <p class="small muted" style="margin:4px 0 0">Brings over the must-haves and ladder you refined on that role. Most similar titles are listed first.</p>
   <?php endif; ?>
 </div>
 <script src="<?= asset('fit.js') ?>"></script>

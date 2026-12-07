@@ -35,18 +35,8 @@ final class RequirementTerms
     /** The position's must-haves and nice-to-haves: [value, kind]. */
     public function requirements(int $roleId): array
     {
-        $rows = $this->app->db->all("SELECT value, kind FROM role_criteria WHERE role_id = ? AND kind IN ('must','nice') ORDER BY kind = 'must' DESC, sort, id", [$roleId]);
-        // Claude's own requirements for the position (kind 'claude', 7 Dec 2026): its score counts one proven when
-        // these words are in the CV, so they need words too. Skipped when worded the same as a must-have.
-        $have = array_flip(array_map(fn ($r) => Skills::phraseKey((string) $r['value']), $rows));
-        foreach ($this->app->db->all('SELECT text FROM role_requirements WHERE role_id = ? ORDER BY sort, id', [$roleId]) as $q) {
-            $k = Skills::phraseKey((string) $q['text']);
-            if (!isset($have[$k])) {
-                $rows[] = ['value' => (string) $q['text'], 'kind' => 'claude'];
-                $have[$k] = true;
-            }
-        }
-        return $rows;
+        // The must-haves are also what Claude checks (one list, 7 Dec 2026), so these words serve its score too.
+        return $this->app->db->all("SELECT value, kind FROM role_criteria WHERE role_id = ? AND kind IN ('must','nice') ORDER BY kind = 'must' DESC, sort, id", [$roleId]);
     }
 
     /** Requirements on this position that have no matching words yet. */

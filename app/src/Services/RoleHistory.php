@@ -36,10 +36,10 @@ final class RoleHistory
                 $s[$k] = $r[$k] === null ? null : (string) $r[$k];
             }
         }
-        $s['requirements'] = array_map(fn ($q) => $q['text'] . ($q['critical'] ? ' (critical)' : ''),
-            $db->all('SELECT text, critical FROM role_requirements WHERE role_id = ? ORDER BY sort, id', [$roleId]));
+        // The must-haves are what Claude checks too (one list, 7 Dec 2026): shown as "Must-haves", the rest as keywords.
+        $s['requirements'] = array_column($db->all("SELECT value FROM role_criteria WHERE role_id = ? AND kind = 'must' ORDER BY sort, id", [$roleId]), 'value');
         $s['criteria'] = array_map(fn ($c) => trim(($c['kind'] ?? '') . ': ' . ($c['value'] ?? $c['text'] ?? '')),
-            $db->all('SELECT * FROM role_criteria WHERE role_id = ? ORDER BY id', [$roleId]));
+            $db->all("SELECT * FROM role_criteria WHERE role_id = ? AND kind <> 'must' ORDER BY id", [$roleId]));
         return $s;
     }
 
@@ -119,7 +119,7 @@ final class RoleHistory
         if ($role['exp_min'] === null || $role['exp_max'] === null) {
             $out[] = 'The experience range';
         }
-        $reqs = (int) $db->col('SELECT COUNT(*) FROM role_requirements WHERE role_id = ?', [$role['id']]);
+        $reqs = (int) $db->col("SELECT COUNT(*) FROM role_criteria WHERE role_id = ? AND kind = 'must'", [$role['id']]); // the one list (7 Dec 2026)
         if ($reqs < 3) {
             $out[] = 'At least three must-haves (' . $reqs . ' so far)';
         }

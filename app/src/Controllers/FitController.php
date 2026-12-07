@@ -49,19 +49,6 @@ final class FitController extends Controller
         Http::redirect("/roles/$id#tab-claude");
     }
 
-    public function suggest(int $id): never
-    {
-        $this->findOr404('roles', $id);
-        @set_time_limit(120);
-        try {
-            $n = count((new FitAssessor($this->app))->suggestRequirements($id));
-            Http::flash('ok', "Claude drafted $n requirements from the JD. Check and edit them, mark the critical ones, then save.");
-        } catch (\Throwable $e) {
-            Http::flash('error', preg_replace('/^(busy|stop):\s*/', '', $e->getMessage()));
-        }
-        Http::redirect("/roles/$id#tab-claude");
-    }
-
     /** Assess the relevant candidates not assessed yet ($again: everyone relevant, again). */
     public function queue(int $id): never
     {
