@@ -33,8 +33,16 @@ final class ShortlistController extends Controller
             $a['summary'] = $remarks[(int) $a['id']] ?? '';
             $a['preselect'] = \Eshcol\Ats\Services\Stages::is($this->app, (int) $a['stage_id'], \Eshcol\Ats\Services\Stages::SHORTLISTED) && !$a['sent_before'];
         }
+        unset($a);
+        // Only the people waiting to go (Shortlisted, not sent before), unless he asks for everyone (Benjamin, 7 Dec 2026:
+        // "Only the shortlisted candidate should be there").
+        $everyone = count($apps);
+        if (empty($_GET['all'])) {
+            $apps = array_values(array_filter($apps, fn ($a) => $a['preselect']));
+        }
         $contact = $this->db->one('SELECT name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL ORDER BY id LIMIT 1', [$role['client_id']]) ?: ['name' => '', 'email' => ''];
-        $this->view('shortlist/create', ['title' => 'Send a shortlist · ' . $role['title'], 'role' => $role, 'apps' => $apps, 'contact' => $contact, 'error' => null, 'old' => []]);
+        $this->view('shortlist/create', ['title' => 'Send a shortlist · ' . $role['title'], 'role' => $role, 'apps' => $apps, 'contact' => $contact, 'error' => null, 'old' => [],
+            'everyone' => $everyone, 'showingAll' => !empty($_GET['all'])]);
     }
 
     public function store(int $roleId): never

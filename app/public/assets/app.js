@@ -47,7 +47,19 @@
   var id = decodeURIComponent(location.hash.slice(1));
   var target = id && document.getElementById(id);
   var flashes = document.querySelectorAll('main .flash, .flash');
-  if (target && flashes.length) {
+  if (target && flashes.length && target.tagName === 'TR') {
+    // A table row (lists return to the row): the message goes in a full-width row just above it, never inside
+    // the row's first cell, which squeezed the table (7 Dec 2026).
+    var holder = document.createElement('tr'), cell = document.createElement('td');
+    cell.colSpan = target.cells.length || 1;
+    holder.appendChild(cell);
+    Array.prototype.forEach.call(flashes, function (f) {
+      if (f.classList.contains('bell')) { return; }
+      f.classList.add('in-section');
+      cell.appendChild(f);
+    });
+    if (cell.childNodes.length) { target.parentNode.insertBefore(holder, target); }
+  } else if (target && flashes.length) {
     var anchor = target.querySelector('h2, h3');
     Array.prototype.forEach.call(flashes, function (f) {
       // Standing notes (the bell ones, e.g. "To clarify with the client") stay where they are: only the
@@ -61,7 +73,7 @@
     if (f.textContent.length > 60) { return; } // longer messages (like a test-email result) stay until you leave
     setTimeout(function () {
       f.classList.add('fade');
-      setTimeout(function () { f.remove(); }, 700);
+      setTimeout(function () { var row = f.closest('tr'); f.remove(); if (row && !row.textContent.trim()) { row.remove(); } }, 700);
     }, 6000);
   });
 })();
