@@ -379,6 +379,40 @@ final class CandidateMessages
         $this->app->db->run('UPDATE candidate_messages m2 SET read_at = NOW() WHERE candidate_id = ? AND read_at IS NULL' . ($channel ? ' AND ' . self::channelSql($channel, 'm2') : ''), [$candidateId]);
     }
 
+    /**
+     * Ticked conversations on the WhatsApp or Email inbox marked as read (7 Dec 2026). Only that channel's messages.
+     * @param list<int> $candidateIds
+     * @return int how many conversations had something unread
+     */
+    public function markReadMany(array $candidateIds, string $channel): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $candidateIds), fn (int $i): bool => $i > 0)));
+        if (!$ids) {
+            return 0;
+        }
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $n = (int) $this->app->db->col("SELECT COUNT(DISTINCT candidate_id) FROM candidate_messages m2 WHERE read_at IS NULL AND candidate_id IN ($in) AND " . self::channelSql($channel, 'm2'), $ids);
+        $this->app->db->run("UPDATE candidate_messages m2 SET read_at = NOW() WHERE read_at IS NULL AND candidate_id IN ($in) AND " . self::channelSql($channel, 'm2'), $ids);
+        return $n;
+    }
+
+    /** "Mark all as read" on the WhatsApp or Email inbox (7 Dec 2026). Returns how many conversations had something unread. */
+    public function markAllRead(string $channel): int
+    {
+        $n = $this->unreadPeople($channel);
+        $this->app->db->run('UPDATE candidate_messages m2 SET read_at = NOW() WHERE read_at IS NULL AND ' . self::channelSql($channel, 'm2'));
+        return $n;
+    }
+
+    /** The message after "Mark ticked as read" or "Mark all as read". */
+    public static function readMessage(int $n, bool $all): string
+    {
+        if ($n === 0) {
+            return $all ? 'Nothing was unread.' : 'Those were already read.';
+        }
+        return $n === 1 ? '1 conversation marked as read.' : "$n conversations marked as read.";
+    }
+
     /** Is this plainly a removal request? Short, no question, no "don't remove", nothing else asked. Pure: tested directly. */
     public static function clearRemoval(string $text): bool
     {

@@ -23,7 +23,7 @@ final class Back
     public const MAX = 400;
 
     /** Pages where you work through many actions in a row: an action there stays on the page (keeping its back). */
-    private const WORKING = '#^/(roles/\d+|calendar|emails$|candidates$|messages$|clients/\d+/?$|settings|cv-requests|details-requests|joinings|placements|reports)#';
+    private const WORKING = '#^/(roles/\d+|calendar|emails$|candidates$|messages$|whatsapp$|clients/\d+/?$|settings|cv-requests|details-requests|joinings|placements|reports)#';
 
     /** Pages a back may never point to (sign-in, the client portal, candidates' own links, downloads). */
     private const NEVER = '#^/(login|logout|setup|portal|unsubscribe|health)(/|$|\?)|^/(u|i|q|s|unsub)/#';

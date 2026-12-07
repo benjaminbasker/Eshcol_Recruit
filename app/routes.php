@@ -133,6 +133,7 @@ $router->post('/details-requests', [\Eshcol\Ats\Controllers\QuestionnaireControl
 $router->post('/candidates/{id}/contact', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'contact']);
 $router->post('/messages/{id}/removal', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'removal']);
 $router->get('/messages', [\Eshcol\Ats\Controllers\MessageController::class, 'index']);
+$router->post('/messages/read', [\Eshcol\Ats\Controllers\MessageController::class, 'markRead']); // tick boxes + Mark all as read (7 Dec 2026)
 $router->post('/applications/{id}/reason', [CandidateController::class, 'reason']);
 $router->post('/applications/{id}/review', [CandidateController::class, 'review']);
 $router->post('/applications/{id}/fit', [\Eshcol\Ats\Controllers\FitController::class, 'force']);
@@ -377,6 +378,7 @@ $router->post('/roles/{id}/restore', [RoleController::class, 'restore']);
 
 // WhatsApp has its own menu and a simple chat per candidate (1 Dec 2026); email stays on /messages.
 $router->get('/whatsapp', [\Eshcol\Ats\Controllers\WaInboxController::class, 'index']);
+$router->post('/whatsapp/read', [\Eshcol\Ats\Controllers\WaInboxController::class, 'markRead']); // tick boxes + Mark all as read (7 Dec 2026)
 $router->get('/whatsapp/{id}', [\Eshcol\Ats\Controllers\WaInboxController::class, 'chat']);
 $router->post('/whatsapp/{id}', [\Eshcol\Ats\Controllers\WaInboxController::class, 'send']);
 // The client agreement (5 Dec 2026): your side (owner only), and the client's personal link to read and accept it.

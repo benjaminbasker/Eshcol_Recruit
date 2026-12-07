@@ -18,6 +18,20 @@ final class WaInboxController extends Controller
         $this->view('whatsapp/index', ['title' => 'WhatsApp', 'rows' => (new CandidateMessages($this->app))->inbox(150, 'whatsapp'), 'others' => $others]);
     }
 
+    /** "Mark ticked as read" and "Mark all as read" (7 Dec 2026). Back to this page, where he was. */
+    public function markRead(): never
+    {
+        $all = !empty($_POST['all']);
+        $ids = array_map('intval', (array) ($_POST['c'] ?? []));
+        if (!$all && !$ids) {
+            Http::flash('error', 'Tick the conversations to mark as read, or use Mark all as read.');
+            Http::redirect('/whatsapp');
+        }
+        $M = new CandidateMessages($this->app);
+        Http::flash('ok', CandidateMessages::readMessage($all ? $M->markAllRead('whatsapp') : $M->markReadMany($ids, 'whatsapp'), $all));
+        Http::redirect('/whatsapp');
+    }
+
     public function chat(int $id): never
     {
         $c = $this->findOr404('candidates', $id);

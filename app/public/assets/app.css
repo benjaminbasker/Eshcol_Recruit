@@ -452,6 +452,16 @@ tr.unread td { background: var(--primary-soft); }
 .inbox-when { font-size: 13px; color: var(--muted, #6E6780); white-space: nowrap; }
 .inbox-row.is-unread .inbox-name, .inbox-row.is-unread .inbox-text, .inbox-row.is-unread .inbox-when { font-weight: 700; color: var(--ink, #1C1030); }
 @media (max-width: 700px) { .inbox-row { grid-template-columns: 10px minmax(0, 1fr) auto; } .inbox-text { grid-column: 2 / 4; white-space: normal; } }
+/* Tick boxes and "Mark all as read" on WhatsApp and Email inbox (7 Dec 2026) */
+.inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
+.inbox-tick-all { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin-right: 4px; cursor: pointer; }
+.inbox-item { display: flex; align-items: center; border-top: 1px solid var(--line, #E7E2EF); }
+.inbox-item:first-child { border-top: 0; }
+.inbox-item:hover { background: var(--primary-soft); }
+.inbox-item .inbox-row { flex: 1; min-width: 0; border-top: 0; padding-left: 12px; }
+.inbox-item .inbox-row:hover { background: none; }
+.inbox-tick, .inbox-tick-all input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--grape, #7946B2); cursor: pointer; }
+.inbox-tick { margin-left: 18px; }
 .cand-msg-body { font-size: 14px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; }
 .pub-q textarea.pub-text { width: 100%; font-size: 16px; padding: 11px 12px; min-height: 110px; resize: vertical; font-family: inherit; }
 .pub-role { margin: 16px 0 0; font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: var(--plum); font-weight: 700; }

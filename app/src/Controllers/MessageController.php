@@ -17,6 +17,20 @@ final class MessageController extends Controller
         $this->view('messages/index', ['title' => 'Email inbox', 'rows' => (new CandidateMessages($this->app))->inbox(100, 'email')]);
     }
 
+    /** "Mark ticked as read" and "Mark all as read" on the Email inbox (7 Dec 2026). Back to this page, where he was. */
+    public function markRead(): never
+    {
+        $all = !empty($_POST['all']);
+        $ids = array_map('intval', (array) ($_POST['c'] ?? []));
+        if (!$all && !$ids) {
+            Http::flash('error', 'Tick the conversations to mark as read, or use Mark all as read.');
+            Http::redirect('/messages');
+        }
+        $M = new CandidateMessages($this->app);
+        Http::flash('ok', CandidateMessages::readMessage($all ? $M->markAllRead('email') : $M->markReadMany($ids, 'email'), $all));
+        Http::redirect('/messages');
+    }
+
     public function send(int $candidateId): never
     {
         $this->findOr404('candidates', $candidateId);
