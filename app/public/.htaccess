@@ -26,3 +26,5 @@ DirectoryIndex index.php
   ExpiresByType image/png "access plus 30 days"
 </IfModule>
 AddType font/woff2 .woff2
+# Home-screen app description (7 Dec 2026)
+AddType application/manifest+json .webmanifest
