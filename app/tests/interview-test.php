@@ -249,7 +249,49 @@ $wk2 = $svc->week(date('Y-m-d', strtotime('monday this week', strtotime($t7))), 
 $check('…and 11:00 is no longer free for anyone', !array_filter($wk2['open'], fn ($o) => $o['starts_at'] === "$t7:00"));
 $open8 = array_values(array_filter($wk2['open'], fn ($o) => $o['starts_at'] === "$t8:00"));
 $check('removing a free time takes it off every position', $svc->removeClientTime((int) $open8[0]['slot_id']) === 2 && !$db->col('SELECT 1 FROM interview_slots s JOIN roles r ON r.id = s.role_id WHERE r.client_id = ? AND s.starts_at = ?', [$clientId, "$t8:00"]));
-$check('the week starts on Monday', \Eshcol\Ats\Controllers\CalendarController::monday('2026-11-19') === '2026-11-16' && \Eshcol\Ats\Controllers\CalendarController::monday('2026-11-16') === '2026-11-16');
+echo "\nAllot uses the time's round (8 Dec 2026: L. Priyanka's round 2 time went to her and the client as round 1)\n";
+[$lp, $lpa] = $person('Lavanya Roundtwo');
+$db->run('UPDATE applications SET stage_id = ? WHERE id = ?', [(int) \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::SHORTLISTED), $lpa]);
+$tr2 = date('Y-m-d 15:00', strtotime('+9 days'));
+$svc->addSlots($role, 2, 'virtual', [$tr2], 60, 'client');
+$sr2 = (int) $db->col('SELECT id FROM interview_slots WHERE role_id = ? AND starts_at = ? AND round = 2', [$role, "$tr2:00"]);
+$listed = array_values(array_filter(array_merge(...array_values($svc->allottable($clientId, null))), fn ($p) => (int) $p['id'] === $lpa));
+$check('the Allot list shows her next round (1)', $listed && (int) $listed[0]['next_round'] === 1);
+$beforeR2 = (int) $db->col('SELECT COALESCE(MAX(id), 0) FROM email_queue');
+[$okR2, $msgR2] = $svc->allot($sr2, $lpa, $uid);
+$bk = $db->one("SELECT * FROM interviews WHERE application_id = ? AND status = 'booked' AND starts_at = ?", [$lpa, "$tr2:00"]);
+$check('a round 2 time is booked as round 2, not her record\'s round 1: "' . $msgR2 . '"', $okR2 && $bk && (int) $bk['round'] === 2 && str_contains($msgR2, 'Booked as round 2'));
+$check('…round 1 is recorded as held, "Through to the next round", so her next round adds up', (bool) $db->col("SELECT 1 FROM interviews WHERE application_id = ? AND round = 1 AND status = 'done' AND outcome = 'next_round'", [$lpa]));
+$cl2 = $db->one("SELECT * FROM email_queue WHERE id > ? AND kind = 'client_interview' ORDER BY id DESC LIMIT 1", [$beforeR2]);
+$check('…the client\'s email says round 2, never round 1', !$cl2 || (str_contains(strtolower($cl2['text']), 'round 2') && !str_contains(strtolower($cl2['text']), 'round 1')));
+$ltr = $db->one("SELECT * FROM email_queue WHERE id > ? AND candidate_id = ? ORDER BY id DESC LIMIT 1", [$beforeR2, $lp]);
+$check('…and her call letter does not say round 1', $ltr && !str_contains(strtolower($ltr['text']), 'round 1'));
+$check('…a note on her page says why', (bool) $db->col("SELECT 1 FROM notes WHERE entity_type = 'candidate' AND entity_id = ? AND body LIKE 'A round 2 time was allotted from the calendar%'", [$lp]));
+$tr1 = date('Y-m-d 10:00', strtotime('+10 days'));
+$svc->addSlots($role, 1, 'virtual', [$tr1], 30, 'client');
+$sr1 = (int) $db->col('SELECT id FROM interview_slots WHERE role_id = ? AND starts_at = ? AND round = 1', [$role, "$tr1:00"]);
+$db->run("UPDATE interviews SET status = 'done', outcome = 'next_round' WHERE id = ?", [$bk['id']]);
+$n0 = (int) $db->col('SELECT COUNT(*) FROM email_queue');
+[$okLow, $msgLow] = $svc->allot($sr1, $lpa, $uid);
+$check('a round 1 time for someone already past round 1 is refused, nothing sent: "' . $msgLow . '"', !$okLow && str_contains($msgLow, 'Nothing was sent') && (int) $db->col('SELECT COUNT(*) FROM email_queue') === $n0
+    && (int) $db->col('SELECT COUNT(*) FROM interview_slots WHERE id = ? AND interview_id IS NULL', [$sr1]) === 1);
+[$ar, $ara] = $person('Arjun Stillbooked');
+$db->run('UPDATE applications SET stage_id = ? WHERE id = ?', [(int) \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::SHORTLISTED), $ara]);
+$db->insert('interviews', ['application_id' => $ara, 'round' => 1, 'kind' => 'virtual', 'status' => 'choosing', 'duration_min' => 30, 'created_by' => $uid]);
+$tr3 = date('Y-m-d 12:00', strtotime('+11 days'));
+$svc->addSlots($role, 2, 'virtual', [$tr3], 30, 'client');
+$sr3 = (int) $db->col('SELECT id FROM interview_slots WHERE role_id = ? AND starts_at = ? AND round = 2', [$role, "$tr3:00"]);
+$n1 = (int) $db->col('SELECT COUNT(*) FROM email_queue');
+[$okOpen, $msgOpen] = $svc->allot($sr3, $ara, $uid);
+$check('round 1 still waiting for a time: a round 2 time asks him to deal with it first, nothing sent: "' . $msgOpen . '"', !$okOpen && str_contains($msgOpen, 'round 1 is still waiting')
+    && (int) $db->col('SELECT COUNT(*) FROM email_queue') === $n1 && !$db->col("SELECT 1 FROM interviews WHERE application_id = ? AND status = 'done'", [$ara]));
+$svc->removeClientTime($sr3);
+$svc->removeClientTime($sr1);
+$db->run("UPDATE interviews SET status = 'cancelled' WHERE application_id = ? AND status = 'choosing'", [$ara]);
+$cal = (string) file_get_contents(dirname(__DIR__) . '/views/calendar/index.php');
+$check('the calendar: "Change time or round" on booked interviews, the round on Allot', str_contains($cal, 'Change time or round') && str_contains($cal, 'next: round') && str_contains($cal, 'Books it as round'));
+
+$check('the week starts on Monday',\Eshcol\Ats\Controllers\CalendarController::monday('2026-11-19') === '2026-11-16' && \Eshcol\Ats\Controllers\CalendarController::monday('2026-11-16') === '2026-11-16');
 
 echo "\nLast-minute changes (20 Nov 2026: Deepa Rani was late; her new time went to the client as round 2)\n";
 [$d, $da] = $person('Deepa Latetest');

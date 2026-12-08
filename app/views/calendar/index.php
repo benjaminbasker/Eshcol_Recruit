@@ -48,6 +48,7 @@ $today = date('Y-m-d'); ?>
             <div class="small"><?= e($x['title']) ?> · <?= e($x['client']) ?></div>
             <div class="small muted">Round <?= (int) $x['round'] ?> · <?= e($kinds[$x['kind']] ?? $x['kind']) ?><?= $x['status'] === 'done' ? ' · done' : '' ?></div>
             <?php if ($x['kind'] === 'virtual' && $x['meeting_link']): ?><a class="small" href="<?= e($x['meeting_link']) ?>" target="_blank" rel="noopener">Join link</a><?php endif; ?>
+            <?php if ($x['status'] === 'booked'): // 8 Dec 2026: the time and round are changed on their page ?><div><a class="small" href="/candidates/<?= (int) $x['candidate_id'] ?>#interviews">Change time or round</a></div><?php endif; ?>
           </div>
         <?php else: $who = $people[(int) $x['client_id']] ?? []; ?>
           <div class="cal-item open">
@@ -59,9 +60,10 @@ $today = date('Y-m-d'); ?>
                 <label class="visually-hidden" for="al-<?= (int) $x['slot_id'] ?>">Candidate</label>
                 <select id="al-<?= (int) $x['slot_id'] ?>" name="application" required>
                   <option value="">Allot to…</option>
-                  <?php foreach ($who as $title => $list): ?><optgroup label="<?= e($title) ?>"><?php foreach ($list as $p): ?><option value="<?= (int) $p['id'] ?>"><?= e($p['full_name']) ?> (<?= e($p['stage']) ?>)</option><?php endforeach; ?></optgroup><?php endforeach; ?>
+                  <?php foreach ($who as $title => $list): ?><optgroup label="<?= e($title) ?>"><?php foreach ($list as $p): ?><option value="<?= (int) $p['id'] ?>"><?= e($p['full_name']) ?> (<?= e($p['stage']) ?> · next: round <?= (int) $p['next_round'] ?>)<?= (int) $p['next_round'] !== (int) $x['round'] ? ' ≠ this round ' . (int) $x['round'] : '' ?></option><?php endforeach; ?></optgroup><?php endforeach; ?>
                 </select>
-                <button class="btn small" type="submit" data-confirm-click="Book this time? The call letter goes to the candidate and the confirmation to the client now.">Allot</button>
+                <button class="btn small" type="submit" data-confirm-click="Book this round <?= (int) $x['round'] ?> time? The call letter goes to the candidate and the confirmation to the client now, as round <?= (int) $x['round'] ?>.">Allot</button>
+                <p class="small muted" style="margin:4px 0 0">Books it as round <?= (int) $x['round'] ?>. If their page says an earlier round, it moves up to round <?= (int) $x['round'] ?>.</p>
               </form>
             <?php else: ?><p class="small muted" style="margin:4px 0 0">Nobody shortlisted to give it to.</p><?php endif; ?>
             <form method="post" action="/calendar/remove" style="margin:4px 0 0"><?= csrf() ?><input type="hidden" name="slot" value="<?= (int) $x['slot_id'] ?>"><input type="hidden" name="back" value="<?= e($here) ?>">

@@ -141,6 +141,7 @@ final class Interviews
                   AND NOT EXISTS (SELECT 1 FROM interviews i WHERE i.application_id = a.id AND i.status = 'booked' AND i.starts_at >= NOW())
                 ORDER BY r.title, c.full_name", [$clientId]) as $a) {
             if (Shortlists::isShortlisted($this->app, (int) $a['stage_id'])) {
+                $a['next_round'] = max(1, $this->nextRound((int) $a['id'])); // shown in the Allot list (8 Dec 2026)
                 $out[$a['title']][] = $a;
             }
         }
@@ -162,16 +163,48 @@ final class Interviews
         if ($slot['interview_id']) {
             return [false, 'Sorry, that time has just been taken.'];
         }
-        $c = $db->one('SELECT meeting_link, interview_address, maps_url FROM clients WHERE id = ?', [$a['client_id']]) ?: [];
-        [$ok, $msg, $id] = $this->book($applicationId, max(1, $this->nextRound($applicationId)), (string) $slot['kind'], (string) $slot['starts_at'], (int) $slot['duration_min'],
-            ['meeting_link' => $c['meeting_link'] ?? '', 'address' => $c['interview_address'] ?? '', 'maps_url' => $c['maps_url'] ?? ''], $userId);
-        if ($ok) {
-            // The slot on the candidate's own position if there is one at that time, else the one clicked.
-            $own = (int) $db->col('SELECT id FROM interview_slots WHERE role_id = ? AND starts_at = ? AND interview_id IS NULL LIMIT 1', [$a['role_id'], $slot['starts_at']]);
-            $db->run('UPDATE interview_slots SET interview_id = ? WHERE id = ?', [$id, $own ?: $slotId]);
-            Audit::log('interview_allotted', 'candidate', (int) $a['candidate_id'], ['interview' => $id, 'slot' => $own ?: $slotId]);
+        // The round is the time's round (8 Dec 2026, Benjamin: a round 2 time allotted to L. Priyanka went out to her and
+        // the client as round 1, because the round came from her record). If her record is behind, the calendar wins:
+        // the rounds in between are recorded as held, "Through to the next round". If a round is still arranged, or she
+        // is past this round, nothing is sent and he is told what to do first.
+        $round = max(1, (int) $slot['round']);
+        $next = max(1, $this->nextRound($applicationId));
+        $name = (string) ($a['full_name'] ?: 'This candidate');
+        if ($round < $next) {
+            return [false, "This is a round $round time, but $name has already been through round " . ($next - 1) . " (next is round $next). Nothing was sent. Use a round $next time, or book it on their page."];
         }
-        return [$ok, $msg];
+        $held = [];
+        if ($round > $next) {
+            $open = $db->one("SELECT round, status, starts_at FROM interviews WHERE application_id = ? AND round < ? AND status IN ('booked','choosing') ORDER BY round LIMIT 1", [$applicationId, $round]);
+            if ($open) {
+                return [false, "$name's round {$open['round']} is still " . ($open['status'] === 'booked' ? 'booked' . ($open['starts_at'] ? ' for ' . date('j M, g:i A', strtotime((string) $open['starts_at'])) : '') : 'waiting for them to choose a time')
+                    . ". Record its result on their page first (or change its round there), then allot this round $round time. Nothing was sent."];
+            }
+            for ($r = $next; $r < $round; $r++) {
+                $held[] = $db->insert('interviews', ['application_id' => $applicationId, 'round' => $r, 'kind' => $slot['kind'], 'status' => 'done',
+                    'outcome' => 'next_round', 'duration_min' => (int) $slot['duration_min'], 'created_by' => $userId ?: null]);
+            }
+        }
+        $c = $db->one('SELECT meeting_link, interview_address, maps_url FROM clients WHERE id = ?', [$a['client_id']]) ?: [];
+        [$ok, $msg, $id] = $this->book($applicationId, $round, (string) $slot['kind'], (string) $slot['starts_at'], (int) $slot['duration_min'],
+            ['meeting_link' => $c['meeting_link'] ?? '', 'address' => $c['interview_address'] ?? '', 'maps_url' => $c['maps_url'] ?? ''], $userId);
+        if (!$ok) {
+            foreach ($held as $h) {
+                $db->run('DELETE FROM interviews WHERE id = ?', [$h]);
+            }
+            return [false, $msg];
+        }
+        if ($held) {
+            $was = $next === $round - 1 ? "round $next" : "rounds $next to " . ($round - 1);
+            $db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $a['candidate_id'], 'user_id' => $userId ?: null,
+                'body' => "A round $round time was allotted from the calendar, so $was recorded as held (Through to the next round)."]);
+            $msg = "Booked as round $round, the round of this time. $name's $was is now recorded as held, so their page says round $round. " . $msg;
+        }
+        // The slot on the candidate's own position if there is one at that time and round, else the one clicked.
+        $own = (int) $db->col('SELECT id FROM interview_slots WHERE role_id = ? AND starts_at = ? AND round = ? AND interview_id IS NULL LIMIT 1', [$a['role_id'], $slot['starts_at'], $round]);
+        $db->run('UPDATE interview_slots SET interview_id = ? WHERE id = ?', [$id, $own ?: $slotId]);
+        Audit::log('interview_allotted', 'candidate', (int) $a['candidate_id'], ['interview' => $id, 'slot' => $own ?: $slotId, 'round' => $round, 'held' => count($held)]);
+        return [true, $msg];
     }
 
     /** Removes a client's free time from every position that offers it (the calendar's ×). Booked times stay. */
