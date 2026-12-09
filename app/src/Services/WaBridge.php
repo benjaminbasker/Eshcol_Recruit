@@ -149,13 +149,40 @@ final class WaBridge
         if (!$c || Contact::silenced($c) || !empty($c['whatsapp_off'])) {
             return null;
         }
+        if ($this->detailsAskedRecently($candidateId, $template)) {
+            return null; // one "add your details" WhatsApp per person, ever, whatever sends it (9 Dec 2026)
+        }
         return $this->enqueue($c['phone'], $template, $variables, $buttonVars, $relatedType, $relatedId, 'en', $candidateId, $notBefore);
+    }
+
+    /**
+     * True when $template is the details request and this person already has one that went, or is waiting to go, at any
+     * time (Benjamin, 9 Dec 2026: three in four days to one candidate; "never ask anyone again if they have not answered").
+     * ($exceptId: the row being sent now.) The thank-you, the email-step reminders, the
+     * reminders you queue and a request sent by hand all ask the same thing, so only the first goes.
+     */
+    public function detailsAskedRecently(int $candidateId, string $template, int $exceptId = 0): bool
+    {
+        if (!str_starts_with($template, 'questions_request')) {
+            return false;
+        }
+        return (bool) $this->app->db->col("SELECT 1 FROM whatsapp_queue WHERE candidate_id = ? AND template LIKE 'questions_request%' AND id <> ?
+            AND status NOT IN ('cancelled','failed') LIMIT 1", [$candidateId, $exceptId]);
     }
 
     /** Send what is waiting (the scheduled job). */
     public function processQueue(int $max = 40): string
     {
         $db = $this->app->db;
+        // Last-moment check (9 Dec 2026): a details request queued earlier is not sent if one already went to them at any
+        // time (oldest first, so the first one queued is the one that goes).
+        foreach ($db->all("SELECT id, candidate_id, template FROM whatsapp_queue WHERE status IN ('queued','held') AND template LIKE 'questions_request%' AND candidate_id IS NOT NULL ORDER BY id") as $d) {
+            if ((bool) $db->col("SELECT 1 FROM whatsapp_queue WHERE candidate_id = ? AND template LIKE 'questions_request%' AND id <> ?
+                    AND (status IN ('sent','outbox') OR (status IN ('queued','held') AND id < ?)) LIMIT 1",
+                    [$d['candidate_id'], $d['id'], $d['id']])) {
+                $db->run("UPDATE whatsapp_queue SET status = 'cancelled', last_error = ? WHERE id = ?", ['Already asked for their details on WhatsApp once: never asked twice', $d['id']]);
+            }
+        }
         // Last-moment check: anyone since marked do not contact, asking to be removed, or with WhatsApp off gets nothing.
         $db->run("UPDATE whatsapp_queue q JOIN candidates c ON c.id = q.candidate_id SET q.status = 'cancelled', q.last_error = 'Do not contact, removal asked, or WhatsApp turned off'
             WHERE q.status IN ('queued','held') AND (NOT (" . Contact::sql('c') . ') OR c.whatsapp_off = 1)');

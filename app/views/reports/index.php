@@ -112,14 +112,32 @@ $top = max(1, (int) ($funnel[0]['n'] ?? 0));
     <?php endforeach; ?></ul><?php endif; ?>
   <?php endif; ?>
 </div>
+<?php // Turned down for salary (test report S1, 9 Dec 2026): all time, still Not suitable; monthly-looking figures first.
+$salRej = $salaryRejections ?? []; $salMonthly = count(array_filter($salRej, fn ($x) => $x['looks_monthly']));
+if ($salRej): ?>
+<div class="card" id="salary-rejections">
+  <h2>Turned down by Recruit for salary</h2>
+  <p class="small muted" style="margin:0 0 8px">Everyone Recruit took off a position for salary who is still Not suitable or Future requirement, any date. <?= $salMonthly ? '<b>' . $salMonthly . '</b> gave a figure that looks like a monthly salary typed as lakhs (for example 18 for ₹18,000 a month); they are listed first. ' : '' ?>Since 9 Dec such figures are asked about, not turned down. To bring someone back, open their page and change the stage.</p>
+  <div class="table-wrap"><table class="list compact">
+    <thead><tr><th>When</th><th>Candidate</th><th>Position</th><th>They gave</th><th>Budget</th></tr></thead>
+    <tbody><?php foreach ($salRej as $x): ?>
+      <tr><td class="small" style="white-space:nowrap"><?= e(nice_date($x['created_at'], true)) ?></td>
+        <td><a href="/candidates/<?= (int) $x['candidate_id'] ?>#app-<?= (int) $x['application_id'] ?>"><?= e($x['full_name'] ?: 'Name not found') ?></a><?= $x['looks_monthly'] ? ' <span class="chip flag" style="text-decoration:none">looks monthly</span>' : '' ?></td>
+        <td class="small"><?= e($x['title']) ?></td>
+        <td class="small">Expects <?= $x['ctc_expected_lpa'] !== null ? e(lpa((float) $x['ctc_expected_lpa'])) : '?' ?> · lowest <?= $x['ctc_min_lpa'] !== null ? e(lpa((float) $x['ctc_min_lpa'])) : '?' ?> · now <?= $x['ctc_current_lpa'] !== null ? e(lpa((float) $x['ctc_current_lpa'])) : '?' ?></td>
+        <td class="small"><?= $x['ctc_max_lpa'] !== null ? e(lpa((float) $x['ctc_max_lpa'])) : '?' ?></td></tr>
+    <?php endforeach; ?></tbody>
+  </table></div>
+</div>
+<?php endif; ?>
 <?php // Decided by Recruit (5 Dec 2026, audit B1): completed applications approved or turned down by the rules, for a weekly glance. ?>
 <div class="card" id="decided-by-recruit">
   <h2>Decided by Recruit</h2>
-  <p class="small muted" style="margin:0 0 8px">Completed applications Recruit approved (nothing flagged, checklist all green) or marked Not suitable (a hard rule failed), in this period. Change the stage on their page if one is wrong.</p>
+  <p class="small muted" style="margin:0 0 8px">Completed applications Recruit approved (nothing flagged, checklist all green) or took off the position (a hard rule failed: Not suitable until 9 Dec, since then Future requirement or another open position that suits), in this period. Change the stage on their page if one is wrong.</p>
   <?php if (empty($autoReview)): ?>
     <p class="small muted" style="margin:0">None in this period.</p>
   <?php else: $ap = count(array_filter($autoReview, fn ($x) => str_contains((string) $x['note'], 'nothing flagged'))); ?>
-    <p style="margin:0 0 8px"><b><?= $ap ?></b> approved · <b><?= count($autoReview) - $ap ?></b> not suitable</p>
+    <p style="margin:0 0 8px"><b><?= $ap ?></b> approved · <b><?= count($autoReview) - $ap ?></b> taken off</p>
     <?php // Screening vs you (5 Dec 2026): how often a decision of Recruit's was changed by hand afterwards.
       [$revOf, $revRows] = $reversals ?? [0, []]; ?>
     <div class="card sand" style="margin:0 0 10px" id="screening-vs-you">

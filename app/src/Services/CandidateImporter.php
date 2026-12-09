@@ -301,7 +301,7 @@ final class CandidateImporter
                 $cand = $db->one('SELECT * FROM candidates WHERE id = ?', [$candidateId]);
                 $cat = (new Categoriser($this->app))->current($candidateId);
                 $fail = (new FunctionRouting($this->app))->screenFail($cand, $cat, $role);
-                if ($fail && ($notSuitable = (int) (Stages::id($this->app, Stages::NOT_SUITABLE) ?? 0))) {
+                if ($fail && ($notSuitable = FutureMoves::stage($this->app))) { // Future requirement since 9 Dec 2026
                     [, $why] = $fail;
                     $reason = mb_substr(ucfirst($why) . '.', 0, 255);
                     $db->update('applications', ['stage_id' => $notSuitable, 'stage_reason' => $reason, 'stage_reason_at' => date('Y-m-d H:i:s'), 'fit_note' => mb_substr("Screened out: $why", 0, 255)], $appId);

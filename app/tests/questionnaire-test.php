@@ -86,18 +86,19 @@ echo "The questions\n";
 $qList = $svc->questions($roleRow($role));
 $keys = array_column($qList, 'key');
 $check('part 1 checks their details, part 2 the details we need, part 3 the role', $keys === ['full_name', 'phone', 'email', 'linkedin', 'location', 'locality', 'current_company', 'current_title', 'experience', 'qualifications',
-    'ctc_current', 'ctc_expected', 'ctc_min', 'notice', 'relocate', 'permission', "q$gst", "q$erp", 'notes']);
+    'ctc_current', 'ctc_min', 'notice', 'relocate', 'permission', "q$gst", "q$erp", 'notes']);
+$check('"the salary you are hoping for" is no longer asked (9 Dec 2026): only the lowest you would accept', !in_array('ctc_expected', $keys, true));
 $check('last, an optional "Anything else you would like to share with us?"', end($qList)['prompt'] === 'Anything else you would like to share with us?' && !end($qList)['required'] && end($qList)['kind'] === 'textarea');
 $req = array_column(array_filter($qList, fn ($q) => $q['required']), 'key');
 $check('must be answered: name, city, locality, current and lowest salary, joining time, the role\'s questions', $req === ['full_name', 'location', 'locality', 'ctc_current', 'ctc_min', 'notice', 'relocate', 'permission', "q$gst", "q$erp"]);
 $byKey = array_column($qList, null, 'key');
-$check('every salary question says "in lakhs per annum"', str_contains($byKey['ctc_current']['prompt'], 'in lakhs per annum') && str_contains($byKey['ctc_expected']['prompt'], 'in lakhs per annum') && str_contains($byKey['ctc_min']['prompt'], 'in lakhs per annum'));
+$check('every salary question says "in lakhs per annum"', str_contains($byKey['ctc_current']['prompt'], 'in lakhs per annum') && str_contains($byKey['ctc_min']['prompt'], 'in lakhs per annum'));
 $check('the minimum-salary question asks for realism', str_contains($byKey['ctc_min']['prompt'], 'lowest salary') && str_contains($byKey['ctc_min']['hint'], 'realistic'));
 $check('the work question names the place and says it is hybrid', str_contains($byKey['relocate']['prompt'], 'hybrid, based in Pune'));
 $check('the locality question suggests the city\'s localities', in_array('Hinjewadi', $byKey['locality']['suggest'] ?? [], true));
 $db->run('UPDATE roles SET screening = ? WHERE id = ?', [json_encode(['std' => ['ctc_expected', 'notice']]), $role]);
 $keys = array_column(array_filter($svc->questions($roleRow($role)), fn ($q) => $q['part'] > 1), 'key');
-$check('salary questions can be switched off per role; where they can work stays', $keys === ['ctc_expected', 'notice', 'relocate', 'permission', "q$gst", "q$erp", 'notes']);
+$check('salary questions can be switched off per role; a position set to ask the expected salary asks the lowest instead', $keys === ['ctc_min', 'notice', 'relocate', 'permission', "q$gst", "q$erp", 'notes']);
 $db->run('UPDATE roles SET screening = NULL WHERE id = ?', [$role]);
 $general = array_column($svc->questionsFor([]), 'key');
 $check('with no role: the details and the salary questions, nothing about a role', in_array('ctc_min', $general, true) && in_array('notice', $general, true) && !in_array('relocate', $general, true));
@@ -134,13 +135,12 @@ $before = $cand($p);
 $answers = ['full_name' => 'Pooja R Qtest', 'phone' => (string) $before['phone'], 'email' => "pooja.new.$tag@candidates.test", 'location' => 'bangalore', 'locality' => 'whitefield',
     'current_title' => 'Senior Accountant', 'experience' => '6', 'qualifications' => 'M.Com',
     'ctc_current' => '4,5', 'ctc_expected' => '7.5', 'ctc_min' => '9', 'notice' => '8 weeks', 'relocate' => 'No', 'permission' => 'Yes', "q$gst" => 'No', "q$erp" => 'Neither'];
-$check('a minimum above the hoped-for salary is queried', isset($svc->submit($q, $answers)['ctc_min']));
-$answers['ctc_min'] = '6.5';
+$answers['ctc_min'] = '6.5'; // "hoping for" is no longer on the form, so it is ignored
 $errors = $svc->submit($q, $answers); // keep unticked
 $check('valid answers accepted ("4,5" read as 4.5)', $errors === [] && $db->col('SELECT status FROM questionnaires WHERE id = ?', [$q['id']]) === 'answered');
 $c = $cand($p);
 $src = json_decode($c['field_sources'], true);
-$check('their record holds their answers, including the minimum', (float) $c['ctc_current_lpa'] === 4.5 && (float) $c['ctc_expected_lpa'] === 7.5 && (float) $c['ctc_min_lpa'] === 6.5 && (int) $c['notice_days'] === 56);
+$check('their record holds their answers, including the minimum', (float) $c['ctc_current_lpa'] === 4.5 && (float) $c['ctc_min_lpa'] === 6.5 && (int) $c['notice_days'] === 56);
 $check('corrected details saved and marked "from the candidate" (name, title, qualification)', $c['full_name'] === 'Pooja R Qtest' && $c['current_title'] === 'Senior Accountant'
     && $c['qualifications'] === 'M.Com' && ($src['current_title'] ?? '') === 'candidate' && ($src['full_name'] ?? '') === 'candidate');
 $check('place names tidied (bangalore → Bengaluru), with the locality', $c['location'] === 'Bengaluru' && $c['locality'] === 'Whitefield');
@@ -154,7 +154,7 @@ $check('other flags: where they can work, notice, your own answers', in_array('N
     && in_array('Have you filed GST returns yourself?: No', $flags, true) && in_array('Which accounting software do you use daily?: Neither', $flags, true));
 $bd = (string) $db->col('SELECT score_breakdown FROM applications WHERE id = ?', [$pa]);
 $check('the score now judges salary by the minimum', str_contains($bd, 'lowest they would accept'));
-$check('all 16 answers kept (the permission question too) with the questions as asked', (int) $db->col('SELECT COUNT(*) FROM questionnaire_answers WHERE questionnaire_id = ?', [$q['id']]) === 16);
+$check('all 15 answers kept (the permission question too) with the questions as asked', (int) $db->col('SELECT COUNT(*) FROM questionnaire_answers WHERE questionnaire_id = ?', [$q['id']]) === 15);
 $check('their own experience figure replaces the CV\'s, marked as theirs', (int) $c['exp_months'] === 72 && ($src['exp_months'] ?? '') === 'candidate');
 $check('unticking "keep my details" is recorded for you, not acted on', $c['removal_requested_at'] !== null && (bool) $db->col('SELECT id FROM candidates WHERE id = ?', [$p]));
 $check('nobody is moved: still in the first stage', (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$pa]) === (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1"));
@@ -381,6 +381,42 @@ $imp->attach($lc, $role, $uid, 'database');
 $r2 = $rowOf($svc->dashboard());
 $check('by role counts everyone on the role, even when their request came with no role (CV put on the role later)', $r2['on'] - $ra['on'] === 1
     && $r2['asked'] - $ra['asked'] === 1 && $r2['answered'] - $ra['answered'] === 1 && $r2['within'] === $ra['within']);
+
+echo "\nSalary per month, and monthly figures typed as lakhs (test report S1, 9 Dec 2026)\n";
+$low = $db->insert('roles', ['client_id' => $clientId, 'title' => 'Trainee Fitter', 'location' => 'Pune', 'work_mode' => 'onsite', 'status' => 'open',
+    'notice_max_days' => 30, 'ctc_max_lpa' => 2.58, 'score_threshold' => 0]);
+$lowQs = [];
+foreach ($svc->questions($roleRow($low)) as $qq) {
+    $lowQs[$qq['key']] = $qq;
+}
+$check('a ₹2.58 L position asks pay in rupees a month', ($lowQs['ctc_current']['kind'] ?? '') === 'monthly' && str_contains($lowQs['ctc_min']['prompt'], 'monthly'));
+$check('the ₹6 L position still asks lakhs a year', ($byKey['ctc_min']['kind'] ?? '') === 'number');
+[$mp, $mpa] = $person('Mani Monthly', $low);
+$svc->invite($mpa, $uid);
+$mq = $db->one("SELECT * FROM questionnaires WHERE application_id = ? AND status = 'sent'", [$mpa]);
+$mq = $svc->byToken($tokenOf((int) $mq['id']));
+$mAns = ['full_name' => 'Mani Monthly', 'location' => 'Pune', 'locality' => 'Aundh', 'ctc_current' => '15,000', 'ctc_min' => '18', 'notice' => 'Immediate joiner', 'relocate' => 'Yes', 'permission' => 'Yes', 'keep' => '1'];
+$e1 = $svc->submit($mq, $mAns);
+$check('"18" per month asks for the full amount', str_contains($e1['ctc_min'] ?? '', 'full amount'), json_encode($e1));
+$mAns['ctc_min'] = '90000';
+$e2 = $svc->submit($mq, $mAns);
+$check('₹90,000 a month on a ₹2.58 L position asks "is that right?"', isset($e2['ctc_min'], $e2['_confirm_pay']), json_encode($e2));
+$mAns['ctc_min'] = '18k';
+$e3 = $svc->submit($mq, $mAns);
+$mc = $cand($mp);
+$check('"18k" a month is saved as 2.16 L a year; current 15,000 as 1.8 L', $e3 === [] && (float) $mc['ctc_min_lpa'] === 2.16 && (float) $mc['ctc_current_lpa'] === 1.8, json_encode($e3));
+$saved = (string) $db->col("SELECT qa.prompt FROM questionnaire_answers qa JOIN questionnaires q ON q.id = qa.questionnaire_id WHERE q.candidate_id = ? AND qa.answer = '2.16' LIMIT 1", [$mp]);
+$check('the saved answer says what they typed', str_contains($saved, 'lakhs per annum') && str_contains($saved, '₹18,000 a month'), $saved);
+
+[$yp, $ypa] = $person('Yamini Yearly', $role);
+$svc->invite($ypa, $uid);
+$yq = $db->one("SELECT * FROM questionnaires WHERE application_id = ? AND status = 'sent'", [$ypa]);
+$yq = $svc->byToken($tokenOf((int) $yq['id']));
+$yAns = ['full_name' => 'Yamini Yearly', 'location' => 'Pune', 'locality' => 'Aundh', 'ctc_current' => '0', 'ctc_min' => '20', 'notice' => 'Immediate joiner', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', "q$erp" => 'SAP', 'keep' => '1'];
+$y1 = $svc->submit($yq, $yAns);
+$check('"20" lakhs on a ₹6 L position: "did you mean ₹20,000 a month?"', str_contains($y1['ctc_min'] ?? '', '₹20,000 a month') && isset($y1['_confirm_pay']), json_encode($y1));
+$yAns['confirm_pay'] = '1';
+$check('ticked "my salary figures are right": accepted as given', $svc->submit($yq, $yAns) === [] && (float) $cand($yp)['ctc_min_lpa'] === 20.0);
 
 echo "\nExpiry and deleting a candidate\n";
 $db->run('UPDATE questionnaires SET expires_at = NOW() - INTERVAL 1 MINUTE WHERE candidate_id = ?', [$o1]);

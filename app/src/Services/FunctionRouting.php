@@ -195,7 +195,7 @@ final class FunctionRouting
     }
 
     /** Salary leeway over the position's budget before someone over-experienced is left out (Benjamin, 4 Dec 2026). */
-    public const BUDGET_LEEWAY = 0.20;
+    public const BUDGET_LEEWAY = ScreeningRules::BUDGET_LEEWAY;
 
     /**
      * The over-experience rule (Benjamin, 4 Dec 2026): someone with more experience than the position's range is kept
@@ -221,9 +221,13 @@ final class FunctionRouting
         $pay = $low ?? $exp;
         $lpa = fn ($v) => '₹' . $f($v) . ' L';
         if ($budget !== null) {
+            $cur = isset($cand['ctc_current_lpa']) && $cand['ctc_current_lpa'] !== null && $cand['ctc_current_lpa'] !== '' ? (float) $cand['ctc_current_lpa'] : null;
             if ($pay === null) {
                 $parts[] = 'salary not known yet';
-            } elseif ($pay > $budget * (1 + self::BUDGET_LEEWAY) + 0.001) {
+            } elseif (ScreeningRules::looksMonthly($pay, $budget, $cur)) {
+                // A monthly figure typed as lakhs (D1, 9 Dec 2026): kept, to ask them, never left out.
+                $parts[] = 'salary ' . $lpa($pay) . ' looks like a monthly figure: ask them';
+            } elseif (!ScreeningRules::withinLeeway($pay, $budget)) {
                 return [false, ($low !== null ? 'lowest acceptable ' : 'expects ') . $lpa($pay) . ', more than 20% over the budget of ' . $lpa($budget)];
             } elseif ($pay > $budget + 0.001) {
                 $parts[] = 'Above budget: ' . $lpa($pay) . ' vs ' . $lpa($budget);
@@ -446,12 +450,12 @@ final class FunctionRouting
     {
         $db = $this->app->db;
         $role = $db->one('SELECT * FROM roles WHERE id = ? AND is_pool = 0', [$roleId]);
-        $ns = Stages::id($this->app, Stages::NOT_SUITABLE);
+        $ns = FutureMoves::stage($this->app); // Future requirement since 9 Dec 2026, or another open position that suits
         if (!$role || !$ns) {
             return [];
         }
         $out = [];
-        $mover = new StageMover($this->app);
+        $moves = new FutureMoves($this->app);
         foreach ($db->all("SELECT a.*, s.name AS stage_name, c.full_name FROM applications a JOIN stages s ON s.id = a.stage_id JOIN candidates c ON c.id = a.candidate_id
                 WHERE a.role_id = ? AND s.kind = 'active' ORDER BY c.full_name", [$roleId]) as $a) {
             if (Shortlists::isShortlisted($this->app, (int) $a['stage_id'])) {
@@ -464,7 +468,7 @@ final class FunctionRouting
             }
             $out[] = ['app' => (int) $a['id'], 'candidate' => (int) $a['candidate_id'], 'name' => (string) $a['full_name'], 'stage' => (string) $a['stage_name'], 'reason' => $fail[1], 'rule' => $fail[0]];
             if ($apply) {
-                $mover->move($a, (int) $ns, $fail[1], $userId, true);
+                $moves->takeOff($a, $fail[1], $userId);
                 $db->run('UPDATE applications SET fit_note = ? WHERE id = ?', [mb_substr('Screened out: ' . $fail[1], 0, 255), $a['id']]);
             }
         }
@@ -487,7 +491,7 @@ final class FunctionRouting
         }
         $out = [];
         foreach ($db->all("SELECT a.id, a.candidate_id FROM applications a JOIN stages s ON s.id = a.stage_id
-                WHERE a.role_id = ? AND s.kind = 'fail' AND a.fit_note LIKE 'Screened out%'", [$roleId]) as $a) {
+                WHERE a.role_id = ? AND s.kind IN ('fail', 'hold') AND a.fit_note LIKE 'Screened out%'", [$roleId]) as $a) {
             $cand = $db->one('SELECT * FROM candidates WHERE id = ?', [$a['candidate_id']]);
             if (!$cand) {
                 continue;
@@ -689,6 +693,7 @@ final class FunctionRouting
         $first = (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1");
         $hold = (int) $db->col("SELECT id FROM stages WHERE kind = 'hold' AND is_active = 1 ORDER BY sort LIMIT 1");
         $notSuitable = (int) (Stages::id($this->app, Stages::NOT_SUITABLE) ?? 0);
+        $future = FutureMoves::stage($this->app); // Recruit's own rules: Future requirement (9 Dec 2026); a client's no stays Not suitable
 
         // 1. Positions they applied for themselves: someone from another city on a local-only position is parked.
         $applied = $db->all("SELECT a.*, r.title, r.location, r.location_scope, r.location_radius_km, r.exp_min, r.exp_max, r.exp_allow_below, r.exp_allow_above, r.work_mode, r.function_codes, r.ctc_max_lpa, r.notice_max_days, r.id AS rid
@@ -724,8 +729,9 @@ final class FunctionRouting
                 $db->run('UPDATE applications SET fit_note = ? WHERE id = ?', [mb_substr('To check: ' . $soft, 0, 255), $a['id']]);
             } elseif (in_array($res, ['other_city', 'not_qualified', 'client_rejected'], true) && $notSuitable && (int) $a['stage_id'] === $first) {
                 $reason = ucfirst($why) . '.';
-                $db->update('applications', ['stage_id' => $notSuitable, 'stage_reason' => mb_substr($reason, 0, 255), 'stage_reason_at' => date('Y-m-d H:i:s'), 'fit_note' => mb_substr("Screened out: $why", 0, 255)], (int) $a['id']);
-                $db->insert('stage_history', ['application_id' => $a['id'], 'from_stage_id' => $first, 'to_stage_id' => $notSuitable, 'user_id' => null, 'note' => mb_substr("Screened out automatically: $why", 0, 255)]);
+                $out = $res === 'client_rejected' || !$future ? $notSuitable : $future;
+                $db->update('applications', ['stage_id' => $out, 'stage_reason' => mb_substr($reason, 0, 255), 'stage_reason_at' => date('Y-m-d H:i:s'), 'fit_note' => mb_substr("Screened out: $why", 0, 255)], (int) $a['id']);
+                $db->insert('stage_history', ['application_id' => $a['id'], 'from_stage_id' => $first, 'to_stage_id' => $out, 'user_id' => null, 'note' => mb_substr("Screened out automatically: $why", 0, 255)]);
                 Audit::log('candidate_screened_out', 'candidate', $candidateId, ['role' => (int) $a['rid'], 'why' => $why]);
             } elseif (in_array($res, ['other_field', 'outside_band', 'experience_unknown'], true)) {
                 $db->run('UPDATE applications SET fit_note = ? WHERE id = ?', [mb_substr(ucfirst($why), 0, 255), $a['id']]);

@@ -18,6 +18,12 @@ final class StageMover
     /** Why this move is not allowed yet (offer or joining approval), or null. */
     public function blocked(int $appId, int $to): ?string
     {
+        // A talent pool is not a job (9 Dec 2026: an offer message went out naming "Eshcol talent pool"): nobody is
+        // sent, interviewed, offered or joined from one. Put them on the position first.
+        if ($this->app->db->col('SELECT r.is_pool FROM applications a JOIN roles r ON r.id = a.role_id WHERE a.id = ?', [$appId])
+            && array_filter([Stages::SUBMITTED, Stages::INTERVIEW, Stages::OFFER, Stages::JOINED, Stages::CLIENT_REJECTED], fn ($k) => Stages::is($this->app, $to, $k))) {
+            return 'This is a talent pool, not a position, so nobody can be sent, interviewed, offered or joined from it. Put them on the position (Move to, below) and change the stage there.';
+        }
         return DecisionController::offerBlocked($this->app, $appId, $to) ?? DecisionController::joinBlocked($this->app, $appId, $to);
     }
 
@@ -174,6 +180,10 @@ final class StageMover
                     $db->run("UPDATE roles SET status = 'filled', closed_at = CURDATE() WHERE id = ?", [$r['id']]);
                     Audit::log('role_archived', 'role', (int) $r['id'], ['joined' => $joined, 'auto' => true]);
                     $msgs[] = 'Every opening on this position is filled, so the position is archived. Bring it back from Roles › Archived if it comes again.';
+                    // Everyone else on it moves on by itself (9 Dec 2026): another open position that suits, else Future requirement.
+                    if ($moved = (new FutureMoves($this->app))->positionFilled((int) $r['id'], $userId)) {
+                        $msgs[] = $moved . ' other ' . ($moved === 1 ? 'person' : 'people') . ' on it moved to Future requirement (or to another open position that suits them). Nobody was sent a message.';
+                    }
                 }
             }
             if ($pid && $byOwner && in_array((string) $db->col('SELECT status FROM placements WHERE id = ?', [$pid]), ['offer', 'joined'], true)) {

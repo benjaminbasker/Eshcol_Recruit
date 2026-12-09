@@ -2,7 +2,7 @@
 $labels = [
     'experience' => ['Total years of work experience', 'Always asked. Their own figure replaces the one read from the CV; flagged if it differs from the CV by more than two years.'],
     'ctc_current' => ['Current salary (CTC)', ''],
-    'ctc_expected' => ['Expected salary (CTC)', $role['ctc_max_lpa'] !== null ? 'Flagged if above this role\'s budget of ' . lpa($role['ctc_max_lpa']) . '.' : 'Set a CTC budget on the role to flag answers above it.'],
+    'ctc_expected' => ['Lowest salary (CTC) they would accept', $role['ctc_max_lpa'] !== null ? 'Flagged if above this role\'s budget of ' . lpa($role['ctc_max_lpa']) . '.' : 'Set a CTC budget on the role to flag answers above it.'],
     'notice' => ['How soon they could join', $role['notice_max_days'] !== null ? 'Flagged if longer than ' . (int) $role['notice_max_days'] . ' days, the role\'s maximum.' : 'Set a maximum notice on the role to flag longer notice.'],
     'location' => ['Which city they live in now', 'Always asked.'],
     'locality' => ['Which area or locality they live in', 'Always asked. Shown with their city, and for Pune how far they live from the client\'s office.'],

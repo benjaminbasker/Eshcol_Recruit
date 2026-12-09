@@ -53,7 +53,7 @@ $tone = ['Strong' => 'yes', 'Possible' => 'sand', 'Weak' => 'no'];
           <form method="post" action="/roles/<?= $rid ?>/rules/<?= (int) $s['id'] ?>" style="display:inline"><?= csrf() ?><input type="hidden" name="accept" value="1"><button class="btn small" type="submit">Accept</button></form>
           <form method="post" action="/roles/<?= $rid ?>/rules/<?= (int) $s['id'] ?>" style="display:inline"><?= csrf() ?><button class="btn ghost small" type="submit">Ignore</button></form></li>
       <?php endforeach; ?></ul>
-      <p class="small muted" style="margin:4px 0 0">An added requirement starts as not critical; tick critical in "What Claude checks" if it should be. Accepting marks earlier assessments "role changed"; nobody is re-assessed unless you press Re-assess everyone.</p>
+      <p class="small muted" style="margin:4px 0 0">Accepting marks earlier assessments "role changed"; nobody is re-assessed unless you press Re-assess everyone.</p>
     <?php endif; ?>
   </div>
   <?php endif; ?>

@@ -54,9 +54,9 @@ $check('"No": stays not mentioned, the answer shown', $applied['requirements'][3
 $check('a proven requirement is never touched', $applied['requirements'][1] === $res['requirements'][1]);
 $before = F::score($res, $reqs, $role, $ladder);
 $after = F::score($applied, $reqs, $role, $ladder);
-// Must-haves out of 40, weights 2+1+1+1 = 5: before 1/5 = 8; after (2×0.5 + 1 + 0.25) / 5 = 0.45 → 18.
-$check('must-haves before: 8 of 40 (only GST proven), and the critical gap knocks it to Weak', $before['parts']['must']['points'] == 8.0 && $before['knockout'] !== null);
-$check('must-haves after: 18 of 40, and no knockout (the critical one is now "check on the call")', $after['parts']['must']['points'] == 18.0 && $after['knockout'] === null);
+// Must-haves out of 40, all weigh the same since 7 Dec 2026: before 1/4 = 10; after (0.5 + 1 + 0.25) / 4 = 0.4375 → 17.5.
+$check('must-haves before: 10 of 40 (only GST proven), no knock-out (no critical since 9 Dec)', $before['parts']['must']['points'] == 10.0 && $before['knockout'] === null);
+$check('must-haves after: 17.5 of 40 (the gap answered "current job" is now "check on the call")', $after['parts']['must']['points'] == 17.5 && $after['knockout'] === null);
 $check('applying twice gives the same result (no stacking)', G::apply($applied, $reqs, $ans) === $applied);
 $check('applying with no answers restores what the CV showed', G::apply($applied, $reqs, []) == G::apply($res, $reqs, []));
 $check('an answer about a reworded requirement is not used', G::apply($res, [['text' => 'Maintained books of accounts in Tally', 'critical' => true]] + $reqs, [$h(0) => 'recent'])['requirements'][0]['verdict'] === 'not_mentioned');

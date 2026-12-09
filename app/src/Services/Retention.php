@@ -75,7 +75,7 @@ final class Retention
     public function delete(int $candidateId, string $reason, bool $suppress = false): void
     {
         $db = $this->app->db;
-        $c = $db->one('SELECT id, email_norm, phone_norm, unreliable_at, unreliable_reason FROM candidates WHERE id = ?', [$candidateId]);
+        $c = $db->one('SELECT id, email_norm, phone_norm, phone, unreliable_at, unreliable_reason FROM candidates WHERE id = ?', [$candidateId]);
         if (!$c) {
             return;
         }
@@ -101,10 +101,11 @@ final class Retention
         // off-site store confirms, so a failure (or no connection right now) is retried by the off-site job.
         $keys = array_map(fn ($f) => Backup::cvKey($f['sha256'], $f['ext']), array_filter($files, fn ($f) => $f['backed_up_at']));
         $listed = !(new Migrator($this->app))->pending(); // the list exists from update 060
-        $db->tx(function () use ($db, $keys, $candidateId, $listed) {
+        $db->tx(function () use ($db, $keys, $candidateId, $listed, $c) {
             foreach ($listed ? $keys : [] as $k) {
                 $db->run('INSERT IGNORE INTO remote_deletions (remote_key) VALUES (?)', [$k]);
             }
+            self::eraseTraces($db, $c);
             $db->run('DELETE FROM notes WHERE entity_type = \'candidate\' AND entity_id = ?', [$candidateId]);
             $db->run('DELETE FROM candidates WHERE id = ?', [$candidateId]);
         });
@@ -126,6 +127,29 @@ final class Retention
         }
         // Only the id and reason are logged: no name, email or file name survives deletion.
         Audit::log('candidate_deleted', 'candidate', $candidateId, ['reason' => $reason, 'suppressed' => $suppress]);
+    }
+
+    /**
+     * Stage 4 (9 Dec 2026, DPDP): the rows that are not removed with the person by the database itself. WhatsApp messages
+     * both ways, email delivery records, the CV-inbox log (kept only as "an email was read", so it is never imported again),
+     * upload lists, client turn-downs, the AI's suitability checks and the website form's answers. An HRMS exit record is
+     * an employment record: it stays, without the link to them. A placement (invoice) record keeps its name for the accounts.
+     */
+    public static function eraseTraces(\Eshcol\Ats\Db $db, array $c): void
+    {
+        $id = (int) $c['id'];
+        $wa = WaBridge::number((string) ($c['phone'] ?? '')) ?? WaBridge::number((string) ($c['phone_norm'] ?? ''));
+        $db->run('DELETE FROM whatsapp_queue WHERE candidate_id = ?' . ($wa ? ' OR to_number = ?' : ''), $wa ? [$id, $wa] : [$id]);
+        $db->run('DELETE FROM whatsapp_inbox WHERE candidate_id = ?' . ($wa ? ' OR from_number = ?' : ''), $wa ? [$id, $wa] : [$id]);
+        $email = (string) ($c['email_norm'] ?? '');
+        $db->run('DELETE FROM email_events WHERE candidate_id = ?' . ($email !== '' ? ' OR to_email = ?' : ''), $email !== '' ? [$id, $email] : [$id]);
+        $db->run("UPDATE mail_intake SET from_email = NULL, from_name = NULL, subject = NULL, detail = '(details removed)', candidate_ids = NULL
+            WHERE FIND_IN_SET(?, candidate_ids)" . ($email !== '' ? ' OR from_email = ?' : ''), $email !== '' ? [$id, $email] : [$id]);
+        $db->run("UPDATE upload_items SET filename = '(removed)', message = NULL, candidate_id = NULL, cv_file_id = NULL WHERE candidate_id = ?", [$id]);
+        $db->run('DELETE FROM client_rejections WHERE candidate_id = ?', [$id]);
+        $db->run('DELETE FROM suitability_checks WHERE candidate_id = ?', [$id]);
+        $db->run('UPDATE dictionary_suggestions SET candidate_id = NULL WHERE candidate_id = ?', [$id]);
+        $db->run('UPDATE hrms_exits SET candidate_id = NULL, application_id = NULL WHERE candidate_id = ?', [$id]);
     }
 
     /** Was this email or phone on file for someone who asked to be removed? */

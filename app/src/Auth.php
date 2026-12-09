@@ -109,7 +109,11 @@ final class Auth
             return false;
         }
         $u = App::get()->db->one('SELECT id, totp_secret, totp_enabled FROM users WHERE id = ?', [$uid]);
-        if (!$u || !$u['totp_enabled'] || !Totp::verify($u['totp_secret'], $code)) {
+        // A code works once (9 Dec 2026): the step it belongs to must be newer than the last one used to sign in.
+        $step = $u && $u['totp_enabled'] ? Totp::step($u['totp_secret'], $code) : null;
+        $fresh = $step !== null && App::get()->db->run('UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)',
+            [$step, $uid, $step])->rowCount() === 1;
+        if (!$fresh) {
             self::recordFailure(Http::ip(), null);
             Audit::log('2fa_failed', 'user', (int) $uid);
             return false;

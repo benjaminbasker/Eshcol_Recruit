@@ -42,7 +42,7 @@ final class AutoReview
             $d === null ? $n['left']++ : $n[$d]++;
         }
         $done = $n['approved'] + $n['unsuitable'] + $n['details'];
-        return $done || $n['left'] ? "{$n['approved']} approved, {$n['unsuitable']} not suitable, {$n['details']} details on file; {$n['left']} left for you" : '';
+        return $done || $n['left'] ? "{$n['approved']} approved, {$n['unsuitable']} to Future requirement or another position, {$n['details']} details on file; {$n['left']} left for you" : '';
     }
 
     /**
@@ -95,12 +95,12 @@ final class AutoReview
         $uid = (int) $db->col("SELECT id FROM users WHERE role = 'owner' AND is_active = 1 ORDER BY id LIMIT 1");
         $mover = new StageMover($this->app);
         if ($hard) {
-            $to = (int) (Stages::id($this->app, Stages::NOT_SUITABLE) ?? $db->col("SELECT id FROM stages WHERE kind = 'fail' AND is_active = 1 ORDER BY sort LIMIT 1"));
-            if (!$to) {
+            // Not this position: onto another open one that suits them, else Future requirement (9 Dec 2026). Not
+            // suitable is kept for his own decisions.
+            if (!FutureMoves::stage($this->app)) {
                 return null;
             }
-            $note = mb_substr(self::TAG . ': ' . implode('; ', array_unique($hard)), 0, 255);
-            $mover->move($a, $to, $note, $uid, true);
+            (new FutureMoves($this->app))->takeOff($a, self::TAG . ': ' . implode('; ', array_unique($hard)), $uid);
             (new Questionnaires($this->app))->markReviewed($applicationId, (int) $a['candidate_id'], null);
             Audit::log('auto_review', 'candidate', (int) $a['candidate_id'], ['application' => $applicationId, 'decision' => 'unsuitable']);
             return 'unsuitable';
@@ -143,11 +143,36 @@ final class AutoReview
                   AND " . ($approved ? "s.kind = 'fail'" : "s.kind = 'active'") . " ORDER BY h.id LIMIT 1",
                 [$d['application_id'], $d['created_at'], self::TAG . ':%']);
             if ($later) {
-                $out[] = $d + ['recruit' => $approved ? 'approved' : 'not suitable', 'now' => $later['stage'], 'changed_at' => $later['created_at'],
+                $out[] = $d + ['recruit' => $approved ? 'approved' : mb_strtolower((string) $d['stage']), 'now' => $later['stage'], 'changed_at' => $later['created_at'],
                     'changed_note' => (string) $later['note'], 'by' => (string) $later['by_name']];
             }
         }
         return [count($decided), $out];
+    }
+
+    /**
+     * Everyone Recruit turned down for salary who is still Not suitable or Future requirement (test report S1, 9 Dec 2026), with the figures
+     * they gave. Those whose figure looks like a monthly one typed as lakhs come first: bring them back from their page.
+     * @return list<array>
+     */
+    public function salaryRejections(int $limit = 200): array
+    {
+        $rows = $this->app->db->all("SELECT h.created_at, h.note, a.id AS application_id, a.candidate_id, c.full_name, c.ctc_current_lpa, c.ctc_expected_lpa,
+                c.ctc_min_lpa, r.title, r.ctc_max_lpa
+            FROM stage_history h JOIN applications a ON a.id = h.application_id AND a.stage_id = h.to_stage_id
+            JOIN stages s ON s.id = a.stage_id AND s.kind IN ('fail', 'hold')
+            JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id
+            WHERE h.note LIKE ? AND h.note LIKE ?
+            ORDER BY h.id DESC LIMIT " . (int) $limit, [self::TAG . ':%', '%Expected salary:%']);
+        foreach ($rows as &$x) {
+            $num = fn ($v) => $v === null || $v === '' ? null : (float) $v;
+            $budget = $num($x['ctc_max_lpa']);
+            $x['looks_monthly'] = ScreeningRules::looksMonthly($num($x['ctc_expected_lpa']), $budget, $num($x['ctc_current_lpa']))
+                || ScreeningRules::looksMonthly($num($x['ctc_min_lpa']), $budget, $num($x['ctc_current_lpa']));
+        }
+        unset($x);
+        usort($rows, fn ($a, $b) => [$b['looks_monthly'], $b['created_at']] <=> [$a['looks_monthly'], $a['created_at']]);
+        return $rows;
     }
 
     /** Decisions Recruit made between two dates, newest first, for Reports. */

@@ -48,6 +48,25 @@ final class Totp
         return false;
     }
 
+    /**
+     * The 30-second step the code belongs to (current, or one either side), or null. Sign-in keeps the last step used,
+     * so one code can't sign in twice (9 Dec 2026, test report S5).
+     */
+    public static function step(string $secret, string $code, ?int $time = null): ?int
+    {
+        $code = preg_replace('/\D/', '', $code);
+        if (strlen($code) !== 6) {
+            return null;
+        }
+        $t = $time ?? time();
+        foreach ([-30, 0, 30] as $drift) {
+            if (hash_equals(self::code($secret, $t + $drift), $code)) {
+                return intdiv($t + $drift, 30);
+            }
+        }
+        return null;
+    }
+
     public static function uri(string $issuer, string $account, string $secret): string
     {
         return sprintf('otpauth://totp/%s:%s?secret=%s&issuer=%s&digits=6&period=30',

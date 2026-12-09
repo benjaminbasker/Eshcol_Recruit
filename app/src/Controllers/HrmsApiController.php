@@ -26,7 +26,7 @@ final class HrmsApiController extends Controller
         $body = (string) file_get_contents('php://input');
         if (!$L->verify(Http::method(), Http::path(), $_SERVER['HTTP_X_ESHCOL_TIME'] ?? null, $_SERVER['HTTP_X_ESHCOL_SIGNATURE'] ?? null, $body)) {
             // Wrong key, an old request or a stranger: slow down repeated failures from one address.
-            Http::throttle('hrmslink:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 30, 600) || Http::json(['error' => 'Too many tries.'], 429);
+            Http::throttle('hrmslink:' . (Http::ip()), 30, 600) || Http::json(['error' => 'Too many tries.'], 429);
             Http::json(['error' => 'Bad signature.'], 401);
         }
         return $L;

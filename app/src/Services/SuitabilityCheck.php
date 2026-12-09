@@ -386,7 +386,7 @@ TXT;
             if ($r['verdict'] === 'no' && $r['stage_kind'] === 'active' && !$isShort) {
                 $out['different_active'][] = $r;
             }
-            if ($r['verdict'] !== 'no' && $r['stage_kind'] === 'fail' && str_starts_with((string) $r['fit_note'], 'Screened out')) {
+            if ($r['verdict'] !== 'no' && in_array($r['stage_kind'], ['fail', 'hold'], true) && str_starts_with((string) $r['fit_note'], 'Screened out')) {
                 $out['same_screened'][] = $r;
             }
             if ($isShort) {
@@ -405,11 +405,11 @@ TXT;
     public function applyNo(int $roleId, int $userId, bool $apply = true): array
     {
         $db = $this->app->db;
-        $ns = Stages::id($this->app, Stages::NOT_SUITABLE);
+        $ns = FutureMoves::stage($this->app); // Future requirement, or another open position that suits (9 Dec 2026)
         if (!$ns) {
             return [];
         }
-        $mover = new StageMover($this->app);
+        $moves = new FutureMoves($this->app);
         $out = [];
         foreach ($db->all("SELECT s.application_id, s.reason, c.full_name FROM suitability_checks s JOIN applications a ON a.id = s.application_id JOIN stages st ON st.id = a.stage_id
                 JOIN candidates c ON c.id = s.candidate_id WHERE s.role_id = ? AND s.status = 'done' AND s.verdict = 'no' AND s.confidence <> 'low' AND st.kind = 'active' ORDER BY c.full_name", [$roleId]) as $r) {
@@ -420,7 +420,7 @@ TXT;
             $why = mb_substr('Different kind of work: ' . $r['reason'], 0, 255);
             $out[] = ['app' => (int) $a['id'], 'name' => (string) $r['full_name'], 'reason' => $why];
             if ($apply) {
-                $mover->move($a, (int) $ns, $why, $userId, true);
+                $moves->takeOff($a, $why, $userId);
                 $db->run('UPDATE applications SET fit_note = ? WHERE id = ?', [mb_substr('Screened out: ' . $why, 0, 255), $a['id']]);
             }
         }

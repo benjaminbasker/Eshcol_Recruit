@@ -67,8 +67,8 @@ $check('a second run leaves it alone (no longer in the first stage)', $review->d
 
 $dear = $person('Dear', ['ctc_min_lpa' => 7.0, 'ctc_expected_lpa' => 8.0, 'notice_days' => 15]);
 $aDear = $apply($dear, $roleB);
-$check('lowest acceptable more than 20% over budget: Not suitable', $review->decide($aDear, ["Won't accept less than 7 LPA (budget up to 5 LPA)"]) === 'unsuitable'
-    && (string) $db->col('SELECT kind FROM stages WHERE id = ?', [$stageOf($aDear)]) === 'fail');
+$check('lowest acceptable more than 20% over budget: Future requirement (9 Dec 2026), not Not suitable', $review->decide($aDear, ["Won't accept less than 7 LPA (budget up to 5 LPA)"]) === 'unsuitable'
+    && $stageOf($aDear) === (int) \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::FUTURE));
 $check('…with the reason written', str_contains((string) $db->col('SELECT note FROM stage_history WHERE application_id = ? ORDER BY id DESC LIMIT 1', [$aDear]), 'salary'));
 
 $near = $person('Near', ['ctc_min_lpa' => 5.5, 'ctc_expected_lpa' => 6.0, 'notice_days' => 15]);
@@ -162,7 +162,7 @@ $h->whatsAppDetailsReminders(10);
 $check('never two details WhatsApps within a day', $waN() === 1);
 $ageWa();
 $h->whatsAppDetailsReminders(10);
-$check('with the final email, a day on: the second WhatsApp', $waN() === 2);
+$check('with the final email, a day on: still no second WhatsApp (once per person, ever, 9 Dec 2026)', $waN() === 1);
 // 5 Dec 2026 (Hashar Basha): reminders emailed days ago are not caught up; nor anyone who has given their details.
 $late = $person('Late', []);
 $aLate = $apply($late, $roleB, 'database');
@@ -188,6 +188,22 @@ $check('a real 7.25 LPA against 4.2 is still a miss', ScreeningChecklist::salary
 $typo = $person('Typo', ['ctc_expected_lpa' => 400, 'notice_days' => 15]);
 $aTypo = $apply($typo, $roleB);
 $check('…so the application is left for you, not turned down', $review->decide($aTypo, []) === null && $stageOf($aTypo) === $first);
+
+echo "\nMonthly figures typed as lakhs (test report S1, 9 Dec 2026)\n";
+$m18 = ScreeningChecklist::salaryLine(['ctc_expected_lpa' => 18, 'ctc_min_lpa' => 18], 2.6);
+$check('"18" against a 2.6 L budget is to check, never a miss', $m18['state'] === ScreeningChecklist::CHECK && str_contains($m18['text'], 'monthly') && str_contains($m18['text'], '18,000'), json_encode($m18));
+$check('7.25 against 4.2 is still a miss (under 3 times the budget)', ScreeningChecklist::salaryLine(['ctc_expected_lpa' => 7.25, 'ctc_min_lpa' => null], 4.2)['state'] === ScreeningChecklist::MISS);
+$m3x = ScreeningChecklist::salaryLine(['ctc_expected_lpa' => 9, 'ctc_min_lpa' => null, 'ctc_current_lpa' => 2.5], 5);
+$check('more than 3 times their current pay is to check too', $m3x['state'] === ScreeningChecklist::CHECK, json_encode($m3x));
+$monthly = $person('Monthly', ['ctc_expected_lpa' => 18, 'ctc_min_lpa' => 16, 'notice_days' => 15]);
+$aMonthly = $apply($monthly, $roleB);
+$check('…so that application is left for you, not turned down', $review->decide($aMonthly, ["Won't accept less than 16 LPA (budget up to 5 LPA)"]) === null && $stageOf($aMonthly) === $first);
+[$keepM, $flagM] = \Eshcol\Ats\Services\FunctionRouting::overBand(['exp_min' => 1, 'exp_max' => 2, 'ctc_max_lpa' => 2.6, 'notice_max_days' => 30],
+    ['ctc_expected_lpa' => 18, 'ctc_min_lpa' => null, 'notice_days' => 0], 4.0);
+$check('over-experienced with a monthly-looking salary is kept, flagged', $keepM && str_contains($flagM, 'monthly'), $flagM);
+$sal = $review->salaryRejections();
+$check('Reports lists the earlier salary turn-down, still not taken forward', (bool) array_filter($sal, fn ($x) => (int) $x['application_id'] === $aDear));
+$check('…and does not call 7 L against 5 L "monthly"', !array_filter($sal, fn ($x) => (int) $x['application_id'] === $aDear && $x['looks_monthly']));
 
 echo "\nQuestions on the application form: answered by any email after them (5 Dec 2026)\n";
 $q1 = ['id' => 1, 'direction' => 'in', 'source' => 'form', 'subject' => null, 'body' => 'Do you provide accommodation?', 'received_at' => '2026-12-05 18:05:00', 'read_at' => '2026-12-05 18:10:00'];
@@ -252,7 +268,7 @@ $db->insert('stage_history', ['application_id' => $aDear, 'from_stage_id' => $fa
 [, $revRows] = $review->reversals(date('Y-m-d'), date('Y-m-d'));
 $byApp = array_column($revRows, null, 'application_id');
 $check('one Recruit approved and you turned down is listed', ($byApp[$aGood]['recruit'] ?? '') === 'approved' && ($byApp[$aGood]['now'] ?? '') !== '');
-$check('one Recruit turned down and you brought back is listed', ($byApp[$aDear]['recruit'] ?? '') === 'not suitable');
+$check('one Recruit turned down and you brought back is listed', ($byApp[$aDear]['recruit'] ?? '') === 'future requirement', json_encode($byApp[$aDear] ?? null));
 
 echo "\nC2 Recruit's shortlist for you\n";
 $review = (int) \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::REVIEW);

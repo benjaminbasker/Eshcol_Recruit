@@ -120,11 +120,17 @@ $tasks = [
     'requirement_words' => [fn () => \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\RequirementTerms($app))->runMissing(3);
     }],
-    // The scoring rules of 7 Dec 2026 (more experience and seniority cost nothing; matching words prove a must-have):
+    // The scoring rules of 7 Dec 2026, then 9 Dec 2026 (matching words alone count "partly"; no critical weighting):
     // every stored Claude assessment scored again once, free, with no Claude call.
-    'fit_rescore' => [fn () => $app->setting('fit_rescored') !== '2026-12-07' && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+    // Positions already filled before 9 Dec 2026: the people left on them move on once (another open position that
+    // suits them, else Future requirement), as a newly filled position now does by itself. No message goes.
+    'filled_moves' => [fn () => $app->setting('filled_moves_done') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('filled_moves_done', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        return (new \Eshcol\Ats\Services\FutureMoves($app))->filledBefore();
+    }],
+    'fit_rescore' => [fn () => $app->setting('fit_rescored') !== '2026-12-09' && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         [$n, $changed] = (new \Eshcol\Ats\Services\FitAssessor($app))->rescoreAll();
-        $app->db->run("INSERT INTO settings (k, v) VALUES ('fit_rescored', '2026-12-07') ON DUPLICATE KEY UPDATE v = VALUES(v)");
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('fit_rescored', '2026-12-09') ON DUPLICATE KEY UPDATE v = VALUES(v)");
         return "$n Claude assessments scored again, $changed changed";
     }],
     // One list (7 Dec 2026): Claude now checks the must-haves. Benjamin: re-assess only Trainee Technicians (269), once,

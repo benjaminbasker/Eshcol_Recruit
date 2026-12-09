@@ -196,7 +196,7 @@ final class RoleRouter
     {
         $min = $role['exp_min'] !== null ? (float) $role['exp_min'] : null;
         $max = $role['exp_max'] !== null ? (float) $role['exp_max'] : null;
-        return ($min === null || $years >= $min) && ($max === null || $years <= $max + 0.5);
+        return ($min === null || $years >= $min) && ($max === null || $years <= $max + ScreeningRules::BAND_TOP_GRACE);
     }
 
     /** Inside the band widened by the role's allowance (default 1 year below, 5 above). */
@@ -215,7 +215,7 @@ final class RoleRouter
         if ($min === null && $max === null) {
             return [1.0, 'no band set'];
         }
-        if (($min === null || $years >= $min) && ($max === null || $years <= $max + 0.5)) {
+        if (($min === null || $years >= $min) && ($max === null || $years <= $max + ScreeningRules::BAND_TOP_GRACE)) {
             if ($min === null || $max === null || $max <= $min || $years >= $max) {
                 return [1.0, 'in band'];
             }
@@ -236,7 +236,7 @@ final class RoleRouter
     {
         $min = $role['exp_min'] !== null ? (float) $role['exp_min'] - (float) ($role['exp_allow_below'] ?? 1) : null;
         $max = $role['exp_max'] !== null ? (float) $role['exp_max'] + (float) ($role['exp_allow_above'] ?? 5) : null;
-        return ($min === null || $years >= $min) && ($max === null || $years <= $max + 0.5);
+        return ($min === null || $years >= $min) && ($max === null || $years <= $max + ScreeningRules::BAND_TOP_GRACE);
     }
 
     private function bandText(array $r): string

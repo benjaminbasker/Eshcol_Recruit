@@ -147,7 +147,7 @@ final class ScreeningChecklist
             return self::line('exp', 'Experience', self::UNKNOWN, "Not known; the position asks for $band.");
         }
         $y = $m / 12;
-        if (($min === null || $y >= $min) && ($max === null || $y <= $max + 0.5)) {
+        if (($min === null || $y >= $min) && ($max === null || $y <= $max + ScreeningRules::BAND_TOP_GRACE)) {
             return self::line('exp', 'Experience', self::OK, $f($y) . " years; the position asks for $band.");
         }
         // Over the range but within salary and notice (Benjamin, 4 Dec 2026): for you to decide, not a miss.
@@ -166,7 +166,12 @@ final class ScreeningChecklist
     /** Pure: tested directly. */
     public static function salaryLine(array $cand, float $budget): array
     {
+        // Their expected salary, else the lowest they would accept (9 Dec 2026: the form asks only the lowest now, so
+        // a lowest-only answer is known, not "Not known").
         $exp = $cand['ctc_expected_lpa'] ?? null;
+        if ($exp === null || $exp === '' || (float) $exp <= 0) {
+            $exp = $cand['ctc_min_lpa'] ?? null;
+        }
         if ($exp === null || $exp === '' || (float) $exp <= 0) {
             return self::line('salary', 'Expected salary', self::UNKNOWN, 'Not known; the budget is up to ' . lpa($budget) . '.');
         }
@@ -178,10 +183,24 @@ final class ScreeningChecklist
         }
         $e = (float) $exp;
         $min = $cand['ctc_min_lpa'] ?? null;
+        // A monthly figure typed as lakhs ("18" for ₹18,000 a month, D1 9 Dec 2026): to ask about, never a miss.
+        $cur = isset($cand['ctc_current_lpa']) && $cand['ctc_current_lpa'] !== '' && $cand['ctc_current_lpa'] !== null ? (float) $cand['ctc_current_lpa'] : null;
+        foreach ([$e, $min !== null && $min !== '' ? (float) $min : null] as $v) {
+            if ($v !== null && ScreeningRules::looksMonthly($v, $budget, $cur)) {
+                return self::line('salary', 'Expected salary', self::CHECK, self::monthlyText($v) . ' The budget is up to ' . lpa($budget) . '.');
+            }
+        }
         // The lowest they would take counts, with 20% leeway over the budget (Benjamin, 4 Dec 2026): above the budget is to check, not a miss.
         $pay = $min !== null && $min !== '' && (float) $min > 0 ? (float) $min : $e;
-        $state = $e <= $budget ? self::OK : ($pay <= $budget * (1 + FunctionRouting::BUDGET_LEEWAY) + 0.001 ? self::CHECK : self::MISS);
+        $state = $e <= $budget ? self::OK : (ScreeningRules::withinLeeway($pay, $budget) ? self::CHECK : self::MISS);
         return self::line('salary', 'Expected salary', $state, lpa($e) . ($state === self::CHECK && $min !== null && $min !== '' && (float) $min <= $budget ? ' (would take ' . lpa($min) . ')' : '') . '; the budget is up to ' . lpa($budget) . '.');
+    }
+
+    /** "18 L a year looks like a monthly figure (did they mean ₹18,000 a month?); ask them." Pure. */
+    public static function monthlyText(float $lpa): string
+    {
+        $guess = $lpa < 100 ? ' (did they mean ' . ScreeningRules::rupees($lpa * 1000) . ' a month?)' : '';
+        return lpa($lpa) . ' a year looks like a monthly figure' . $guess . '; ask them.';
     }
 
     /** Pure: tested directly. */
@@ -192,7 +211,7 @@ final class ScreeningChecklist
             return self::line('notice', 'Notice period', self::UNKNOWN, "Not known; the client needs someone within $maxDays days.");
         }
         $n = (int) $n;
-        $state = $n <= $maxDays ? self::OK : ($n <= $maxDays + 30 ? self::CHECK : self::MISS);
+        $state = ScreeningRules::noticeState($n, $maxDays);
         return self::line('notice', 'Notice period', $state, ($n === 0 ? 'Can join straight away' : "$n days") . "; the client needs someone within $maxDays days.");
     }
 
@@ -203,25 +222,22 @@ final class ScreeningChecklist
             return null;
         }
         $shown = 0;
-        $critMissing = [];
         foreach ($f['requirements'] as $i => $r) {
             $v = 'not_mentioned';
             foreach ((array) ($f['result']['requirements'] ?? []) as $x) {
                 if ((int) ($x['number'] ?? 0) === $i + 1) {
                     $v = FitAssessor::verdict($x['verdict'] ?? null);
                     // Its matching words are in the CV (7 Dec 2026): shown, as in the score.
-                    $v = $v !== 'contradicted' && !empty($x['words_found']) ? 'proven' : $v;
+                    $v = FitAssessor::withWords($v, !empty($x['words_found']));
                 }
             }
             if (in_array($v, ['proven', 'partly'], true)) {
                 $shown++;
-            } elseif (!empty($r['critical']) && in_array($v, ['not_mentioned', 'contradicted'], true)) {
-                $critMissing[] = $r['text'];
             }
         }
         $n = count($f['requirements']);
-        $state = $critMissing ? self::MISS : ($shown === $n ? self::OK : self::CHECK);
-        return self::line('reqs', 'Requirements', $state, "$shown of $n shown in the CV" . ($critMissing ? '; not shown: ' . implode('; ', $critMissing) . ' (critical)' : '') . '.');
+        // No critical knock-out since 7 Dec 2026: requirements are amber at worst, never a miss.
+        return self::line('reqs', 'Requirements', $shown === $n ? self::OK : self::CHECK, "$shown of $n shown in the CV.");
     }
 
     // ---------------------------------------------------------------- your thumbs up / down

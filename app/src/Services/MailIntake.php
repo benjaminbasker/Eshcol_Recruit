@@ -197,6 +197,11 @@ final class MailIntake
                             // are filed in that job's talent pool and the thank-you names it.
                             $this->fillAppliedFor($cid, self::appliedFromSubject($subject));
                         }
+                        // Stage 3 (9 Dec 2026): the website form's answers (pay, notice, location, area) go on their
+                        // record first, so the thank-you's details form doesn't ask them again.
+                        if (self::channelOf($from, $subject, $name) === 'website') {
+                            (new WebFormAnswers($this->app))->apply($cid, $roleId, WebFormAnswers::parse($text));
+                        }
                         if ($sendAck && $r['outcome'] !== 'duplicate_file') {
                             $a = $ack->acknowledge($cid, $roleId, $userId);
                             $notes[] = $a['message'];

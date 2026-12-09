@@ -32,7 +32,11 @@ $n = 0;
             <legend><?= e($qq['prompt']) ?><?= $qq['required'] ? ' <span class="pub-req" aria-hidden="true">*</span>' : '' ?></legend>
             <?php if (!empty($qq['hint'])): ?><p class="hint"><?= e($qq['hint']) ?></p><?php endif; ?>
             <?php if ($qq['kind'] === 'number'): ?>
-              <div class="pub-num"><span>₹</span><input type="text" inputmode="decimal" id="<?= $id ?>" name="<?= e($k) ?>" value="<?= e($val) ?>" aria-label="<?= e($qq['prompt']) ?>" autocomplete="off"<?= $qq['required'] ? ' aria-required="true"' : '' ?>><span>lakhs per annum</span></div>
+              <div class="pub-num"><span>₹</span><input type="text" inputmode="decimal" id="<?= $id ?>" name="<?= e($k) ?>" value="<?= e($val) ?>" aria-label="<?= e($qq['prompt']) ?>" aria-describedby="<?= $id ?>_say" autocomplete="off"<?= str_starts_with($k, 'ctc_') ? ' data-pay="lpa"' : '' ?><?= $qq['required'] ? ' aria-required="true"' : '' ?>><span>lakhs per annum</span></div>
+              <p class="hint pub-say" id="<?= $id ?>_say" aria-live="polite"></p>
+            <?php elseif ($qq['kind'] === 'monthly'): ?>
+              <div class="pub-num"><span>₹</span><input type="text" inputmode="numeric" id="<?= $id ?>" name="<?= e($k) ?>" value="<?= e($val) ?>" aria-label="<?= e($qq['prompt']) ?>" aria-describedby="<?= $id ?>_say" autocomplete="off" data-pay="month"<?= $qq['required'] ? ' aria-required="true"' : '' ?>><span>a month</span></div>
+              <p class="hint pub-say" id="<?= $id ?>_say" aria-live="polite"></p>
             <?php elseif ($qq['kind'] === 'years'): ?>
               <div class="pub-num"><input type="text" inputmode="decimal" id="<?= $id ?>" name="<?= e($k) ?>" value="<?= e($val) ?>" aria-label="<?= e($qq['prompt']) ?>" autocomplete="off"><span>years</span></div>
             <?php elseif (in_array($qq['kind'], ['text', 'email', 'tel', 'url'], true)): ?>
@@ -53,6 +57,9 @@ $n = 0;
               </div>
             <?php endif; ?>
             <?php if ($err): ?><p class="pub-err"><?= e($err) ?></p><?php endif; ?>
+            <?php if ($err && str_starts_with($k, 'ctc_') && !empty($errors['_confirm_pay']) && empty($payBoxShown)): $payBoxShown = true; ?>
+              <label class="pub-opt wide"><input type="checkbox" name="confirm_pay" value="1"> <span>My salary figures are right</span></label>
+            <?php endif; ?>
           </fieldset>
         <?php endforeach; ?>
       </div>
@@ -65,3 +72,4 @@ $n = 0;
     <button class="btn pub-submit" type="submit">Send my answers</button>
   </form>
 </section>
+<script src="<?= asset('pub-form.js') ?>" defer></script>

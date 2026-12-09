@@ -383,7 +383,13 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
     <datalist id="stage-reasons"><?php foreach (STAGE_REASONS as $sr): ?><option value="<?= e($sr) ?>"><?php endforeach; ?></datalist>
     <h2><?= icon('briefcase') ?> Roles</h2>
     <?php if (!$apps): ?><div class="card"><p class="muted" style="margin:0">Not on any role yet.</p></div><?php endif; ?>
-    <?php foreach ($apps as $a): $bd = json_decode($a['score_breakdown'] ?? 'null', true);
+    <?php // One position on the page (9 Dec 2026): the main one (the controller puts it first), the rest folded away below it.
+    $mainApp = $apps[0] ?? null;
+    foreach ($apps as $appIdx => $a): $bd = json_decode($a['score_breakdown'] ?? 'null', true);
+      if ($appIdx === 1): $others = array_slice($apps, 1); ?>
+      <details class="card" id="other-positions" style="padding:10px 14px"><summary class="small"><b>Also on <?= count($others) ?> other <?= count($others) === 1 ? 'position' : 'positions' ?></b>
+        <span class="muted"> · <?= e(implode(' · ', array_map(fn ($o) => $o['title'] . ' (' . $o['stage'] . ')', $others))) ?></span></summary>
+      <?php endif;
       $sq = $screening[(int) $a['id']] ?? null;
       $sqFlags = $sq ? (json_decode((string) $sq['flags'], true) ?: []) : [];
       $toReview = $sq && $sq['status'] === 'answered' && empty($sq['reviewed_at']) && ($a['stage_kind'] ?? '') === 'active' && in_array($a['role_status'] ?? 'open', ['open', 'on_hold', 'draft'], true)
@@ -530,17 +536,26 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
         </details>
       </div>
     <?php endforeach; ?>
+    <?php if (count($apps) > 1): ?></details><?php endif; ?>
 
-    <?php if ($openRoles): ?>
+    <?php // Move to (9 Dec 2026): another open position, or Future requirement. The main position, while still in play
+      // before Offer made, goes to Future requirement ("Moved to ..."); otherwise the new position is just added.
+      $offerSortV = 0;
+      foreach ($stages as $st) { if (\Eshcol\Ats\Services\Stages::is(\Eshcol\Ats\App::get(), (int) $st['id'], \Eshcol\Ats\Services\Stages::OFFER)) { $offerSortV = (int) $st['sort']; } }
+      $canMove = $mainApp && empty($mainApp['is_pool']) && ($mainApp['stage_kind'] ?? '') === 'active' && (!$offerSortV || (int) $mainApp['stage_sort'] < $offerSortV);
+      if ($openRoles || $canMove): ?>
       <form class="card" method="post" action="/candidates/<?= $c['id'] ?>/roles">
         <?= csrf() ?>
+        <?php if ($canMove): ?><input type="hidden" name="from_app" value="<?= (int) $mainApp['id'] ?>"><?php endif; ?>
         <div class="row" style="align-items:flex-end">
-          <div class="field" style="margin:0"><label for="role">Add to another open role</label>
-            <select id="role" name="role_id" required><option value="">Choose a role…</option>
+          <div class="field" style="margin:0"><label for="role"><?= $canMove ? 'Move from ' . e($mainApp['title']) . ' to' : 'Add to another open position' ?></label>
+            <select id="role" name="role_id" required><option value="">Choose…</option>
               <?php foreach ($openRoles as $r): ?><option value="<?= $r['id'] ?>"><?= e($r['title']) ?> · <?= e($r['client']) ?></option><?php endforeach; ?>
+              <?php if ($canMove): ?><option value="future">Future requirement (keep for later)</option><?php endif; ?>
             </select></div>
-          <div><button class="btn ghost" type="submit">Add and score</button></div>
+          <div><button class="btn ghost" type="submit"><?= $canMove ? 'Move' : 'Add and score' ?></button></div>
         </div>
+        <?php if ($canMove): ?><p class="hint" style="margin:6px 0 0"><?= e($mainApp['title']) ?> becomes Future requirement. No message goes to the candidate.</p><?php endif; ?>
       </form>
     <?php endif; ?>
 

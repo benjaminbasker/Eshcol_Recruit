@@ -158,13 +158,13 @@ $check('counts: 1 yes, 1 maybe, 2 no (one of them already shortlisted), the thin
 $names = array_column($rep['different_active'], 'full_name');
 $check('"a different kind of work, still being considered" lists the HR person but never the shortlisted one', count($names) === 1 && str_contains($names[0], 'Admin'));
 $check('"agree with you": the shortlisted person Claude calls a different kind is counted for a look', $rep['agree']['shortlisted']['no'] === 1);
-$ns = (int) Stages::id($app, Stages::NOT_SUITABLE);
+$ns = (int) Stages::id($app, Stages::FUTURE); // Recruit's own screening: Future requirement since 9 Dec 2026
 $db->run("UPDATE suitability_checks SET confidence = 'low' WHERE application_id = ?", [$aHr]);
 $check('the button moves nobody Claude is unsure about', $svc->applyNo($tech, $uid, false) === []);
 $db->run("UPDATE suitability_checks SET confidence = 'high' WHERE application_id = ?", [$aHr]);
 $mailsBefore = (int) $db->col('SELECT COUNT(*) FROM email_queue');
 $list = $svc->applyNo($tech, $uid);
-$check('the button moves the HR person to Not suitable, with Claude\'s reason', count($list) === 1 && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$aHr]) === $ns
+$check('the button moves the HR person to Future requirement, with Claude\'s reason', count($list) === 1 && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$aHr]) === $ns
     && str_starts_with((string) $db->col('SELECT stage_reason FROM applications WHERE id = ?', [$aHr]), 'Different kind of work: An HR and office administration'));
 $check('...the shortlisted one, the mechanical fresher and the physics graduate stay', (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$aSh]) === $stageShort
     && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$aMech]) !== $ns && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$aMay]) !== $ns);

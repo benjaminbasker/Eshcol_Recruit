@@ -87,9 +87,9 @@ $check('MBA only (Meena) stays, for you to confirm; M.Com + B.Com in Pune (Ganes
 $check('someone already Shortlisted (Sana, Nagpur, BBA) is never touched', !isset($why[$shorted]));
 $check('listing moves nobody', (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$mayur]) === $applied);
 $fr->screenPosition($role, true, $uid);
-$ns = $st(Stages::NOT_SUITABLE);
+$ns = $st(Stages::FUTURE); // Recruit's own screening: Future requirement since 9 Dec 2026
 $row = $db->one('SELECT * FROM applications WHERE id = ?', [$mayur]);
-$check('Apply: Mayur is Not suitable, with the reason kept', (int) $row['stage_id'] === $ns && str_contains((string) $row['stage_reason'], 'Not a B.Com'));
+$check('Apply: Mayur is Future requirement, with the reason kept', (int) $row['stage_id'] === $ns && str_contains((string) $row['stage_reason'], 'Not a B.Com'));
 $check('…Bhavna and Kunal too; Meena, Ganesh and Sana unchanged', (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$bba]) === $ns && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$away]) === $ns
     && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$mba]) === $applied && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$good]) === $applied
     && (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$shorted]) === $st(Stages::SHORTLISTED));
@@ -151,7 +151,7 @@ echo "\nAdding from the database screens straight to Not suitable instead of lan
 $imp = new \Eshcol\Ats\Services\CandidateImporter($app);
 $added = $imp->attach($bbaCid, $role, $uid, 'database');
 $appRow = $db->one('SELECT * FROM applications WHERE candidate_id = ? AND role_id = ?', [$bbaCid, $role]);
-$check('added, but straight to Not suitable with the reason', $added && (int) $appRow['stage_id'] === $ns && str_contains((string) $appRow['stage_reason'], 'Not a B.Com'));
+$check('added, but straight to Future requirement with the reason', $added && (int) $appRow['stage_id'] === $ns && str_contains((string) $appRow['stage_reason'], 'Not a B.Com'));
 $check('the stage history records it', str_contains((string) $db->col('SELECT note FROM stage_history WHERE application_id = ? ORDER BY id DESC LIMIT 1', [$appRow['id']]), 'Screened out'));
 
 [$bcomCid, $bcomAid] = $person('ZzBComFree', 'Pune', 'B.Com', $applied);

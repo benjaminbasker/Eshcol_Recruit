@@ -31,7 +31,7 @@ final class McpApiController extends Controller
         // The signature covers the path and the query, so a request cannot be re-aimed.
         $path = Http::path() . (($_SERVER['QUERY_STRING'] ?? '') !== '' ? '?' . $_SERVER['QUERY_STRING'] : '');
         if (!$L->verify('GET', $path, $_SERVER['HTTP_X_ESHCOL_TIME'] ?? null, $_SERVER['HTTP_X_ESHCOL_SIGNATURE'] ?? null, '')) {
-            Http::throttle('mcplink:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 30, 600) || Http::json(['error' => 'Too many tries.'], 429);
+            Http::throttle('mcplink:' . (Http::ip()), 30, 600) || Http::json(['error' => 'Too many tries.'], 429);
             Http::json(['error' => 'Bad signature.'], 401);
         }
         return $L;

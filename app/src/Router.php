@@ -45,7 +45,7 @@ final class Router
             // 10 minutes from one address (B16, 14 Nov 2026). Far above any real person; stops anyone hammering them.
             // Brevo's webhook and one-click unsubscribe are left out (the mail providers post those).
             if ($public && $method === 'POST' && !str_starts_with($path, '/hooks/') && !str_starts_with($path, '/unsub/')
-                && !Http::throttle('post:' . ($_SERVER['REMOTE_ADDR'] ?? '') . ':' . strtok(ltrim($path, '/'), '/'), 30, 600)) {
+                && !Http::throttle('post:' . (Http::ip()) . ':' . strtok(ltrim($path, '/'), '/'), 30, 600)) {
                 http_response_code(429);
                 header('Retry-After: 600');
                 echo View::render('questionnaire/message', ['heading' => 'Too many tries', 'body' => 'Please wait a few minutes and try again.'], 'layout/public');

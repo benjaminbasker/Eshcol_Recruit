@@ -90,6 +90,10 @@ final class Consents
             'emails_sent' => $db->all("SELECT subject, sent_at FROM email_queue WHERE candidate_id = ? AND status = 'sent' ORDER BY id", [$candidateId]),
             'interviews' => $db->all('SELECT i.round, i.kind, i.status, i.starts_at FROM interviews i JOIN applications a ON a.id = i.application_id WHERE a.candidate_id = ? ORDER BY i.id', [$candidateId]),
             'consents' => $db->all('SELECT purpose, status, via, notice_version, created_at FROM consents WHERE candidate_id = ? ORDER BY id', [$candidateId]),
+            // Stage 4 (9 Dec 2026): WhatsApp both ways and the website form's answer, so the copy is complete.
+            'whatsapp_sent' => $db->all("SELECT template, variables, status, sent_at, created_at FROM whatsapp_queue WHERE candidate_id = ? AND status IN ('sent','outbox') ORDER BY id", [$candidateId]),
+            'whatsapp_received' => $db->all('SELECT kind, body, received_at FROM whatsapp_inbox WHERE candidate_id = ? ORDER BY id', [$candidateId]),
+            'website_form' => $db->all('SELECT place, can_work, created_at FROM web_answers WHERE candidate_id = ? ORDER BY created_at', [$candidateId]),
         ];
     }
 }

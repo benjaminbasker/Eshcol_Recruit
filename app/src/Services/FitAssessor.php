@@ -166,7 +166,7 @@ final class FitAssessor
     }
 
     /**
-     * Copy another role's requirements (with the critical ticks) and its own ladder onto this role.
+     * Copy another role's requirements (no critical ticks since 7 Dec 2026) and its own ladder onto this role.
      * What the source does not have of its own is left as it is here.
      * @return array{reqs:int, ladder:bool}
      */
@@ -179,7 +179,7 @@ final class FitAssessor
         }
         $reqs = $this->requirements($sourceId); // its must-haves (the one list, 7 Dec 2026)
         if ($reqs) {
-            $this->saveRequirements($roleId, array_map(fn ($r) => ['text' => $r['text'], 'critical' => (bool) $r['critical']], $reqs));
+            $this->saveRequirements($roleId, array_map(fn ($r) => ['text' => $r['text'], 'critical' => false], $reqs));
         }
         $l = json_decode((string) ($src['qual_ladder'] ?? ''), true);
         $ladder = is_array($l) && implode('', array_map('trim', array_map('strval', $l))) !== '';
@@ -417,7 +417,7 @@ final class FitAssessor
             if ($years === null) {
                 return [0, $min ?? 0.0, (int) $g['id']]; // unknown experience: the most junior role
             }
-            $in = ($min === null || $years >= $min) && ($max === null || $years <= $max + 0.5);
+            $in = ($min === null || $years >= $min) && ($max === null || $years <= $max + ScreeningRules::BAND_TOP_GRACE);
             $mid = $min !== null && $max !== null ? ($min + $max) / 2 : ($min ?? $max ?? $years);
             return [$in ? 0 : 1, abs($years - $mid), (int) $g['id']];
         };
@@ -928,19 +928,14 @@ final class FitAssessor
         $met = 0;
         foreach ($reqs as $i => $r) {
             $v = self::verdictFor($res, $i);
-            // The requirement's matching words found in the CV (Benjamin, 7 Dec 2026: "GST filing" proves "GST returns
-            // (GSTR-1 and GSTR-3B)"): proven, whatever Claude said, unless the CV contradicts it. See markWords().
-            if ($v !== 'contradicted' && self::wordsFoundFor($res, $i) !== null) {
-                $v = 'proven';
-            }
-            $w = $r['critical'] ? 2 : 1;
+            // The requirement's matching words found in the CV (7 Dec 2026). Since 9 Dec (test report S3): proven only when
+            // Claude also found it; words alone count as "partly". See withWords().
+            $v = self::withWords($v, self::wordsFoundFor($res, $i) !== null);
+            $w = 1; // no critical weighting since 7 Dec 2026 ("one list")
             $sumW += $w;
             // The candidate's own answer about a gap (B7): "some exposure" counts a quarter until checked.
             $got += $w * ($v === 'proven' ? 1.0 : (self::gapCredit($res, $i) ?? self::VERDICTS[$v][3]));
             $met += $v === 'proven' ? 1 : 0;
-            if ($r['critical'] && in_array($v, ['not_mentioned', 'contradicted'], true) && $knock === null) {
-                $knock = ($v === 'contradicted' ? 'Critical requirement contradicted by the CV: ' : 'Critical requirement not shown: ') . $r['text'];
-            }
         }
         $parts['must'] = ['label' => 'Must-haves', 'max' => $W['must'], 'points' => $sumW ? $W['must'] * $got / $sumW : $W['must'],
             'note' => "$met of " . count($reqs) . ' proven'];
@@ -1024,6 +1019,19 @@ final class FitAssessor
             }
         }
         return [$res, $missing];
+    }
+
+    /**
+     * A verdict once the requirement's matching words are known to be in the CV (test report S3, 9 Dec 2026). Words
+     * alone are weak evidence (a skills list saying "GST"): they lift Claude's "partly" to "proven" and its "not
+     * mentioned" or "related" to "partly", never further. A requirement the CV contradicts stays contradicted. Pure.
+     */
+    public static function withWords(string $verdict, bool $wordsFound): string
+    {
+        if (!$wordsFound || $verdict === 'contradicted') {
+            return $verdict;
+        }
+        return in_array($verdict, ['proven', 'partly'], true) ? 'proven' : 'partly';
     }
 
     /** The matching word found in the CV for requirement $i (0-based), or null. Set by markWords(). */

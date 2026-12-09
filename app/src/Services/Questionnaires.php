@@ -70,6 +70,17 @@ final class Questionnaires
      * part 1 = check your details, 2 = the details we need, 3 = about the role(s).
      * @return array<int, array{key:string, part:int, kind:string, prompt:string, required:bool, options?:array, flag?:array, hint?:string, prefill?:?string, suggest?:array, role?:string, roles?:int[]}>
      */
+    /** The standard prompts in lakhs a year: what a monthly answer is saved under, so every later view reads the same. */
+    private const LPA_PROMPTS = ['ctc_current' => 'Your current salary (CTC), in lakhs per annum', 'ctc_expected' => 'The salary (CTC) you are hoping for, in lakhs per annum',
+        'ctc_min' => 'The lowest salary (CTC) you would accept, in lakhs per annum'];
+
+    /** True when every position on the form that has a budget pays under ₹3 lakh a year (D2, 9 Dec 2026). Pure. */
+    public static function asksMonthly(array $roles): bool
+    {
+        $b = array_filter(array_map(fn ($r) => isset($r['ctc_max_lpa']) && $r['ctc_max_lpa'] !== null && $r['ctc_max_lpa'] !== '' ? (float) $r['ctc_max_lpa'] : 0.0, $roles), fn ($v) => $v > 0);
+        return $b !== [] && ScreeningRules::asksMonthly(max($b));
+    }
+
     public function questionsFor(array $roles, ?array $cand = null): array
     {
         $q = [];
@@ -111,23 +122,33 @@ final class Questionnaires
             : ['key' => 'qualifications', 'part' => 1, 'kind' => 'text', 'prompt' => 'Your qualifications', 'required' => false,
                 'hint' => 'For example B.Com, M.Com, CA Inter (cleared).', 'prefill' => $cand['qualifications'] ?? null];
 
-        // Part 2: the details we need. Salary and notice are not asked again within 30 days of them telling us.
+        // Part 2: the details we need. Salary and notice are never asked again once they have told us (Benjamin, 9 Dec 2026;
+        // was: within 30 days).
         $on = $roles ? array_values(array_unique(array_merge(...array_map(fn ($r) => $this->standardOn($r), $roles)))) : self::STANDARD;
-        if ($cand && $cand['last_confirmed_at'] && strtotime($cand['last_confirmed_at']) > time() - 30 * 86400) {
+        // One salary figure only (9 Dec 2026): a position set to ask the expected salary asks the lowest they would accept.
+        $on = array_values(array_unique(array_map(fn ($k) => $k === 'ctc_expected' ? 'ctc_min' : $k, $on)));
+        if ($cand) {
             $src = json_decode((string) ($cand['field_sources'] ?? '{}'), true) ?: [];
             $on = array_values(array_filter($on, fn ($k) => !isset(self::PERSONAL[$k]) || ($src[self::PERSONAL[$k]] ?? '') !== 'candidate'));
         }
+        // Positions paying under ₹3 lakh a year ask pay in rupees a month, the way trainees think of it (D2, 9 Dec 2026).
+        // The answer is turned into lakhs a year when it is saved, so everything else reads it as before.
+        $monthly = self::asksMonthly($roles);
         if (in_array('ctc_current', $on, true)) {
-            $q[] = ['key' => 'ctc_current', 'part' => 2, 'kind' => 'number', 'prompt' => 'Your current salary (CTC), in lakhs per annum', 'required' => true,
-                'hint' => 'For example 4.5 for ₹4,50,000 a year. Enter 0 if you are not working at present.'];
+            $q[] = $monthly
+                ? ['key' => 'ctc_current', 'part' => 2, 'kind' => 'monthly', 'prompt' => 'Your current monthly salary (gross, before deductions), in rupees', 'required' => true,
+                    'hint' => 'For example 18000 for ₹18,000 a month. Enter 0 if you are not working at present.']
+                : ['key' => 'ctc_current', 'part' => 2, 'kind' => 'number', 'prompt' => 'Your current salary (CTC), in lakhs per annum', 'required' => true,
+                    'hint' => 'For example 4.5 for ₹4,50,000 a year. Enter 0 if you are not working at present.'];
         }
-        if (in_array('ctc_expected', $on, true)) {
-            $q[] = ['key' => 'ctc_expected', 'part' => 2, 'kind' => 'number', 'prompt' => 'The salary (CTC) you are hoping for, in lakhs per annum', 'required' => false,
-                'hint' => 'Optional.'];
-        }
+        // One salary figure only (Benjamin, 9 Dec 2026): the lowest they would accept. "Hoping for" is no longer asked;
+        // a position set to ask the expected salary asks this instead. Answers given before are kept.
         if (in_array('ctc_min', $on, true)) {
-            $q[] = ['key' => 'ctc_min', 'part' => 2, 'kind' => 'number', 'prompt' => 'The lowest salary (CTC) you would accept, in lakhs per annum', 'required' => true,
-                'hint' => 'Please be realistic: this helps us put you forward for roles you would actually take.'];
+            $q[] = $monthly
+                ? ['key' => 'ctc_min', 'part' => 2, 'kind' => 'monthly', 'prompt' => 'The lowest monthly salary (gross) you would accept, in rupees', 'required' => true,
+                    'hint' => 'Please be realistic: this helps us put you forward for roles you would actually take.']
+                : ['key' => 'ctc_min', 'part' => 2, 'kind' => 'number', 'prompt' => 'The lowest salary (CTC) you would accept, in lakhs per annum', 'required' => true,
+                    'hint' => 'Please be realistic: this helps us put you forward for roles you would actually take.'];
         }
         if (in_array('notice', $on, true)) {
             $q[] = ['key' => 'notice', 'part' => 2, 'kind' => 'select', 'prompt' => 'How soon could you join?', 'required' => true,
@@ -143,8 +164,13 @@ final class Questionnaires
             }
         }
         $n = 0;
+        $web = new WebFormAnswers($this->app);
         foreach ($byPlace as $group) {
             $loc = trim((string) $group[0]['location']);
+            // Already said yes on the website's job form (Stage 3, 9 Dec 2026): not asked again. A "no" is asked again.
+            if ($cand && $web->canWorkAt((int) $cand['id'], $loc) === true) {
+                continue;
+            }
             $prompt = ($group[0]['work_mode'] ?? null) === 'hybrid'
                 ? (count($roles) > 1 && count($byPlace) > 1 ? 'The ' . $group[0]['title'] . ' role is' : 'This role is') . " hybrid, based in $loc (some days in the office). Are you able to work there?"
                 : (count($roles) > 1 && count($byPlace) > 1 ? 'The ' . $group[0]['title'] . ' role is' : 'This role is') . " based in $loc."
@@ -521,6 +547,11 @@ final class Questionnaires
         $questions = $this->questionsFor($roles, $cand);
         $errors = [];
         $answers = [];
+        // A salary that reads like a monthly figure asks once "did you mean...?" (D1, 9 Dec 2026), unless they ticked that it is right.
+        $budgets = array_filter(array_map(fn ($r) => (float) ($r['ctc_max_lpa'] ?? 0), $roles), fn ($v) => $v > 0);
+        $budget = $budgets ? max($budgets) : null;
+        $payConfirmed = !empty($post['confirm_pay']);
+        $curLpa = null;
         foreach ($questions as $i => $qq) {
             $v = trim((string) ($post[$qq['key']] ?? ''));
             if ($v === '') {
@@ -529,7 +560,27 @@ final class Questionnaires
                 }
                 continue;
             }
-            if ($qq['kind'] === 'number') {
+            if ($qq['kind'] === 'monthly') {
+                $r = ScreeningRules::parseMonthly($v);
+                if ($r === null || $r > 1000000) {
+                    $errors[$qq['key']] = 'Please enter the amount in rupees a month, for example 18000.';
+                    continue;
+                }
+                if ($r > 0 && $r < 1000) {
+                    $errors[$qq['key']] = 'Please enter the full amount in rupees a month, for example 18000 (not 18).';
+                    continue;
+                }
+                $lpaV = ScreeningRules::monthlyToLpa($r);
+                if ($qq['key'] === 'ctc_current') {
+                    $curLpa = $lpaV;
+                } elseif (!$payConfirmed && ScreeningRules::looksMonthly($lpaV, $budget, $curLpa)) {
+                    $errors[$qq['key']] = 'That is ' . ScreeningRules::rupees($r) . ' a month, much more than this role pays. If that is right, tick "My salary figures are right" below and send again.';
+                    $errors['_confirm_pay'] = '1';
+                    continue;
+                }
+                $qq['saved_prompt'] = (self::LPA_PROMPTS[$qq['key']] ?? $qq['prompt']) . ' (given as ' . ScreeningRules::rupees($r) . ' a month)';
+                $v = (string) $lpaV;
+            } elseif ($qq['kind'] === 'number') {
                 $v = str_replace([',', '₹', ' '], ['.', '', ''], mb_strtolower($v));
                 $v = preg_replace('/(lakhs?|lpa|lac|per annum|pa)$/', '', $v);
                 // Salaries in lakhs: 100 or more is a slip (5 Dec 2026: "400" for 4 LPA was read as 400 LPA and rejected).
@@ -539,6 +590,17 @@ final class Questionnaires
                     continue;
                 }
                 $v = (string) round((float) $v, 2);
+                if (str_starts_with((string) $qq['key'], 'ctc_')) {
+                    if ($qq['key'] === 'ctc_current') {
+                        $curLpa = (float) $v;
+                    } elseif (!$payConfirmed && ScreeningRules::looksMonthly((float) $v, $budget, $curLpa)) {
+                        $errors[$qq['key']] = 'That reads as ' . lpa((float) $v) . ' a year (about ' . ScreeningRules::rupees((float) $v * 100000 / 12) . ' a month).'
+                            . ((float) $v < 100 ? ' If you meant ' . ScreeningRules::rupees((float) $v * 1000) . ' a month, enter ' . rtrim(rtrim(number_format(ScreeningRules::monthlyToLpa((float) $v * 1000), 2), '0'), '.') . '.' : '')
+                            . ' If it is right, tick "My salary figures are right" below and send again.';
+                        $errors['_confirm_pay'] = '1';
+                        continue;
+                    }
+                }
             } elseif ($qq['kind'] === 'years') {
                 $v = str_replace([',', ' ', 'years', 'yrs', 'year'], ['.', '', '', '', ''], mb_strtolower($v));
                 if (!is_numeric($v) || (float) $v < 0 || (float) $v > 50) {
@@ -726,13 +788,13 @@ final class Questionnaires
             $fr = new FunctionRouting($this->app);
             $cand2 = $db->one('SELECT * FROM candidates WHERE id = ?', [$q['candidate_id']]);
             $cat2 = (new Categoriser($this->app))->current((int) $q['candidate_id']);
-            $ns = Stages::id($this->app, Stages::NOT_SUITABLE);
+            $ns = FutureMoves::stage($this->app); // Future requirement, or another open position that suits (9 Dec 2026)
             foreach ($db->all("SELECT a.*, r.title AS role_title FROM applications a JOIN roles r ON r.id = a.role_id JOIN stages s ON s.id = a.stage_id
                     WHERE a.candidate_id = ? AND r.is_pool = 0 AND s.kind = 'active'", [$q['candidate_id']]) as $ap) {
                 $role2 = $db->one('SELECT * FROM roles WHERE id = ?', [$ap['role_id']]);
                 if ($ns && $cand2 && $role2 && !Shortlists::isShortlisted($this->app, (int) $ap['stage_id']) && ($fail = $fr->screenFail($cand2, $cat2, $role2))) {
                     $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
-                    (new StageMover($this->app))->move($ap, (int) $ns, 'Screened out automatically: ' . $fail[1], $owner, false);
+                    (new FutureMoves($this->app))->takeOff($ap, 'Screened out automatically: ' . $fail[1], $owner, false);
                     $db->run('UPDATE applications SET fit_note = ? WHERE id = ?', [mb_substr('Screened out: ' . $fail[1], 0, 255), $ap['id']]);
                 }
             }

@@ -168,7 +168,8 @@ final class WaMessages
         }
         $a = $this->app($appId);
         $c = $a ? $this->app->db->one('SELECT red_listed_at FROM candidates WHERE id = ?', [$a['candidate_id']]) : null;
-        if (!$a || !empty($c['red_listed_at'])) {
+        $pool = (bool) $this->app->db->col('SELECT r.is_pool FROM applications x JOIN roles r ON r.id = x.role_id WHERE x.id = ?', [$appId]);
+        if (!$a || !empty($c['red_listed_at']) || $pool) { // never for a talent pool: it is not a job (9 Dec 2026)
             return;
         }
         if ($this->app->db->col('SELECT 1 FROM whatsapp_queue WHERE template = ? AND related_type = ? AND related_id = ?', [$code, 'stage', $appId])) {

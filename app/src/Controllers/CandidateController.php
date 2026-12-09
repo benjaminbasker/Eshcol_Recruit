@@ -259,10 +259,13 @@ final class CandidateController extends Controller
         $hrmsExit = $this->db->one('SELECT x.*, cl.name AS client FROM hrms_exits x LEFT JOIN clients cl ON cl.id = x.client_id WHERE x.candidate_id = ? ORDER BY x.last_day DESC LIMIT 1', [$id]);
         $files = $this->db->all('SELECT id, original_name, ext, size_bytes, text, text_status, text_source, created_at FROM cv_files WHERE candidate_id = ? ORDER BY id DESC', [$id]);
         $apps = $this->db->all('
-            SELECT a.*, COALESCE(a.override_score, a.score) AS eff_score, r.title, r.code, r.engagement, r.is_pool, r.score_threshold, cl.name AS client, s.name AS stage, s.kind AS stage_kind, r.ctc_max_lpa AS role_ctc_max, r.notice_max_days AS role_notice_max, r.location AS role_location, r.work_mode AS role_work_mode, r.status AS role_status,
+            SELECT a.*, COALESCE(a.override_score, a.score) AS eff_score, r.title, r.code, r.engagement, r.is_pool, r.score_threshold, cl.name AS client, s.name AS stage, s.kind AS stage_kind, s.sort AS stage_sort, r.ctc_max_lpa AS role_ctc_max, r.notice_max_days AS role_notice_max, r.location AS role_location, r.work_mode AS role_work_mode, r.status AS role_status,
                    ' . \Eshcol\Ats\Services\KeyFacts::ROUND_SQL . ' AS iv_round
             FROM applications a JOIN roles r ON r.id = a.role_id JOIN clients cl ON cl.id = r.client_id JOIN stages s ON s.id = a.stage_id
             WHERE a.candidate_id = ? AND ' . \Eshcol\Ats\Access::roleFilter(Auth::user(), 'a.role_id') . ' ORDER BY a.applied_at DESC', [$id]);
+        // One position on the page (Benjamin, 9 Dec 2026: "only one option, the best option"): the main one first, the
+        // rest folded away under it. See mainFirst().
+        $apps = self::mainFirst($apps);
         $skills = $this->db->all('SELECT skill FROM candidate_skills WHERE candidate_id = ? ORDER BY skill', [$id]);
         $titles = array_column($this->db->all('SELECT title FROM candidate_titles WHERE candidate_id = ? ORDER BY title', [$id]), 'title');
         $notes = $this->db->all('SELECT n.*, u.name AS author FROM notes n LEFT JOIN users u ON u.id = n.user_id WHERE entity_type = \'candidate\' AND entity_id = ? ORDER BY n.id DESC', [$id]);
@@ -679,9 +682,50 @@ final class CandidateController extends Controller
         Http::redirect("/candidates/$id");
     }
 
+    /**
+     * The candidate's applications with the main one first (9 Dec 2026): a position still in play, the furthest along;
+     * else the newest kept for later (Future requirement); else a talent pool; else the newest closed one. Pure.
+     */
+    public static function mainFirst(array $apps): array
+    {
+        $rank = function (array $a): array {
+            $live = in_array($a['role_status'] ?? 'open', ['open', 'on_hold', 'draft'], true);
+            $tier = match (true) {
+                empty($a['is_pool']) && ($a['stage_kind'] ?? '') === 'success' => 5,
+                empty($a['is_pool']) && ($a['stage_kind'] ?? '') === 'active' && $live => 4,
+                empty($a['is_pool']) && ($a['stage_kind'] ?? '') === 'active' => 3,
+                empty($a['is_pool']) && ($a['stage_kind'] ?? '') === 'hold' => 2,
+                !empty($a['is_pool']) => 1,
+                default => 0,
+            };
+            return [$tier, (int) ($a['stage_sort'] ?? 0), (string) ($a['applied_at'] ?? '')];
+        };
+        usort($apps, fn ($x, $y) => $rank($y) <=> $rank($x));
+        return $apps;
+    }
+
+    /**
+     * Add to another open position, or move (9 Dec 2026): with from_app, the position they were on goes to Future
+     * requirement ("Moved to ..."), and role_id "future" keeps them for later only. No message goes.
+     */
     public function addToRole(int $id): never
     {
         $this->findOr404('candidates', $id);
+        $from = (int) ($_POST['from_app'] ?? 0);
+        $fromApp = $from ? $this->db->one('SELECT a.*, s.kind AS stage_kind, s.sort AS stage_sort, r.title FROM applications a JOIN stages s ON s.id = a.stage_id JOIN roles r ON r.id = a.role_id WHERE a.id = ? AND a.candidate_id = ?', [$from, $id]) : null;
+        $offerSort = (int) ($this->db->col('SELECT sort FROM stages WHERE id = ?', [(int) (\Eshcol\Ats\Services\Stages::id($this->app, \Eshcol\Ats\Services\Stages::OFFER) ?? 0)]) ?: PHP_INT_MAX);
+        $movable = $fromApp && $fromApp['stage_kind'] === 'active' && (int) $fromApp['stage_sort'] < $offerSort;
+        $future = \Eshcol\Ats\Services\FutureMoves::stage($this->app);
+        $back = '/candidates/' . $id . '#tab-positions';
+        if (($_POST['role_id'] ?? '') === 'future') {
+            if (!$movable || !$future) {
+                Http::flash('error', 'Only a position still in play (before Offer made) can be moved to Future requirement.');
+                Http::redirect($back);
+            }
+            (new \Eshcol\Ats\Services\StageMover($this->app))->move($fromApp, $future, 'Kept for future requirements', (int) Auth::user()['id'], (Auth::user()['role'] ?? '') === 'owner');
+            Http::flash('ok', 'Moved to Future requirement. No message was sent.');
+            Http::redirect($back);
+        }
         $roleId = (int) ($_POST['role_id'] ?? 0);
         if (!$this->db->col("SELECT id FROM roles WHERE id = ? AND status IN ('open','on_hold','draft')", [$roleId])) {
             Http::flash('error', 'Choose an open role.');
@@ -690,8 +734,13 @@ final class CandidateController extends Controller
         $added = (new CandidateImporter($this->app))->attach($id, $roleId, (int) Auth::user()['id'], 'database');
         Audit::log('added_from_database', 'role', $roleId, ['candidate' => $id]);
         $reason = $added ? $this->db->col("SELECT stage_reason FROM applications WHERE candidate_id = ? AND role_id = ?", [$id, $roleId]) : null;
-        Http::flash('ok', !$added ? 'Already on that role.' : ($reason ? "Added, but screened out straight away: $reason" : 'Added to the role and scored.'));
-        Http::redirect("/candidates/$id");
+        $title = (string) $this->db->col('SELECT title FROM roles WHERE id = ?', [$roleId]);
+        if ($added && !$reason && $movable && $future) {
+            (new \Eshcol\Ats\Services\StageMover($this->app))->move($fromApp, $future, mb_substr('Moved to ' . $title, 0, 255), (int) Auth::user()['id'], (Auth::user()['role'] ?? '') === 'owner');
+        }
+        Http::flash('ok', !$added ? 'Already on that role.' : ($reason ? "Added, but screened out straight away: $reason"
+            : ($movable && $future ? 'Moved to ' . $title . ' and scored; ' . $fromApp['title'] . ' is now Future requirement. No message was sent.' : 'Added to the role and scored.')));
+        Http::redirect($back);
     }
 
     /** The reason a candidate was not taken forward on a role (Not suitable, Withdrew), kept for future reference. */

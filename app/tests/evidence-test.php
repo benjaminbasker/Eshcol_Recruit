@@ -34,11 +34,11 @@ echo "The five verdicts\n";
 $check('all proven: full must-have points (40)', $must(['proven', 'proven', 'proven', 'proven']) === 40.0);
 $check('"related, check on the call" counts half, like "partly"', $must(['proven', 'related', 'proven', 'proven']) === $must(['proven', 'partly', 'proven', 'proven'])
     && $must(['proven', 'related', 'proven', 'proven']) < 40.0);
-$check('"not mentioned" and "contradicted" count nothing', $must(['proven', 'not_mentioned', 'contradicted', 'proven']) === round(40 * 3 / 5, 1));
+$check('"not mentioned" and "contradicted" count nothing', $must(['proven', 'not_mentioned', 'contradicted', 'proven']) === 20.0); // every must-have weighs the same since 7 Dec 2026 (no critical double weight)
 $r = F::score($reply(['contradicted', 'proven', 'proven', 'proven']), $reqs, $role, $ladder);
-$check('a critical requirement contradicted: Weak, and says so', $r['band'] === 'Weak' && str_contains((string) $r['knockout'], 'contradicted by the CV'));
+$check('an old critical tick contradicted: no knock-out (9 Dec 2026), it just costs its points', $r['knockout'] === null && $r['parts']['must']['points'] === 30.0);
 $r = F::score($reply(['not_mentioned', 'proven', 'proven', 'proven']), $reqs, $role, $ladder);
-$check('a critical requirement not shown: Weak', $r['band'] === 'Weak' && str_contains((string) $r['knockout'], 'not shown'));
+$check('an old critical tick not shown: no knock-out either', $r['knockout'] === null && $r['parts']['must']['points'] === 30.0);
 $r = F::score($reply(['related', 'proven', 'proven', 'proven']), $reqs, $role, $ladder);
 $check('a critical requirement only "related": not knocked out (checked on the call instead)', $r['knockout'] === null);
 $check('the note counts proven ones', str_contains(F::score($reply(['proven', 'partly', 'proven', 'related']), $reqs, $role, $ladder)['parts']['must']['note'], '2 of 4 proven'));
@@ -96,7 +96,7 @@ include dirname(__DIR__) . '/views/partials/fit_detail.php';
 $html = ob_get_clean();
 $check('the page marks the quote that was not found', substr_count($html, 'quote not found in the CV') === 1);
 
-echo "\nMatching words found in the CV count as proven (Benjamin, 7 Dec 2026)\n";
+echo "\nMatching words found in the CV (7 Dec 2026; since 9 Dec, words alone count partly)\n";
 $withWords = function (array $v, array $found) use ($reply): array {
     $r = $reply($v);
     foreach ($found as $i => $w) {
@@ -106,9 +106,9 @@ $withWords = function (array $v, array $found) use ($reply): array {
 };
 $check('"partly" with its words in the CV: full points', F::score($withWords(['proven', 'partly', 'proven', 'proven'], [1 => 'tally prime']), $reqs, $role, $ladder)['parts']['must']['points'] === 40.0);
 $r = F::score($withWords(['not_mentioned', 'proven', 'proven', 'proven'], [0 => 'gst filing']), $reqs, $role, $ladder);
-$check('a critical one "not mentioned" but found by its words: no knock-out, counted proven', $r['knockout'] === null && $r['parts']['must']['note'] === '4 of 4 proven');
+$check('"not mentioned" but found by its words: no knock-out, counted partly (3 of 4 proven)', $r['knockout'] === null && $r['parts']['must']['note'] === '3 of 4 proven' && $r['parts']['must']['points'] === 35.0, json_encode($r['parts']['must']));
 $r = F::score($withWords(['contradicted', 'proven', 'proven', 'proven'], [0 => 'gst filing']), $reqs, $role, $ladder);
-$check('"contradicted" stays contradicted even when the words are there', $r['band'] === 'Weak' && $r['knockout'] !== null);
+$check('"contradicted" stays contradicted even when the words are there', $r['parts']['must']['points'] === 30.0);
 
 // markWords with real words: a temporary requirement with its words, a CV that writes it another way.
 $db = $app->db;
@@ -129,7 +129,7 @@ try {
     ob_start();
     include dirname(__DIR__) . '/views/partials/fit_detail.php';
     $html = ob_get_clean();
-    $check('the page says it was found in the CV, and how', str_contains($html, '✓ in the CV as &ldquo;GST Filing&rdquo;') || str_contains($html, '✓ in the CV as &ldquo;gst filing&rdquo;'));
+    $check('the page says it was found in the CV, and how', str_contains($html, 'in the CV as &ldquo;GST Filing&rdquo;') || str_contains($html, 'in the CV as &ldquo;gst filing&rdquo;'));
 } finally {
     $db->run('DELETE FROM requirement_terms WHERE phrase_key = ?', [\Eshcol\Ats\Services\Skills::phraseKey($phrase)]);
 }
