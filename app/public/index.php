@@ -32,7 +32,11 @@ set_exception_handler(function (Throwable $e) use ($app): void {
 });
 
 Http::securityHeaders();
-Http::startSession($app);
+// Machine callers (WhatsApp and mail webhooks, the HRMS and Claude data links) never use a sign-in, so they
+// get no session file and no session lock (plan 5.4, 10 Dec 2026).
+if (!str_starts_with(Http::path(), "/hooks/")) {
+    Http::startSession($app);
+}
 
 $router = new Router();
 require dirname(__DIR__) . '/routes.php';
