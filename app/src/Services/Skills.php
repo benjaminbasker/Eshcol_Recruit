@@ -64,8 +64,9 @@ final class Skills
         }
         try {
             $stamp = implode(':', $this->db->one('SELECT COUNT(*) AS n, COALESCE(MAX(COALESCE(updated_at, created_at)), 0) AS m FROM requirement_terms') ?: []);
-        } catch (\Throwable) {
-            return []; // before update 090
+        } catch (\Throwable $e) {
+            \Eshcol\Ats\App::logError('requirement words', $e);
+            return [];
         }
         if (self::$reqTerms === null || self::$reqStamp !== $stamp) {
             self::$reqTerms = [];

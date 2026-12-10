@@ -105,8 +105,8 @@ $msg = fn (array $json) => new Response(200, ['Content-Type' => 'application/jso
 
 $p1 = $person("Anitha Zz$tag", 'Strong', 88, 'Shortlisted');
 $p2 = $person("Bhavani Zz$tag", 'Strong', 84, 'Submitted to client');
-$p3 = $person("Charles Zz$tag", 'Possible', 72, 'Applied');
-$p4 = $person("Dinesh Zz$tag", 'Possible', 66, 'Applied', null, false);
+$p3 = $person("Charles Zz$tag", 'Possible', 72, 'Waiting for their details');
+$p4 = $person("Dinesh Zz$tag", 'Possible', 66, 'Waiting for their details', null, false);
 $d1 = $person("Esther Zz$tag", 'Strong', 80, 'Not suitable', "Esther Zz$tag has BBM and MBA; minimum is B.Com");
 $d2 = $person("Farook Zz$tag", 'Strong', 77, 'Not suitable', 'Only BBM, no B.Com');
 $w1 = $person("Gayathri Zz$tag", 'Weak', 40, 'Shortlisted', 'Strong GST work, CV undersells it');
@@ -218,7 +218,7 @@ $check('…but coming back from Future requirement does not carry the old note o
 $check('the automatic "Details reviewed and approved" is not a reason', $k(false, true, false, 'Details reviewed and approved', null) === null);
 $check('a Strong or Possible taken forward: no reason kept (as before)', $k(false, false, true, 'Good', 'Old') === null);
 $check('Shortlisted and Submitted are "taken forward"; Applied is not', \Eshcol\Ats\Services\Agreement::isForward($app, $stage('Shortlisted'))
-    && \Eshcol\Ats\Services\Agreement::isForward($app, $stage('Submitted to client')) && !\Eshcol\Ats\Services\Agreement::isForward($app, $stage('Applied')));
+    && \Eshcol\Ats\Services\Agreement::isForward($app, $stage('Submitted to client')) && !\Eshcol\Ats\Services\Agreement::isForward($app, $stage('Waiting for their details')));
 $check('Claude\'s Weak is recognised (Gayathri), a Strong is not (Anitha)', \Eshcol\Ats\Services\Agreement::claudeWeak($app, $w1['app']) && !\Eshcol\Ats\Services\Agreement::claudeWeak($app, $p1['app']));
 
 echo "\nAnalyser 5b: suggest rule changes\n";
@@ -372,7 +372,7 @@ echo "\nShortlisted: one rule, a panel and a green band (16 Nov)\n";
 use Eshcol\Ats\Services\Shortlists as SL;
 $check('Shortlisted, Submitted to client and Joined count as shortlisted; Applied, Not suitable and Future requirement do not',
     SL::isShortlisted($app, $stage('Shortlisted')) && SL::isShortlisted($app, $stage('Submitted to client')) && SL::isShortlisted($app, $stage('Joined'))
-    && !SL::isShortlisted($app, $stage('Applied')) && !SL::isShortlisted($app, $stage('Not suitable')) && !SL::isShortlisted($app, $stage('Future requirement')));
+    && !SL::isShortlisted($app, $stage('Waiting for their details')) && !SL::isShortlisted($app, $stage('Not suitable')) && !SL::isShortlisted($app, $stage('Future requirement')));
 $sl2 = (new SL($app))->shortlistedOn($roleId);
 $check('the position\'s shortlisted list: Anitha, Gayathri (Shortlisted) then Bhavani (Submitted)', array_column($sl2, 'full_name') === ["Anitha Zz$tag", "Gayathri Zz$tag", "Bhavani Zz$tag"]
     || array_column($sl2, 'full_name') === ["Gayathri Zz$tag", "Anitha Zz$tag", "Bhavani Zz$tag"]);

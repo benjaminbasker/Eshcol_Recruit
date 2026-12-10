@@ -48,7 +48,40 @@ $today = date('Y-m-d'); ?>
             <div class="small"><?= e($x['title']) ?> · <?= e($x['client']) ?></div>
             <div class="small muted">Round <?= (int) $x['round'] ?> · <?= e($kinds[$x['kind']] ?? $x['kind']) ?><?= $x['status'] === 'done' ? ' · done' : '' ?></div>
             <?php if ($x['kind'] === 'virtual' && $x['meeting_link']): ?><a class="small" href="<?= e($x['meeting_link']) ?>" target="_blank" rel="noopener">Join link</a><?php endif; ?>
-            <?php if ($x['status'] === 'booked'): // 8 Dec 2026: the time and round are changed on their page ?><div><a class="small" href="/candidates/<?= (int) $x['candidate_id'] ?>#interviews">Change time or round</a></div><?php endif; ?>
+            <?php if ($x['status'] === 'booked'): // Plan 2.4 (10 Dec 2026): change the time, correct the round or cancel here, as on their page
+              $ivId = (int) $x['id']; $ivBack = $here . '#iv-' . $ivId; ?>
+              <div class="cal-acts">
+                <details class="iv-act"><summary class="small">Change the time</summary>
+                  <form method="post" action="/interviews/<?= $ivId ?>/reschedule" class="cal-form"><?= csrf() ?><input type="hidden" name="back" value="<?= e($ivBack) ?>">
+                    <input type="hidden" name="kind" value="<?= e($x['kind']) ?>"><input type="hidden" name="round" value="<?= (int) $x['round'] ?>">
+                    <input type="hidden" name="meeting_link" value="<?= e((string) ($x['meeting_link'] ?? '')) ?>"><input type="hidden" name="address" value="<?= e((string) ($x['address'] ?? '')) ?>"><input type="hidden" name="maps_url" value="<?= e((string) ($x['maps_url'] ?? '')) ?>">
+                    <label class="small" for="rs-<?= $ivId ?>">New date and time</label>
+                    <input id="rs-<?= $ivId ?>" type="datetime-local" name="when" step="900" required value="<?= e(date('Y-m-d\TH:i', $t)) ?>">
+                    <label class="small" for="rd-<?= $ivId ?>">Length</label>
+                    <select id="rd-<?= $ivId ?>" name="duration"><?php foreach ([30, 45, 60, 90] as $dm): ?><option value="<?= $dm ?>"<?= $dm === (int) $x['duration_min'] ? ' selected' : '' ?>><?= $dm ?> min</option><?php endforeach; ?></select>
+                    <button class="btn small" type="submit">Move it and tell everyone</button>
+                    <span class="hint">The candidate gets the new call letter and the client is told the old and new time. Place and type stay as they are; change those on their page.</span>
+                  </form>
+                </details>
+                <details class="iv-act"><summary class="small">Wrong round?</summary>
+                  <form method="post" action="/interviews/<?= $ivId ?>/round" class="cal-form"><?= csrf() ?><input type="hidden" name="back" value="<?= e($ivBack) ?>">
+                    <label class="small" for="cr-<?= $ivId ?>">This is round</label>
+                    <select id="cr-<?= $ivId ?>" name="round"><?php for ($r = 1; $r <= 3; $r++): ?><option value="<?= $r ?>"<?= $r === (int) $x['round'] ? ' selected' : '' ?>><?= $r ?></option><?php endfor; ?></select>
+                    <button class="btn small ghost" type="submit">Correct the round</button>
+                    <span class="hint">Nobody is emailed.</span>
+                  </form>
+                </details>
+                <details class="iv-act"><summary class="small">Cancel</summary>
+                  <form method="post" action="/interviews/<?= $ivId ?>/cancel" class="cal-form"><?= csrf() ?><input type="hidden" name="back" value="<?= e($ivBack) ?>">
+                    <label class="small" style="font-weight:normal"><input type="checkbox" name="tell_candidate" value="1" checked> Email <?= e((string) $x['full_name']) ?></label>
+                    <label class="small" style="font-weight:normal"><input type="checkbox" name="tell_client" value="1" checked> Email the client</label>
+                    <label class="visually-hidden" for="cx-<?= $ivId ?>">Reason</label>
+                    <input id="cx-<?= $ivId ?>" type="text" name="reason" maxlength="300" placeholder="Reason (optional)">
+                    <button class="btn small" type="submit">Cancel the interview</button>
+                  </form>
+                </details>
+              </div>
+            <?php endif; ?>
           </div>
         <?php else: $who = $people[(int) $x['client_id']] ?? []; ?>
           <div class="cal-item open">

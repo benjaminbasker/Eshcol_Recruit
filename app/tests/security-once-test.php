@@ -57,8 +57,21 @@ try {
     $check('the same code again is refused', !$try($code));
     $check('the code before it (still in the drift window) is refused too', !$try(Totp::code($secret, time() - 30)));
     $check('the next code works', $try(Totp::code($secret, time() + 30)));
+
+    echo "\nFive wrong codes end the sign-in (plan 5.2)\n";
+    $wrong = fn () => Totp::code($secret) === '000000' ? '111111' : '000000';
+    $_SESSION = ['pending_uid' => $uid, 'pending_at' => time(), 'code_fails' => 0];
+    for ($i = 1; $i <= Auth::MAX_CODE_TRIES - 1; $i++) {
+        @Auth::attemptCode($wrong());
+    }
+    $check('after 4 wrong codes they can still try', ($_SESSION['pending_uid'] ?? null) === $uid);
+    @Auth::attemptCode($wrong());
+    $check('the 5th wrong code ends the sign-in (password needed again)', empty($_SESSION['pending_uid']));
+    $check('…and the right code no longer works without the password', !@Auth::attemptCode(Totp::code($secret, time() + 60)));
+    $check('the ending is in the audit trail', (bool) $db->col("SELECT 1 FROM audit_log WHERE action = '2fa_sign_in_ended' AND entity_id = ?", [$uid]));
 } finally {
     $db->run('DELETE FROM users WHERE id = ?', [$uid]);
+    $db->run("DELETE FROM auth_throttle WHERE ip = '127.0.0.1'");
     echo "\n$ok passed, $bad failed\n";
 }
 exit($bad ? 1 : 0);

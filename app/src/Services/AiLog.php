@@ -56,8 +56,9 @@ final class AiLog
     {
         try {
             $app->db->insert('ai_calls', $row);
-        } catch (\Throwable) {
-            // The log is never a reason for the work to fail (and before update 089 the table isn't there).
+        } catch (\Throwable $e) {
+            // The log is never a reason for the work to fail.
+            App::logError('AI call log', $e);
         }
     }
 
@@ -71,7 +72,8 @@ final class AiLog
         try {
             $rows = $app->db->all("SELECT task, COUNT(*) AS calls, SUM(ok = 0) AS failed, SUM(batch) AS batch, SUM(tokens_in) AS tin, SUM(tokens_out) AS tout,
                     AVG(ms) AS avg_ms, MAX(ms) AS max_ms, SUM(cost_usd) AS cost FROM ai_calls WHERE DATE(created_at) BETWEEN ? AND ? GROUP BY task ORDER BY cost DESC", [$from, $to]);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            App::logError('AI calls report', $e);
             return [];
         }
         foreach ($rows as $r) {

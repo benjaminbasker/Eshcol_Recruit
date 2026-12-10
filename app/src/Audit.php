@@ -31,8 +31,9 @@ final class Audit
                 'detail' => $detail ? json_encode($detail, JSON_UNESCAPED_UNICODE) : null,
                 'ip' => PHP_SAPI === 'cli' ? 'cli' : Http::ip(),
             ]);
-        } catch (\Throwable) {
-            // Auditing must never break the action being audited.
+        } catch (\Throwable $e) {
+            // Auditing must never break the action being audited; the failure goes in the error log (plan 5.5).
+            App::logError("audit trail: $action", $e);
         }
     }
 }

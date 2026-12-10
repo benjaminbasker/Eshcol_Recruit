@@ -73,6 +73,24 @@ final class App
         return $sub === '' ? $base : $base . '/' . ltrim($sub, '/');
     }
 
+    /**
+     * A problem that was handled (the page carried on, showing nothing for that part) still goes in the error log,
+     * so Settings › System › Error log shows it (plan 5.5, 10 Dec 2026). Never throws.
+     */
+    public static function logError(string $where, \Throwable $e): void
+    {
+        try {
+            $app = self::$instance;
+            if (!$app) {
+                return;
+            }
+            $trace = implode("\n", array_slice(explode("\n", $e->getTraceAsString()), 0, 4));
+            @file_put_contents($app->storage('logs/app.log'), sprintf("[%s] %s %s: %s in %s:%d\n%s\n\n", date('c'), 'handled',
+                get_class($e), "($where, the page carried on) " . $e->getMessage(), $e->getFile(), $e->getLine(), $trace), FILE_APPEND | LOCK_EX);
+        } catch (\Throwable) {
+        }
+    }
+
     public function setting(string $key, ?string $default = null): ?string
     {
         $v = $this->db->col('SELECT v FROM settings WHERE k = ?', [$key]);

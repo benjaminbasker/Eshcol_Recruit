@@ -259,7 +259,8 @@ final class ScreeningChecklist
     {
         try {
             return $this->app->db->one('SELECT verdict, note FROM screening_feedback WHERE application_id = ? AND user_id = ?', [$applicationId, $userId]) ?: null;
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            \Eshcol\Ats\App::logError('checklist thumbs', $e);
             return null;
         }
     }
@@ -274,7 +275,8 @@ final class ScreeningChecklist
                 JOIN applications a ON a.id = f.application_id JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id
                 WHERE f.verdict = 'down' AND DATE(COALESCE(f.updated_at, f.created_at)) BETWEEN ? AND ? ORDER BY COALESCE(f.updated_at, f.created_at) DESC LIMIT 20", [$from, $to]);
             return ['up' => (int) ($n['up'] ?? 0), 'down' => (int) ($n['down'] ?? 0), 'downs' => $down];
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            \Eshcol\Ats\App::logError('checklist thumbs report', $e);
             return ['up' => 0, 'down' => 0, 'downs' => []];
         }
     }

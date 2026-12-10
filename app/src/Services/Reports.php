@@ -165,7 +165,8 @@ final class Reports
                     $out[$r['m']]['other'] = (float) $r['c'];
                 }
             }
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            \Eshcol\Ats\App::logError('Reports month figures', $e);
         }
         foreach ($out as &$o) {
             $o['total'] = $o['reading'] + $o['categories'] + $o['kind'] + $o['assessments'] + $o['other'];

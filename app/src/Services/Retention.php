@@ -121,7 +121,8 @@ final class Retention
             foreach ($keys as $k) {
                 try {
                     $remote->delete($k);
-                } catch (\Throwable) {
+                } catch (\Throwable $e) {
+                    \Eshcol\Ats\App::logError('old backup removal', $e);
                 }
             }
         }

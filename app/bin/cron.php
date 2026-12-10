@@ -154,6 +154,11 @@ $tasks = [
     }],
     // People held for a client's draft position (6 Dec 2026): experienced trainees turned down on the freshers' 269
     // are put on the draft 270 by its own rules, at 6 am. Nobody is messaged.
+    // Red list review (plan 2.3, 10 Dec 2026): marks older than 12 months, not permanent, are lifted; logged.
+    'red_list_review' => [fn () => $dueDaily('red_list_review', 5) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $n = (new \Eshcol\Ats\Services\RedList($app))->reviewDue();
+        return "$n red list mark(s) reviewed and lifted";
+    }],
     'draft_holds' => [fn () => $dueDaily('draft_holds', 6) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\FunctionRouting($app))->holdForDrafts();
     }],

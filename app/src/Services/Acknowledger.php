@@ -114,7 +114,8 @@ final class Acknowledger
                 try {
                     $link = (new Questionnaires($this->app))->link((int) $lead);
                     $token = substr($link, strrpos($link, '/') + 1);
-                } catch (\Throwable) {
+                } catch (\Throwable $e) {
+                    \Eshcol\Ats\App::logError('details link in thank-you', $e);
                     $token = '';
                 }
             }

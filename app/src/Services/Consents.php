@@ -94,6 +94,36 @@ final class Consents
             'whatsapp_sent' => $db->all("SELECT template, variables, status, sent_at, created_at FROM whatsapp_queue WHERE candidate_id = ? AND status IN ('sent','outbox') ORDER BY id", [$candidateId]),
             'whatsapp_received' => $db->all('SELECT kind, body, received_at FROM whatsapp_inbox WHERE candidate_id = ? ORDER BY id', [$candidateId]),
             'website_form' => $db->all('SELECT place, can_work, created_at FROM web_answers WHERE candidate_id = ? ORDER BY created_at', [$candidateId]),
+            // Plan 4.4 (10 Dec 2026): what Claude made of them, and each position's checklist, so the copy is complete.
+            'claude_cv_reports' => $db->all('SELECT report, created_at FROM cv_ai_reports WHERE candidate_id = ? ORDER BY id', [$candidateId]),
+            'claude_cv_readings' => array_map(fn ($r) => ['details_read' => json_decode((string) $r['fields'], true) ?? $r['fields'], 'read_on' => $r['created_at']],
+                $db->all("SELECT fields, created_at FROM cv_ai_reads WHERE candidate_id = ? AND status = 'done' ORDER BY id", [$candidateId])),
+            'claude_kind_of_work' => $db->all("SELECT r.title AS position, s.verdict, s.reason, s.cv_work, s.position_work, s.evidence, s.checked_at
+                FROM suitability_checks s JOIN roles r ON r.id = s.role_id WHERE s.candidate_id = ? AND s.status = 'done' ORDER BY s.checked_at", [$candidateId]),
+            'claude_position_fit' => array_map(fn ($r) => ['position' => $r['position'], 'score' => $r['score'], 'band' => $r['band'],
+                'assessment' => json_decode((string) $r['result'], true) ?? $r['result'], 'breakdown' => json_decode((string) $r['breakdown'], true) ?? $r['breakdown'], 'assessed_on' => $r['updated_at']],
+                $db->all("SELECT r.title AS position, f.score, f.band, f.result, f.breakdown, f.updated_at FROM fit_assessments f JOIN roles r ON r.id = f.role_id
+                    WHERE f.candidate_id = ? AND f.status = 'done' ORDER BY f.id", [$candidateId])),
+            'screening_checklists' => $this->checklists($candidateId),
         ];
+    }
+
+    /** Each position's screening checklist as it stands today: [position, lines of label, result, text]. */
+    private function checklists(int $candidateId): array
+    {
+        $ck = new ScreeningChecklist($this->app);
+        $out = [];
+        foreach ($this->app->db->all('SELECT a.id, r.title FROM applications a JOIN roles r ON r.id = a.role_id WHERE a.candidate_id = ? AND r.is_pool = 0 ORDER BY a.id', [$candidateId]) as $a) {
+            try {
+                $list = $ck->forApplication((int) $a['id']);
+            } catch (\Throwable $e) {
+                error_log('Consents::checklists ' . $a['id'] . ': ' . $e->getMessage());
+                $list = null;
+            }
+            if ($list) {
+                $out[] = ['position' => $a['title'], 'lines' => array_map(fn ($l) => ['check' => $l['label'], 'result' => $l['state'], 'detail' => $l['text']], $list['lines'])];
+            }
+        }
+        return $out;
     }
 }

@@ -28,7 +28,7 @@ $check = function (string $what, bool $cond, string $why = '') use (&$ok, &$bad)
 $tag = strtr(bin2hex(random_bytes(3)), '0123456789', 'ghijklmnop');
 $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' AND is_active = 1 ORDER BY id LIMIT 1");
 $stage = fn (string $name) => (int) $db->col('SELECT id FROM stages WHERE name = ? AND is_active = 1', [$name]);
-$applied = $stage('Applied');
+$applied = $stage('Waiting for their details');
 $future = $stage('Future requirement');
 $review = $stage('Under review');
 $client = $db->insert('clients', ['name' => "ZZ Lesson $tag"]);

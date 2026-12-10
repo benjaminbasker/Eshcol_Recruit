@@ -63,7 +63,7 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
       <h1><?= e($nm) ?><?= $srcLabel('full_name') ?>
         <?php if ($c['do_not_contact']): ?> <span class="badge cancelled" style="vertical-align:middle">do not contact</span><?php endif; ?>
         <?php if (!empty($c['unreliable_at'])): ?> <span class="badge cancelled" style="vertical-align:middle">unreliable</span><?php endif; ?>
-        <?php if (!empty($c['red_listed_at'])): ?> <span class="badge cancelled" style="vertical-align:middle">red-listed</span><?php endif; ?>
+        <?php if (!empty($c['red_listed_at'])): ?> <span class="badge cancelled" style="vertical-align:middle">red-listed</span><?php endif; ?><?php if (empty($c['red_listed_at']) && !empty($c['red_listed_before'])): ?> <span class="badge" style="vertical-align:middle" title="<?= e($c['red_listed_before']) ?>">red-listed before</span><?php endif; ?>
         <?php if (!empty($hrmsExit)): ?> <span class="badge<?= $hrmsExit['rehire_ok'] !== null && !(int) $hrmsExit['rehire_ok'] ? ' cancelled' : '' ?>" style="vertical-align:middle" title="<?= e(($hrmsExit['designation'] ?? '') . ($hrmsExit['client'] ? ' at ' . $hrmsExit['client'] : '') . ', ' . ($hrmsExit['reason'] ?? '') . ($hrmsExit['rehire_ok'] === null ? '' : ((int) $hrmsExit['rehire_ok'] ? '; would rehire' : '; do not rehire'))) ?>"><?= $hrmsExit['has_left'] ? 'worked at Eshcol to ' . e(date('M Y', strtotime($hrmsExit['last_day']))) : 'leaving Eshcol ' . e(date('j M', strtotime($hrmsExit['last_day']))) ?><?= $hrmsExit['rehire_ok'] !== null && !(int) $hrmsExit['rehire_ok'] ? ', do not rehire' : '' ?></span><?php endif; ?></h1>
       <?php // Where they stand on every open position, at the top of their page (20 Nov 2026: Soham's showed nowhere up here).
         $hdrStages = stage_tags($c['id']);
@@ -141,7 +141,13 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
   </div>
   <?php if (!empty($c['red_listed_at'])): ?>
     <div class="flash error" style="margin:14px 0 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <div style="flex:1;min-width:220px"><b>Red-listed.</b> <?= e(\Eshcol\Ats\Services\RedList::describe($c)) ?><br><span class="small">A hard rejection on one position: left out of database searches, shortlists, screening and interview invitations for every position, with any client. Set automatically when an application is moved to "Rejected: insufficient information"; this clears it without reversing that stage.</span></div>
+      <div style="flex:1;min-width:220px"><b>Red-listed.</b> <?= e(\Eshcol\Ats\Services\RedList::describe($c)) ?><br><span class="small">A hard rejection on one position: left out of database searches, shortlists, screening and interview invitations for every position, with any client. Set automatically when an application is moved to "Rejected: insufficient information"; this clears it without reversing that stage.</span>
+        <?php $rlReview = \Eshcol\Ats\Services\RedList::reviewOn($c); ?>
+        <form method="post" action="/candidates/<?= (int) $c['id'] ?>/red-list/permanent" class="small" style="margin-top:6px"><?= csrf() ?>
+          <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="permanent" value="1" <?= !empty($c['red_list_permanent']) ? 'checked' : '' ?> data-autosubmit> Permanent: keep them off for good</label>
+          <span class="muted"> · <?= $rlReview ? 'Otherwise lifted on ' . e(nice_date($rlReview)) . ', then shown as "red-listed before"' : 'Never reviewed' ?></span>
+          <noscript><button class="btn small ghost" type="submit">Save</button></noscript>
+        </form></div>
       <form method="post" action="/candidates/<?= (int) $c['id'] ?>/red-list"><?= csrf() ?><button class="btn small ghost" type="submit" data-confirm-click="Clear the red list mark and allow them to be put forward again?">Clear the mark</button></form>
     </div>
   <?php endif; ?>

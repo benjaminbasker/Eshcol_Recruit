@@ -106,7 +106,7 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
             <a href="/candidates/<?= $a['candidate_id'] ?>?role=<?= $role['id'] ?>"><b><?= e($nm) ?></b></a> <span class="ref"><?= ref_candidate($a['candidate_id']) ?></span> <?= \Eshcol\Ats\Services\KeyFacts::stageChip(\Eshcol\Ats\Services\KeyFacts::stageName(\Eshcol\Ats\App::get(), (string) $a['stage'], (int) $a['stage_id'], isset($a['iv_round']) ? (int) $a['iv_round'] : null), (string) ($a['stage_kind'] ?? '')) ?>
             <?php if ($a['text_status'] === 'needs_ocr'): ?> <span class="confirm">scan</span><?php endif; ?>
             <?php if ($a['do_not_contact']): ?> <span class="badge cancelled">do not contact</span><?php endif; ?>
-            <?php if (!empty($a['unreliable_at'])): ?> <span class="badge cancelled" title="<?= e(\Eshcol\Ats\Services\Reliability::describe($a)) ?>">unreliable</span><?php endif; ?>
+            <?php if (!empty($a['unreliable_at'])): ?> <span class="badge cancelled" title="<?= e(\Eshcol\Ats\Services\Reliability::describe($a)) ?>">unreliable</span><?php endif; ?><?php if (!empty($a['red_listed_before']) && empty($a['red_listed_at'])): ?> <span class="badge" title="<?= e($a['red_listed_before']) ?>">red-listed before</span><?php endif; ?>
             <div><?= $kfOf($a) ? \Eshcol\Ats\Services\KeyFacts::line($kfOf($a), ['responded']) . ' ' . \Eshcol\Ats\Services\KeyFacts::cvButton($kfOf($a)) : '' ?></div>
             <div style="margin-top:4px">
               <?php if (isset($a['tier_label'])): ?><span class="chip <?= $a['tier'] === 1 ? 'yes' : ($a['tier'] === 0 ? 'no' : 'sand') ?>" title="Where they live, by the position's tiers"><?= e($a['tier_label']) ?></span><?php endif; ?>

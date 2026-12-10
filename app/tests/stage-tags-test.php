@@ -28,8 +28,8 @@ $r3 = $db->insert('roles', ['client_id' => $cl, 'title' => "Zz Old $tag", 'statu
 $c = $db->insert('candidates', ['full_name' => "Zz Tagged $tag", 'email' => "tagged.$tag@candidates.test"]);
 $stage = fn (string $n) => (int) $db->col('SELECT id FROM stages WHERE name = ?', [$n]);
 $db->insert('applications', ['candidate_id' => $c, 'role_id' => $r1, 'stage_id' => $stage('Shortlisted')]);
-$db->insert('applications', ['candidate_id' => $c, 'role_id' => $r2, 'stage_id' => $stage('Future requirement') ?: $stage('Applied')]);
-$db->insert('applications', ['candidate_id' => $c, 'role_id' => $r3, 'stage_id' => $stage('Applied')]);
+$db->insert('applications', ['candidate_id' => $c, 'role_id' => $r2, 'stage_id' => $stage('Future requirement') ?: $stage('Waiting for their details')]);
+$db->insert('applications', ['candidate_id' => $c, 'role_id' => $r3, 'stage_id' => $stage('Waiting for their details')]);
 KF::forgetStages();
 KF::primeStages($app, [$c]);
 $all = KF::stageTags($app, $c);

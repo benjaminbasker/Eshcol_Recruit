@@ -1004,6 +1004,11 @@ table.list tr[id^="app-"]:target > td, .kcard[id^="app-"]:target { animation: ro
 .cal-item { border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.35; }
 .cal-item.booked { background: linear-gradient(135deg, #E3F6EC, #CDEFDD); border-left: 4px solid #1E8E5A; }
 .cal-item.booked.done { background: #F1EFF6; border-left-color: #A59FB3; }
+.cal-acts { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; }
+.cal-acts details[open] { flex-basis: 100%; }
+.cal-form { display: grid; gap: 4px; margin: 6px 0 2px; }
+.cal-form > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.cal-form input[type=datetime-local], .cal-form input[type=text], .cal-form select { width: 100%; font-size: 12.5px; padding-left: 6px; padding-right: 4px; }
 .cal-item.open { background: #FFF8EC; border: 1.5px dashed #D9A441; }
 .cal-time { font-weight: 800; color: #1F1147; margin-bottom: 2px; }
 .cal-allot { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }

@@ -447,6 +447,16 @@ final class CandidateController extends Controller
         Http::redirect("/candidates/$id");
     }
 
+    /** The red list "Permanent" tick (plan 2.3): on, never reviewed; off, lifted 12 months after the mark. */
+    public function redListPermanent(int $id): never
+    {
+        $this->findOr404('candidates', $id);
+        $on = !empty($_POST['permanent']);
+        (new \Eshcol\Ats\Services\RedList($this->app))->setPermanent($id, $on);
+        Http::flash('ok', $on ? 'Kept off for good: this mark will not be reviewed.' : 'The mark will be reviewed ' . \Eshcol\Ats\Services\RedList::REVIEW_MONTHS . ' months after it was set.');
+        Http::redirect("/candidates/$id");
+    }
+
     /** Lifts a client's no on this candidate (e.g. the client asks to see them again). */
     public function liftClientRejection(int $id): never
     {

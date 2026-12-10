@@ -61,6 +61,10 @@ final class AuthController extends Controller
             }
             Http::redirect('/');
         }
+        if (empty($_SESSION['pending_uid'])) { // 5 wrong codes: start again from the password (plan 5.2)
+            Http::flash('error', 'That was ' . Auth::MAX_CODE_TRIES . ' wrong codes, so this sign-in has ended. Please sign in again with your password.');
+            Http::redirect('/login');
+        }
         echo View::render('auth/code', ['error' => 'That code is not right, or it has expired. Codes change every 30 seconds.'], 'layout/bare');
         exit;
     }

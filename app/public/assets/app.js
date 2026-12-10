@@ -24,6 +24,7 @@
 
   // Auto-submit selects marked data-autosubmit (e.g. stage changes)
   document.addEventListener('change', function (e) {
+    if (e.target.matches('input[type=checkbox][data-autosubmit]')) { e.target.form.submit(); return; } // a tick that saves itself (red list Permanent, 10 Dec 2026)
     if (e.target.matches('select[data-autosubmit]')) {
       // Moving to a closing stage (Not suitable, Withdrew): ask why, for future reference.
       var opt = e.target.options[e.target.selectedIndex];

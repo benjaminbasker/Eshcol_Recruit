@@ -127,7 +127,7 @@ final class RoleController extends Controller
         $stageFilter = in_array($_GET['who'] ?? '', ['responded', 'waiting', 'short', 'found'], true) ? 0 : (int) ($_GET['stage'] ?? 0); // the reply tabs need everyone
         $apps = $this->db->all('
             SELECT a.*, COALESCE(a.override_score, a.score) AS eff_score, s.name AS stage, s.kind AS stage_kind,
-                   c.full_name, c.location, c.exp_months, c.exp_as_of, c.notice_days, c.ctc_expected_lpa, c.ctc_min_lpa, c.field_sources, c.do_not_contact, c.unreliable_at, c.unreliable_reason, c.unreliable_note, c.red_listed_at, c.channel, c.source, c.email,
+                   c.full_name, c.location, c.exp_months, c.exp_as_of, c.notice_days, c.ctc_expected_lpa, c.ctc_min_lpa, c.field_sources, c.do_not_contact, c.unreliable_at, c.unreliable_reason, c.unreliable_note, c.red_listed_at, c.red_listed_before, c.channel, c.source, c.email,
                    (SELECT text_status FROM cv_files f WHERE f.candidate_id = c.id ORDER BY f.id DESC LIMIT 1) AS text_status,
                    ' . \Eshcol\Ats\Services\KeyFacts::ROUND_SQL . ' AS iv_round
             FROM applications a

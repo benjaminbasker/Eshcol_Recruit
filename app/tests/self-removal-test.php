@@ -82,12 +82,12 @@ $cvr = new CvRequests($app);
 $ret = new Retention($app);
 
 echo "Who counts as in a live process\n";
-[$free] = $person('Arun Applied', 'Applied');
+[$free] = $person('Arun Applied', 'Waiting for their details');
 [$fut] = $person('Bhavna Future', 'Future requirement');
 [$ns] = $person('Charan Notsuitable', 'Not suitable');
 [$short, $shortApp] = $person('Divya Shortlisted', 'Shortlisted');
 [$offer] = $person('Ezhil Offer', 'Offer made');
-[$iv, $ivApp] = $person('Farhan Interview', 'Applied');
+[$iv, $ivApp] = $person('Farhan Interview', 'Waiting for their details');
 $db->insert('interviews', ['application_id' => $ivApp, 'status' => 'booked', 'starts_at' => date('Y-m-d H:i:s', strtotime('+2 days'))]);
 @unlink($tmp);
 $check('Applied, Future requirement and Not suitable: not live', !$sr->liveProcess($free) && !$sr->liveProcess($fut) && !$sr->liveProcess($ns));

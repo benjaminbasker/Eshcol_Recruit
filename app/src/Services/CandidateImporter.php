@@ -289,7 +289,8 @@ final class CandidateImporter
         // (27 Nov 2026). Queued only; the five-minute job asks. Never stops an upload (before update 080 there is no table).
         try {
             (new SuitabilityCheck($this->app))->queue($appId);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            \Eshcol\Ats\App::logError('kind-of-work check queue', $e);
         }
         // Picked from the database onto a position they don't actually qualify for (B.Com, or local
         // candidates only): screened out straight away, same as a self-application (Benjamin, 18 Nov 2026).

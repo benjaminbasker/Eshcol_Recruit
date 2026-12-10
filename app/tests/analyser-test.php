@@ -30,7 +30,7 @@ $check = function (string $what, bool $cond) use (&$ok, &$bad): void {
 };
 
 echo "Your decision, from the stage\n";
-$check('Applied / Screening: not decided yet', A::decision('active', 10, 'Applied') === 'open' && A::decision('active', 20, 'Screening') === 'open');
+$check('Applied / Screening: not decided yet', A::decision('active', 10, 'Waiting for their details') === 'open' && A::decision('active', 20, 'Screening') === 'open');
 $check('Shortlisted, Submitted, Interview, Offer: taken forward', A::decision('active', 30, 'Shortlisted') === 'forward' && A::decision('active', 60, 'Offer made') === 'forward');
 $check('Joined: taken forward', A::decision('success', 70, 'Joined') === 'forward');
 $check('Future requirement: kept for later', A::decision('hold', 85, 'Future requirement') === 'later');
@@ -87,7 +87,7 @@ $s1 = $person("Anu Zz$tag", 'Strong', 82, 'Shortlisted');
 $s2 = $person("Bala Zz$tag", 'Strong', 78, 'Submitted to client');
 $s3 = $person("Chitra Zz$tag", 'Strong', 75, 'Not suitable', 'BBM and MBA; minimum is B.Com');
 $person("Deepa Zz$tag", 'Possible', 60, 'Future requirement');
-$person("Ezhil Zz$tag", 'Possible', 55, 'Applied');
+$person("Ezhil Zz$tag", 'Possible', 55, 'Waiting for their details');
 $w1 = $person("Fathima Zz$tag", 'Weak', 30, 'Not suitable', 'No GST');
 $person("Gopi Zz$tag", 'Weak', 25, 'Withdrew');
 $w3 = $person("Hari Zz$tag", 'Weak', 40, 'Shortlisted');

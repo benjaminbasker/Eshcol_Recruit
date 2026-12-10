@@ -289,7 +289,7 @@ $svc->removeClientTime($sr3);
 $svc->removeClientTime($sr1);
 $db->run("UPDATE interviews SET status = 'cancelled' WHERE application_id = ? AND status = 'choosing'", [$ara]);
 $cal = (string) file_get_contents(dirname(__DIR__) . '/views/calendar/index.php');
-$check('the calendar: "Change time or round" on booked interviews, the round on Allot', str_contains($cal, 'Change time or round') && str_contains($cal, 'next: round') && str_contains($cal, 'Books it as round'));
+$check('the calendar: change the time, correct the round and cancel on booked interviews (plan 2.4), the round on Allot', str_contains($cal, '/reschedule') && str_contains($cal, '/round') && str_contains($cal, 'Cancel the interview') && str_contains($cal, 'next: round') && str_contains($cal, 'Books it as round'));
 
 $check('the week starts on Monday',\Eshcol\Ats\Controllers\CalendarController::monday('2026-11-19') === '2026-11-16' && \Eshcol\Ats\Controllers\CalendarController::monday('2026-11-16') === '2026-11-16');
 

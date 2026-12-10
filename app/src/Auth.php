@@ -98,8 +98,12 @@ final class Auth
         unset($_SESSION['setup_secret'], $_SESSION['setup_uid'], $_SESSION['setup_error']);
         $_SESSION['pending_uid'] = (int) $u['id'];
         $_SESSION['pending_at'] = time();
+        $_SESSION['code_fails'] = 0;
         return null;
     }
+
+    /** Wrong authenticator codes before the sign-in ends and the password is asked again (plan 5.2). */
+    public const MAX_CODE_TRIES = 5;
 
     /** Step 2. Completes sign-in when the authenticator code is right. */
     public static function attemptCode(string $code): bool
@@ -116,8 +120,15 @@ final class Auth
         if (!$fresh) {
             self::recordFailure(Http::ip(), null);
             Audit::log('2fa_failed', 'user', (int) $uid);
+            // Plan 5.2 (10 Dec 2026): after 5 wrong codes this sign-in ends; the password is needed again.
+            $_SESSION['code_fails'] = (int) ($_SESSION['code_fails'] ?? 0) + 1;
+            if ($_SESSION['code_fails'] >= self::MAX_CODE_TRIES) {
+                unset($_SESSION['pending_uid'], $_SESSION['pending_at'], $_SESSION['code_fails']);
+                Audit::log('2fa_sign_in_ended', 'user', (int) $uid, ['wrong_codes' => self::MAX_CODE_TRIES]);
+            }
             return false;
         }
+        unset($_SESSION['code_fails']);
         self::complete((int) $uid);
         return true;
     }
