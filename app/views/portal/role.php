@@ -50,6 +50,20 @@ $stateChip = ['review' => 'flag', 'interview' => 'yes', 'offer' => 'yes', 'joine
       <label for="cm<?= (int) $it['id'] ?>" class="small" style="display:block;margin-top:10px">Comment <span class="hint">optional</span></label>
       <textarea id="cm<?= (int) $it['id'] ?>" name="comment[<?= (int) $it['id'] ?>]" rows="2" maxlength="2000" placeholder="e.g. Good profile; please arrange a call this week"><?= e((string) $it['comment']) ?></textarea>
     </fieldset>
+    <?php if (!empty($it['interview']) && \Eshcol\Ats\Services\Scorecards::scorable($it['interview'])):
+      // Interview scorecard (10 Dec 2026, plan 9.3): the client scores the interview, 1 to 5 on each point.
+      $scS = new \Eshcol\Ats\Services\Scorecards(\Eshcol\Ats\App::get()); $ivId = (int) $it['interview']['id'];
+      $mineS = $scS->mine($ivId, 'client', (int) $me['id']); ?>
+    <fieldset class="pub-q">
+      <legend>Your interview scores <span class="hint">optional, 1 poor to 5 excellent</span></legend>
+      <table class="qa">
+        <?php foreach ($scS->criteria((int) $role['id']) as $cr): $fid = 'ps' . $ivId . '-' . (int) $cr['id']; ?>
+          <tr><td><label for="<?= $fid ?>"><?= e($cr['label']) ?></label></td>
+            <td><select id="<?= $fid ?>" name="iscore[<?= $ivId ?>][<?= (int) $cr['id'] ?>]"><option value="">Not scored</option><?php foreach (\Eshcol\Ats\Services\Scorecards::SCALE as $v => $w): ?><option value="<?= $v ?>"<?= ($mineS[(int) $cr['id']] ?? 0) === $v ? ' selected' : '' ?>><?= $v ?> · <?= e($w) ?></option><?php endforeach; ?></select></td></tr>
+        <?php endforeach; ?>
+      </table>
+    </fieldset>
+    <?php endif; ?>
   </section>
 <?php endforeach; ?>
   <button class="btn pub-submit" type="submit">Send my feedback</button>

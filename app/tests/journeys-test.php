@@ -65,6 +65,7 @@ register_shutdown_function(function () use ($app, $db, &$made, &$server, $client
     $db->run('DELETE FROM shortlist_items WHERE shortlist_id IN (SELECT id FROM shortlists WHERE role_id = ?)', [$role]);
     $db->run('DELETE FROM shortlists WHERE role_id = ?', [$role]);
     $db->run('DELETE FROM interview_slots WHERE role_id = ?', [$role]);
+    $db->run('DELETE FROM client_logins WHERE contact_id IN (SELECT id FROM client_contacts WHERE client_id = ?)', [$client]);
     $db->run('DELETE FROM client_sessions WHERE contact_id IN (SELECT id FROM client_contacts WHERE client_id = ?)', [$client]);
     $db->run('DELETE FROM client_contacts WHERE client_id = ?', [$client]);
     $db->run('DELETE FROM roles WHERE client_id = ?', [$client]);
@@ -206,4 +207,26 @@ $pick['slot'] = (string) $db->col('SELECT id FROM interview_slots WHERE role_id 
 [$code, $booked] = $http('POST', $path, $pick);
 $check('picked: the interview is booked', $code === 200 && $phpError($booked) === '' && $db->col('SELECT status FROM interviews WHERE id = ?', [$iv['id'] ?? 0]) !== 'choosing',
     "status $code, interview " . $db->col('SELECT status FROM interviews WHERE id = ?', [$iv['id'] ?? 0]));
+
+echo "\n6. After the interview, the client scores it in the portal (plan 9.3)\n";
+$db->run('UPDATE interviews SET starts_at = NOW() - INTERVAL 1 HOUR WHERE id = ?', [$iv['id'] ?? 0]);
+// A real sign-in with a code, as the client does (a preview session never saves anything).
+[, $signin] = $http('GET', '/portal');
+preg_match('/name="_csrf" value="([^"]+)"/', $signin, $cm);
+$db->run("UPDATE client_contacts SET portal_access = 1 WHERE id = ?", [$contact]);
+$db->run("UPDATE client_logins SET used_at = NOW() WHERE contact_id = ? AND used_at IS NULL", [$contact]);
+$db->insert('client_logins', ['contact_id' => $contact, 'token_hash' => hash('sha256', "portal-code:$contact:246810"), 'purpose' => 'code', 'ip' => '127.0.0.1', 'expires_at' => date('Y-m-d H:i:s', time() + 600)]);
+[$code] = $http('POST', '/portal/code', ['_csrf' => $cm[1] ?? '', 'email' => "zz.client.$tag@client.test", 'code' => '246810']);
+$check('the client signs in with the emailed code', in_array($code, [200, 302, 303], true) && (bool) $db->col('SELECT 1 FROM client_sessions WHERE contact_id = ? AND preview_by IS NULL', [$contact]), "status $code");
+[$code, $portal] = $http('GET', "/portal/roles/$role");
+$crit = (new \Eshcol\Ats\Services\Scorecards($app))->criteria($role);
+$check('the portal asks for their interview scores', $code === 200 && str_contains($portal, 'Your interview scores') && $phpError($portal) === '', "status $code " . $phpError($portal));
+preg_match('/name="_csrf" value="([^"]+)"/', $portal, $cm);
+$fields = ['_csrf' => $cm[1] ?? ''];
+foreach ($crit as $k => $cr) {
+    $fields['iscore[' . (int) $iv['id'] . '][' . (int) $cr['id'] . ']'] = (string) (5 - $k % 3);
+}
+[$code, $after] = $http('POST', "/portal/roles/$role", $fields);
+$sum = (new \Eshcol\Ats\Services\Scorecards($app))->summary((int) $iv['id']);
+$check('their scores are saved and show beside yours', in_array($code, [200, 302, 303], true) && $sum['client'] !== null && $sum['rows'][0]['client'] === 5.0, "status $code " . json_encode($sum));
 @unlink($jar);

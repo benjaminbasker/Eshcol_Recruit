@@ -155,6 +155,19 @@ final class PortalController extends Controller
         $this->roleOr404($me, $id);
         $this->notInPreview($me, "/portal/roles/$id");
         $n = $this->svc()->saveDecisions($me, $id, $_POST);
+        // Interview scores (plan 9.3): only for interviews of candidates sent to this client on this position.
+        $mine = [];
+        foreach ($this->svc()->candidates($me, $id) as $c) {
+            if (!empty($c['interview']) && \Eshcol\Ats\Services\Scorecards::scorable($c['interview'])) {
+                $mine[(int) $c['interview']['id']] = true;
+            }
+        }
+        $sc = new \Eshcol\Ats\Services\Scorecards($this->app);
+        foreach ((array) ($_POST['iscore'] ?? []) as $ivId => $scores) {
+            if (isset($mine[(int) $ivId]) && is_array($scores)) {
+                $n += $sc->score((int) $ivId, 'client', (int) $me['id'], $scores) ? 1 : 0;
+            }
+        }
         Http::flash('ok', $n ? "Thank you: your feedback on $n candidate" . ($n === 1 ? '' : 's') . ' has reached us. We will be in touch about next steps.' : 'Nothing was changed.');
         Http::redirect("/portal/roles/$id");
     }

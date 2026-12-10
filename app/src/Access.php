@@ -61,6 +61,7 @@ final class Access
         'InterviewController::invite' => 'application', 'InterviewController::book' => 'application',
         'InterviewController::outcome' => 'interview', 'InterviewController::cancel' => 'interview', 'InterviewController::letter' => 'interview',
         'InterviewController::reschedule' => 'interview', 'InterviewController::correctRound' => 'interview', 'InterviewController::chooseAgain' => 'interview',
+        'InterviewController::scores' => 'interview', 'InterviewController::scorecard' => 'role', // scorecards, plan 9.3
         'EmailController::show' => 'none', 'EmailController::body' => 'none', 'EmailController::release' => 'none',
         'EmailController::cancel' => 'none', 'EmailController::retry' => 'none',
         'NewTermsController::suggest' => 'role', 'NewTermsController::acceptForRole' => 'role',
@@ -84,7 +85,7 @@ final class Access
         'UploadController::page', 'UploadController::startBatch', 'UploadController::file',
         'InterviewController::addSlots', 'InterviewController::deleteSlot', 'InterviewController::invite',
         'InterviewController::inviteShortlisted', 'InterviewController::book', 'InterviewController::outcome',
-        'InterviewController::cancel', 'InterviewController::letter', 'InterviewController::reschedule', 'InterviewController::correctRound', 'InterviewController::chooseAgain',
+        'InterviewController::cancel', 'InterviewController::letter', 'InterviewController::reschedule', 'InterviewController::correctRound', 'InterviewController::chooseAgain', 'InterviewController::scores',
         'QuestionnaireController::sendOne', 'MessageController::send', 'WaInboxController::chat', 'WaInboxController::send',
         'ShortlistController::create', 'ShortlistController::store', 'ShortlistController::preview',
         'ShortlistController::show', 'ShortlistController::pdf', 'ShortlistController::resend',

@@ -148,7 +148,8 @@ $check('place names tidied (bangalore → Bengaluru), with the locality', $c['lo
 $check('a new email is saved by itself', $c['email'] === "pooja.new.$tag@candidates.test" && $c['pending_contact'] === null);
 $flags = json_decode((string) $db->col('SELECT flags FROM questionnaires WHERE id = ?', [$q['id']]), true) ?: [];
 $check('…and is not a point to check', !array_filter($flags, fn ($f) => str_starts_with($f, 'Gave a new email')));
-$check('the old email is in the audit trail', str_contains((string) $db->col("SELECT detail FROM audit_log WHERE action = 'contact_change_accepted' AND entity_id = ? ORDER BY id DESC LIMIT 1", [$p]), (string) $before['email']));
+$det = (string) $db->col("SELECT detail FROM audit_log WHERE action = 'contact_change_accepted' AND entity_id = ? ORDER BY id DESC LIMIT 1", [$p]);
+$check('the old email is in the audit trail as a one-way code only (plan 4.2)', str_contains($det, (string) \Eshcol\Ats\Audit::code((string) $before['email'])) && !str_contains($det, (string) $before['email']));
 $check('budget flag uses the lowest they would accept', in_array("Won't accept less than 6.5 LPA (budget up to 6 LPA)", $flags, true));
 $check('other flags: where they can work, notice, your own answers', in_array('Not able to work in Pune', $flags, true) && (bool) array_filter($flags, fn ($f) => str_starts_with($f, 'Notice 8 weeks'))
     && in_array('Have you filed GST returns yourself?: No', $flags, true) && in_array('Which accounting software do you use daily?: Neither', $flags, true));

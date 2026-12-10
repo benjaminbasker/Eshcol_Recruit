@@ -125,6 +125,25 @@ final class InterviewController extends Controller
         Http::redirect($this->back("/candidates/{$iv['candidate_id']}#interviews"));
     }
 
+    /** Your scores for an interview (plan 9.3). */
+    public function scores(int $id): never
+    {
+        $iv = $this->db->one('SELECT i.*, a.candidate_id FROM interviews i JOIN applications a ON a.id = i.application_id WHERE i.id = ?', [$id]);
+        $iv || Http::abort(404);
+        $n = (new \Eshcol\Ats\Services\Scorecards($this->app))->score($id, 'eshcol', (int) Auth::user()['id'], (array) ($_POST['score'] ?? []));
+        Http::flash('ok', $n ? 'Scores saved.' : 'No scores given.');
+        Http::redirect($this->back("/candidates/{$iv['candidate_id']}#iv-$id"));
+    }
+
+    /** The things a position's interviews are scored on (plan 9.3). */
+    public function scorecard(int $id): never
+    {
+        $this->db->col('SELECT 1 FROM roles WHERE id = ?', [$id]) || Http::abort(404);
+        $err = (new \Eshcol\Ats\Services\Scorecards($this->app))->setCriteria($id, (array) ($_POST['label'] ?? []), (int) Auth::user()['id']);
+        Http::flash($err ? 'error' : 'ok', $err ?? 'Scorecard saved.');
+        Http::redirect($this->back("/roles/$id#scorecard"));
+    }
+
     public function cancel(int $id): never
     {
         $iv = $this->db->one('SELECT i.*, a.candidate_id FROM interviews i JOIN applications a ON a.id = i.application_id WHERE i.id = ?', [$id]);

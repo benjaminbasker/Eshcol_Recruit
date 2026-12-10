@@ -397,6 +397,19 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
 <?php if (!$isPool): ?>
 <section class="tab-panel" id="tab-interviews" data-panel="interviews">
   <?php include __DIR__ . '/_interviews.php'; ?>
+  <?php // Interview scorecard (10 Dec 2026, plan 9.3): what every interview on this position is scored on, 1 to 5.
+    $sc = (new \Eshcol\Ats\Services\Scorecards(\Eshcol\Ats\App::get()))->criteria((int) $role['id']); ?>
+  <div class="card" id="scorecard">
+    <h2>Interview scorecard</h2>
+    <p class="small muted" style="margin:0 0 8px">You and the client score each interview from 1 (poor) to 5 (excellent) on these. Filled in from the position's requirements; change them if you like (3 to 5).</p>
+    <form method="post" action="/roles/<?= (int) $role['id'] ?>/scorecard"><?= csrf() ?><input type="hidden" name="back" value="/roles/<?= (int) $role['id'] ?>#scorecard">
+      <?php for ($i = 0; $i < \Eshcol\Ats\Services\Scorecards::MAX; $i++): ?>
+        <div class="field" style="margin:0 0 6px"><label class="visually-hidden" for="sc-<?= $i ?>">Criterion <?= $i + 1 ?></label><input type="text" id="sc-<?= $i ?>" name="label[]" maxlength="80" value="<?= e($sc[$i]['label'] ?? '') ?>" placeholder="<?= $i < \Eshcol\Ats\Services\Scorecards::MIN ? 'Needed' : 'Optional' ?>"></div>
+      <?php endfor; ?>
+      <button class="btn small" type="submit">Save the scorecard</button>
+      <span class="hint">Changing a line's wording keeps its scores; emptying a line removes its scores.</span>
+    </form>
+  </div>
 </section>
 
 <section class="tab-panel" id="tab-claude" data-panel="claude" data-lazy="/roles/<?= (int) $role['id'] ?>?part=claude">

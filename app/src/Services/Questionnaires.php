@@ -836,9 +836,10 @@ final class Questionnaires
             $msg = 'New ' . implode(' and ', $done) . ' saved.';
         }
         $db->update('candidates', $upd, $candidateId);
-        // The old email and mobile are kept in the audit trail, so a change can be traced and put back.
+        // The old email and mobile are kept in the audit trail only as one-way codes (10 Dec 2026, plan 4.2): enough to
+        // prove a change happened and to match a known old address, never readable, so a deleted person leaves nothing.
         Audit::log($accept ? 'contact_change_accepted' : 'contact_change_dismissed', 'candidate', $candidateId,
-            $accept ? ['old_email' => $c['email'] ?? null, 'old_phone' => $c['phone'] ?? null, 'by' => $auto ? 'automatic' : 'you'] : []);
+            $accept ? ['old_email_code' => Audit::code($c['email'] ?? null), 'old_phone_code' => Audit::code($c['phone'] ?? null), 'by' => $auto ? 'automatic' : 'you'] : []);
         return $msg;
     }
 

@@ -84,7 +84,7 @@ final class Auth
         $ok = password_verify($password, $u['password_hash'] ?? '$argon2id$v=19$m=65536,t=4,p=1$N280WUxrd21NZWxHTUpaVQ$hn//96MdA6XuewEcYmsosAq22jLyhfHzrlPXDmfkYfQ');
         if (!$u || !$ok) {
             self::recordFailure($ip, $u);
-            Audit::log('login_failed', 'user', $u['id'] ?? null, ['email' => $email]);
+            Audit::log('login_failed', 'user', $u['id'] ?? null, $u ? null : ['known_address' => false]); // no typed email kept (plan 4.2)
             return 'That email and password do not match.';
         }
 

@@ -42,7 +42,7 @@ $rb = $db->one('SELECT * FROM candidates WHERE id = ?', [$b]);
 $check('the new email and mobile are saved by themselves', $ra['email'] === "asha.new.$tag@candidates.test" && $ra['phone_norm'] !== $p1 && $ra['pending_contact'] === null);
 $audit = $db->one("SELECT * FROM audit_log WHERE action = 'contact_change_accepted' AND entity_id = ? ORDER BY id DESC LIMIT 1", [$a]);
 $det = json_decode((string) ($audit['detail'] ?? '{}'), true) ?: [];
-$check('the old email is kept in the audit trail, marked automatic', ($det['old_email'] ?? '') === "asha.$tag@candidates.test" && ($det['by'] ?? '') === 'automatic');
+$check('the old email is kept in the audit trail only as a one-way code, marked automatic', ($det['old_email_code'] ?? '') === \Eshcol\Ats\Audit::code("asha.$tag@candidates.test") && !isset($det['old_email']) && !str_contains((string) $audit['detail'], "asha.$tag") && ($det['by'] ?? '') === 'automatic');
 $check('one that another person already has is not saved', $rb['email'] === "bala.$tag@candidates.test");
 $pb = json_decode((string) $rb['pending_contact'], true) ?: [];
 $check('…it stays waiting, marked with who has it', ($pb['clash'] ?? '') === ref_candidate($other));

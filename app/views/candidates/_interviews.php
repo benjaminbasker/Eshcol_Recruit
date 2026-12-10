@@ -41,6 +41,24 @@ $whereFields = function (array $v) use ($client): string {
             default => e($i['status']),
         } ?></span>
         <?php if ($i['feedback']): ?><br><span class="small">&ldquo;<?= e($i['feedback']) ?>&rdquo;</span><?php endif; ?>
+        <?php if (\Eshcol\Ats\Services\Scorecards::scorable($i)):
+          // Scorecard (10 Dec 2026, plan 9.3): yours and the client's, side by side.
+          $scS = new \Eshcol\Ats\Services\Scorecards(\Eshcol\Ats\App::get()); $sum = $scS->summary((int) $i['id']); $mine = $scS->mine((int) $i['id'], 'eshcol', (int) (\Eshcol\Ats\Auth::user()['id'] ?? 0));
+          $crit = $scS->criteria((int) $a['role_id']); $f1 = fn (?float $v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.'); ?>
+          <details class="iv-act" style="margin-top:6px"<?= $sum['eshcol'] !== null || $sum['client'] !== null ? ' open' : '' ?>><summary class="small"><b>Scorecard</b><?= $sum['eshcol'] !== null ? ' · you ' . $f1($sum['eshcol']) : '' ?><?= $sum['client'] !== null ? ' · client ' . $f1($sum['client']) : '' ?> <span class="muted">(out of 5)</span></summary>
+            <form method="post" action="/interviews/<?= (int) $i['id'] ?>/scores" style="margin-top:6px"><?= csrf() ?><input type="hidden" name="back" value="<?= e($back) ?>">
+              <table class="list compact"><thead><tr><th>Scored on</th><th>Your score</th><th>Client</th></tr></thead><tbody>
+              <?php foreach ($crit as $k => $cr): ?>
+                <tr><td class="small"><label for="isc-<?= (int) $i['id'] ?>-<?= (int) $cr['id'] ?>"><?= e($cr['label']) ?></label></td>
+                  <td><select id="isc-<?= (int) $i['id'] ?>-<?= (int) $cr['id'] ?>" name="score[<?= (int) $cr['id'] ?>]"><option value="">Not scored</option><?php foreach (\Eshcol\Ats\Services\Scorecards::SCALE as $v => $w): ?><option value="<?= $v ?>"<?= ($mine[(int) $cr['id']] ?? 0) === $v ? ' selected' : '' ?>><?= $v ?> · <?= e($w) ?></option><?php endforeach; ?></select></td>
+                  <td class="small"><?= $f1($sum['rows'][$k]['client'] ?? null) ?></td></tr>
+              <?php endforeach; ?>
+              </tbody></table>
+              <button class="btn small" type="submit" style="margin-top:6px">Save my scores</button>
+              <span class="hint">The client scores the same in their portal. What is scored: <a href="/roles/<?= (int) $a['role_id'] ?>#scorecard">the position's scorecard</a>.</span>
+            </form>
+          </details>
+        <?php endif; ?>
 
         <?php if ($i['status'] === 'booked' && $i['starts_at'] && strtotime((string) $i['starts_at']) < time()): ?>
           <p class="small" style="margin:6px 0 0;padding:6px 9px;border-radius:8px;background:var(--warn-tint,#FFF6E0)"><b>This time has passed.</b> If it took place, use <b>Record the result</b> (for the next round, choose "Through to round <?= (int) $i['round'] + 1 ?>" and then book it). Use <b>Change the time</b> only if this round <?= (int) $i['round'] ?> interview itself moved.</p>

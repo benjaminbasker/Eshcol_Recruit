@@ -181,6 +181,8 @@ $router->post('/roles/{id}/interviews/invite', [\Eshcol\Ats\Controllers\Intervie
 $router->post('/applications/{id}/interview/invite', [\Eshcol\Ats\Controllers\InterviewController::class, 'invite']);
 $router->post('/applications/{id}/interview/book', [\Eshcol\Ats\Controllers\InterviewController::class, 'book']);
 $router->post('/interviews/{id}/outcome', [\Eshcol\Ats\Controllers\InterviewController::class, 'outcome']);
+$router->post('/interviews/{id}/scores', [\Eshcol\Ats\Controllers\InterviewController::class, 'scores']); // plan 9.3
+$router->post('/roles/{id}/scorecard', [\Eshcol\Ats\Controllers\InterviewController::class, 'scorecard']); // plan 9.3
 $router->post('/interviews/{id}/cancel', [\Eshcol\Ats\Controllers\InterviewController::class, 'cancel']);
 $router->post('/interviews/{id}/reschedule', [\Eshcol\Ats\Controllers\InterviewController::class, 'reschedule']);
 $router->post('/interviews/{id}/round', [\Eshcol\Ats\Controllers\InterviewController::class, 'correctRound']);
