@@ -66,6 +66,12 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-st
 .nav a .i { color: #B9A9D6; }
 .nav a.on .i, .nav a:hover .i { color: var(--gold); }
 .nav .count { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: var(--aubergine); font-size: 11px; font-weight: 700; text-align: center; line-height: 19px; }
+.nav-more > summary { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: #B9A9D6; font-weight: 500; cursor: pointer; list-style: none; }
+.nav-more > summary::-webkit-details-marker { display: none; }
+.nav-more > summary:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.nav-more > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.nav-more[open] > summary .i { transform: rotate(180deg); }
+.nav-more > a { margin-top: 2px; }
 .nav .sep { height: 1px; background: rgba(255, 255, 255, .1); margin: 10px 8px; }
 .side .who { margin-top: auto; padding: 12px 8px 4px; border-top: 1px solid rgba(255, 255, 255, .1); display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .side .who a { color: #fff; font-weight: 600; }
@@ -362,7 +368,7 @@ tr.short > td:first-child { box-shadow: inset 5px 0 0 var(--green); }
 .doc-upload select { width: auto; }
 
 /* ── CV report summary, option B (20 Nov 2026): numbers first, then short sections ── */
-.brief h4 { margin: 16px 0 5px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--plum); }
+.brief h3, .brief h4 { margin: 16px 0 5px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--plum); }
 .brief p, .brief ul { margin: 0; line-height: 1.55; }
 .brief ul { padding-left: 18px; }
 .brief li { margin: 0 0 3px; }

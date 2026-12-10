@@ -203,12 +203,40 @@ final class Backup
     /** Streams every table to a gzip'd SQL file, without holding it all in memory. */
     public function dumpDatabase(string $target): void
     {
+        // 10 Dec 2026: the copy before an update failed with "MySQL server has gone away" (the shared server drops a
+        // connection that waits too long). Tried a second time, from the start, on a fresh connection.
+        try {
+            $this->dumpOnce($target);
+        } catch (\PDOException $e) {
+            if (!self::lostConnection($e)) {
+                throw $e;
+            }
+            sleep(2);
+            $this->dumpOnce($target);
+        }
+    }
+
+    public static function lostConnection(\Throwable $e): bool
+    {
+        return (bool) preg_match('/\b(2006|2013)\b|gone away|Lost connection/i', $e->getMessage());
+    }
+
+    private function dumpOnce(string $target): void
+    {
         // Audit R3 (16 Nov 2026): every table is read from one frozen moment (all tables are InnoDB), on a connection of its
         // own, so the app keeps working while the copy is made and a restore never has half of a change.
         $cfg = $this->app->config['db'];
         $pdo = new \PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $cfg['host'], $cfg['port'] ?? 3306, $cfg['name']),
             $cfg['user'], $cfg['pass'], [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
         $pdo->exec("SET time_zone = '+05:30'");
+        // Long enough for the largest table on a slow day (the server's defaults are a minute or less).
+        foreach (['net_write_timeout' => 600, 'net_read_timeout' => 600, 'wait_timeout' => 900] as $k => $v) {
+            try {
+                $pdo->exec("SET SESSION $k = $v");
+            } catch (\PDOException) {
+                // not allowed on this server: the short page reads below don't depend on it
+            }
+        }
         $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
         $gz = gzopen($target, 'wb6');
@@ -225,27 +253,29 @@ final class Backup
     {
         gzwrite($gz, "-- Eshcol Recruit backup " . date('c') . "\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n");
         $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(\PDO::FETCH_COLUMN);
-        $buffered = defined('Pdo\Mysql::ATTR_USE_BUFFERED_QUERY') ? \Pdo\Mysql::ATTR_USE_BUFFERED_QUERY : \PDO::MYSQL_ATTR_USE_BUFFERED_QUERY;
         foreach ($tables as $t) {
             $create = $pdo->query("SHOW CREATE TABLE `$t`")->fetch(\PDO::FETCH_NUM)[1];
             gzwrite($gz, "\nDROP TABLE IF EXISTS `$t`;\n$create;\n");
-            $pdo->setAttribute($buffered, false);
-            $rows = $pdo->query("SELECT * FROM `$t`", \PDO::FETCH_ASSOC);
-            $batch = [];
+            // Read in pages of 500 rows, in key order, all from the same frozen moment (10 Dec 2026): no connection is
+            // left waiting on a half-read table while the copy is compressed and written.
+            $keys = $pdo->query("SHOW KEYS FROM `$t` WHERE Key_name = 'PRIMARY'")->fetchAll(\PDO::FETCH_ASSOC);
+            usort($keys, fn ($a, $b) => (int) $a['Seq_in_index'] <=> (int) $b['Seq_in_index']);
+            $order = $keys ? ' ORDER BY ' . implode(',', array_map(fn ($k) => '`' . $k['Column_name'] . '`', $keys)) : '';
             $cols = null;
-            foreach ($rows as $row) {
-                $cols ??= '`' . implode('`,`', array_keys($row)) . '`';
-                $batch[] = '(' . implode(',', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), $row)) . ')';
-                if (count($batch) >= 200) {
-                    gzwrite($gz, "INSERT INTO `$t` ($cols) VALUES\n" . implode(",\n", $batch) . ";\n");
-                    $batch = [];
+            for ($off = 0; ; $off += 500) {
+                $page = $pdo->query("SELECT * FROM `$t`$order LIMIT 500 OFFSET $off")->fetchAll(\PDO::FETCH_ASSOC);
+                if (!$page) {
+                    break;
+                }
+                foreach (array_chunk($page, 200) as $chunk) {
+                    $cols ??= '`' . implode('`,`', array_keys($chunk[0])) . '`';
+                    $vals = array_map(fn ($row) => '(' . implode(',', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), $row)) . ')', $chunk);
+                    gzwrite($gz, "INSERT INTO `$t` ($cols) VALUES\n" . implode(",\n", $vals) . ";\n");
+                }
+                if (count($page) < 500) {
+                    break;
                 }
             }
-            if ($batch) {
-                gzwrite($gz, "INSERT INTO `$t` ($cols) VALUES\n" . implode(",\n", $batch) . ";\n");
-            }
-            $rows->closeCursor();
-            $pdo->setAttribute($buffered, true);
         }
         gzwrite($gz, "SET FOREIGN_KEY_CHECKS=1;\n");
     }

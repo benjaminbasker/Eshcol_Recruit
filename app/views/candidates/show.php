@@ -161,7 +161,7 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
     <details class="small" style="margin-top:12px"><summary>Mark as unreliable <span class="muted">(did not turn up, stopped responding, backed out)</span></summary>
       <form method="post" action="/candidates/<?= (int) $c['id'] ?>/unreliable" style="margin-top:8px"><?= csrf() ?>
         <div class="pub-opts"><?php foreach (\Eshcol\Ats\Services\Reliability::REASONS as $k => $v): ?><label class="pub-opt"><input type="radio" name="reason" value="<?= $k ?>" required> <span><?= e($v) ?></span></label><?php endforeach; ?></div>
-        <input type="text" name="note" maxlength="300" placeholder="What happened (optional), e.g. no reply to 3 calls and 2 emails after the screening" style="width:100%;margin-top:6px">
+        <input type="text" name="note" maxlength="300" aria-label="What happened (optional)" placeholder="What happened (optional), e.g. no reply to 3 calls and 2 emails after the screening" style="width:100%;margin-top:6px">
         <button class="btn small" type="submit" style="margin-top:6px">Mark unreliable</button>
         <span class="hint">Keeps them out of searches, shortlists, screening and interview invitations. You can clear it later.</span>
       </form>
@@ -216,10 +216,10 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
       $bf = $report['brief']; ?>
     <div class="brief">
       <div class="brief-tiles"><?php foreach ($bf['tiles'] as [$v, $l]): ?><div class="brief-tile"><b><?= e($v) ?></b><span><?= e($l) ?></span></div><?php endforeach; ?></div>
-      <h4>Who they are</h4><p><?= e($bf['who']) ?></p>
-      <?php if ($bf['jobs']): ?><h4>Track record</h4><ul><?php foreach ($bf['jobs'] as $j): ?><li><?= e($j) ?></li><?php endforeach; ?><?php if ($bf['more_jobs']): ?><li class="muted">and <?= (int) $bf['more_jobs'] ?> earlier</li><?php endif; ?></ul><?php endif; ?>
-      <h4>Fit</h4><ul><?php foreach ($bf['fit'] as $f): ?><li><?= e($f) ?></li><?php endforeach; ?></ul>
-      <?php if ($bf['check']): ?><h4>To check on the call</h4><ul class="brief-check"><?php foreach ($bf['check'] as $f): ?><li><?= e($f) ?></li><?php endforeach; ?></ul><?php endif; ?>
+      <h3>Who they are</h3><p><?= e($bf['who']) ?></p>
+      <?php if ($bf['jobs']): ?><h3>Track record</h3><ul><?php foreach ($bf['jobs'] as $j): ?><li><?= e($j) ?></li><?php endforeach; ?><?php if ($bf['more_jobs']): ?><li class="muted">and <?= (int) $bf['more_jobs'] ?> earlier</li><?php endif; ?></ul><?php endif; ?>
+      <h3>Fit</h3><ul><?php foreach ($bf['fit'] as $f): ?><li><?= e($f) ?></li><?php endforeach; ?></ul>
+      <?php if ($bf['check']): ?><h3>To check on the call</h3><ul class="brief-check"><?php foreach ($bf['check'] as $f): ?><li><?= e($f) ?></li><?php endforeach; ?></ul><?php endif; ?>
     </div>
 
     <?php if (!$report['roles'] && !empty($report['field_note'])): ?>

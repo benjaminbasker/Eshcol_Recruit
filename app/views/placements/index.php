@@ -4,7 +4,7 @@ $rs = fn ($v) => '₹' . number_format((float) $v, 0, '.', ',');
 $tone = ['to_invoice' => 'flag', 'overdue' => 'bad', 'paid' => 'yes', 'invoiced' => 'sand', 'none' => ''];
 $box = function (string $label, array $t) use ($rs) { ?>
   <div class="card" style="flex:1;min-width:260px">
-    <h3 style="margin-top:0"><?= e($label) ?></h3>
+    <h2 style="margin-top:0"><?= e($label) ?></h2>
     <p style="margin:0 0 4px"><b><?= (int) $t['placed'] ?></b> joined · fees <b><?= $rs($t['fees']) ?></b></p>
     <p class="small" style="margin:0">Invoiced <?= $rs($t['invoiced']) ?> · received <b><?= $rs($t['received']) ?></b> · outstanding <b><?= $rs($t['outstanding']) ?></b></p>
   </div>

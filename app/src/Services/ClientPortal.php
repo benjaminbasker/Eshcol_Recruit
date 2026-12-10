@@ -278,8 +278,43 @@ final class ClientPortal
             $r['sent'] = count($cands);
             $r['undecided'] = count(array_filter($cands, fn ($c) => !$c['decision'] && $c['state'][0] === 'review'));
             $r['interviews'] = count(array_filter($cands, fn ($c) => $c['interview'] && $c['interview']['status'] === 'booked'));
+            $r['status_line'] = $this->statusLine($r, $cands);
         }
         return $rows;
+    }
+
+    /**
+     * Where a position stands, in one line for the client (10 Dec 2026, plan 8.2): what is waiting for them first,
+     * then the next interview, then what we are doing.
+     */
+    public function statusLine(array $r, array $cands): string
+    {
+        if ($r['status'] === 'draft') {
+            return 'Requested on ' . nice_date($r['requested_at']) . '. We are checking the details and will start the search shortly.';
+        }
+        if ($r['status'] === 'filled') {
+            return 'Filled' . ($r['closed_at'] ? ' on ' . nice_date($r['closed_at']) : '') . '. Thank you.';
+        }
+        if ($r['status'] === 'on_hold') {
+            return 'On hold. We have paused the search; tell us when to start again.';
+        }
+        if ($r['undecided']) {
+            return $r['undecided'] . ' candidate' . ($r['undecided'] === 1 ? ' is' : 's are') . ' waiting for your decision.';
+        }
+        $next = null;
+        foreach ($cands as $c) {
+            $iv = $c['interview'] ?? null;
+            if ($iv && $iv['status'] === 'booked' && $iv['starts_at'] && $iv['starts_at'] >= date('Y-m-d H:i:s') && ($next === null || $iv['starts_at'] < $next)) {
+                $next = (string) $iv['starts_at'];
+            }
+        }
+        if ($next) {
+            return 'Next interview on ' . date('D j M, g:i a', strtotime($next)) . '.';
+        }
+        $last = max(array_map(fn ($c) => (string) ($c['sent_at'] ?? ''), $cands) ?: ['']);
+        return $cands
+            ? 'We are searching for more candidates. Last sent to you on ' . nice_date($last) . '.'
+            : 'We are searching. Candidates appear here as soon as we send them.';
     }
 
     /** One of the client's positions, or null (another client's, a pool, or a draft they did not ask for). */

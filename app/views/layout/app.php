@@ -47,18 +47,34 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
       <div class="label">Work</div>
       <a href="/upload"<?= $on('/upload') ?>><?= icon('upload') ?>Upload CVs</a>
       <?php if (!$isContractor): ?>
-      <a href="/calendar"<?= $on('/calendar') ?>><?= icon('calendar') ?>Calendar</a>
       <a href="/details-requests"<?= $on('/details-requests') ?>><?= icon('check') ?>Responses</a>
       <a href="/whatsapp"<?= $on('/whatsapp') ?>><?= icon('chat') ?>WhatsApp<?= $unreadWa ? '<span class="count" title="Candidates with new WhatsApp messages">' . $unreadWa . '</span>' : '' ?></a>
       <a href="/messages"<?= $on('/messages') ?>><?= icon('inbox') ?>Email inbox<?= $unreadMsgs ? '<span class="count" title="Candidates with new email replies">' . $unreadMsgs . '</span>' : '' ?></a>
-      <a href="/emails"<?= $on('/emails') ?>><?= icon('mail') ?>Emails sent<?= $heldMail ? '<span class="count" title="Held for you to check">' . $heldMail . '</span>' : '' ?></a>
       <?php endif; ?>
-      <?php if ($isOwner): ?>
-        <a href="/placements"<?= $on('/placements') ?>><?= icon('check') ?>Placements</a>
-        <a href="/outreach"<?= $on('/outreach') ?>><?= icon('mail') ?>Emails to colleges</a>
-        <?php if ($isOwner): $joinWait = (int) $db->col("SELECT COUNT(*) FROM joinings WHERE status = 'ready'"); ?><a href="/joinings"<?= $on('/joinings') ?>><?= icon('users') ?>Joinings<?= $joinWait ? ' <span class="count">' . $joinWait . '</span>' : '' ?></a><?php endif; ?>
-        <a href="/reports"<?= $on('/reports') ?>><?= icon('list') ?>Reports</a>
-        <a href="/settings"<?= $on('/settings') ?>><?= icon('sliders') ?>Settings</a>
+      <?php
+      // Less-used pages under "More" (10 Dec 2026, plan 8.1). One with something waiting, or the page you are on,
+      // stays in the main list.
+      $more = [];
+      if (!$isContractor) {
+          $more[] = ['/calendar', 'calendar', 'Calendar', 0, ''];
+          $more[] = ['/emails', 'mail', 'Emails sent', $heldMail, 'Held for you to check'];
+      }
+      if ($isOwner) {
+          $more[] = ['/placements', 'check', 'Placements', 0, ''];
+          $more[] = ['/outreach', 'mail', 'Emails to colleges', 0, ''];
+          $more[] = ['/joinings', 'users', 'Joinings', (int) $db->col("SELECT COUNT(*) FROM joinings WHERE status = 'ready'"), 'Ready to send to HRMS'];
+          $more[] = ['/reports', 'list', 'Reports', 0, ''];
+      }
+      $navLink = fn (array $m) => '<a href="' . $m[0] . '"' . $on($m[0]) . '>' . icon($m[1]) . e($m[2]) . ($m[3] ? '<span class="count" title="' . e($m[4]) . '">' . (int) $m[3] . '</span>' : '') . '</a>';
+      $shown = array_filter($more, fn ($m) => $m[3] > 0 || $isOn($m[0]));
+      $tucked = array_filter($more, fn ($m) => !($m[3] > 0 || $isOn($m[0])));
+      foreach ($shown as $m) { echo $navLink($m); }
+      ?>
+      <?php if ($isOwner): ?><a href="/settings"<?= $on('/settings') ?>><?= icon('sliders') ?>Settings</a><?php endif; ?>
+      <?php if ($tucked): ?>
+      <details class="nav-more"><summary><?= icon('chev-down') ?>More</summary>
+        <?php foreach ($tucked as $m) { echo $navLink($m); } ?>
+      </details>
       <?php endif; ?>
       <?php if (!$isContractor): ?><a href="/go/hrms"><?= icon('external') ?>Eshcol HRMS</a><?php endif; ?>
     </nav>
@@ -103,7 +119,7 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
 </div>
 <div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Search">
   <div class="cmdk-box">
-    <div class="cmdk-input"><?= icon('search') ?><input type="text" id="cmdk-q" placeholder="Type a name, skill, role, client, or EG-10042" autocomplete="off" aria-controls="cmdk-results"></div>
+    <div class="cmdk-input"><?= icon('search') ?><input type="text" id="cmdk-q" aria-label="Search candidates, roles and clients" placeholder="Type a name, skill, role, client, or EG-10042" autocomplete="off" aria-controls="cmdk-results"></div>
     <div class="cmdk-results" id="cmdk-results" role="listbox"></div>
     <div class="cmdk-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
   </div>

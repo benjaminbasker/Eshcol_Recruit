@@ -68,7 +68,7 @@ echo "Switch\n";
 $check('on for every client position, with no switch', DatabaseSweep::on($app, $on) && DatabaseSweep::on($app, $off));
 
 echo "\nThe morning run\n";
-$line = (new DatabaseSweep($app))->runDaily($uid); echo "  line: $line
+$line = (new DatabaseSweep($app))->runDaily($uid, [$on, $off]); echo "  line: $line
 ";
 $onRole = fn (int $c, int $r) => (bool) $db->col('SELECT 1 FROM applications WHERE candidate_id = ? AND role_id = ?', [$c, $r]);
 $check('the assembly / warehouse person is added to the position with the sweep on', $onRole($fits, $on));
@@ -80,7 +80,7 @@ $last = DatabaseSweep::last($app, $on);
 $check('last run remembered with the names', $last && in_array('Ravi Sweep', $last['added'], true));
 $check('the job line says how many', str_contains($line, '1 added'));
 $check('nobody emailed', (int) $db->col('SELECT COUNT(*) FROM email_queue WHERE id > ? AND candidate_id IN (?, ?) AND subject NOT LIKE ?', [$maxEmail, $fits, $other, '%received%']) === 0);
-(new DatabaseSweep($app))->runDaily($uid);
+(new DatabaseSweep($app))->runDaily($uid, [$on, $off]);
 $check('the next morning adds nobody twice', (int) $db->col('SELECT COUNT(*) FROM applications WHERE candidate_id = ? AND role_id = ?', [$fits, $on]) === 1 && DatabaseSweep::last($app, $on)['added'] === []);
 $db->run("UPDATE roles SET status = 'on_hold' WHERE id IN (?, ?)", [$on, $off]);
-$check('a position on hold is skipped', !str_contains((new DatabaseSweep($app))->runDaily($uid), "Zz Plant Trainee $tag"));
+$check('a position on hold is skipped', !str_contains((new DatabaseSweep($app))->runDaily($uid, [$on, $off]), "Zz Plant Trainee $tag"));

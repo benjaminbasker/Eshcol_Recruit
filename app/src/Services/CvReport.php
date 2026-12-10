@@ -416,7 +416,7 @@ final class CvReport
         $place = Commute::place($c['locality'] ?? null, $c['location'] ?? null);
         $who = ($c['current_title'] ? $c['current_title'] . ($c['current_company'] ? ' at ' . $c['current_company'] : '') : 'Current position not stated')
             . ($place ? ', ' . $place : '')
-            . ($b && !empty($b['commute']['km']) && !empty($b['office']) ? ' (about ' . (int) round((float) $b['commute']['km']) . ' km from the office at ' . $b['office'] . ')' : '')
+            . ($b && !empty($b['commute']['km']) && !empty($b['office']) ? ' (about ' . (int) round((float) $b['commute']['km']) . ' km in a straight line from the office at ' . $b['office'] . ')' : '')
             . '.' . ($quals !== '' ? ' ' . $quals . '.' : '');
         $jobs = array_values(array_filter($history, fn ($h) => !$h['education'] && !$h['break']));
         $expSaid = fn (array $r): bool => trim((string) $r['experience']) !== '' && !str_contains((string) $r['experience'], 'not set');

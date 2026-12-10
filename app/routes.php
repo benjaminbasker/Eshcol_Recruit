@@ -349,6 +349,7 @@ $router->post('/candidates/views', [CandidateController::class, 'saveView']);
 $router->post('/candidates/views/{id}/delete', [CandidateController::class, 'deleteView']);
 $router->get('/applications/{id}/why', [CandidateController::class, 'why']); // "Why this score", loaded when opened (B12)
 $router->get('/reports', [\Eshcol\Ats\Controllers\ReportController::class, 'index']); // B10, owner only
+$router->get('/reports/audit.csv', [\Eshcol\Ats\Controllers\ReportController::class, 'auditCsv']); // plan 8.3, owner only
 
 // The interview calendar (17 Nov 2026).
 $router->get('/calendar', [\Eshcol\Ats\Controllers\CalendarController::class, 'index']);

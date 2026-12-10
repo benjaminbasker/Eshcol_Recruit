@@ -32,9 +32,8 @@ $first = greeting_name(null, (string) $me['name']);
       <span class="badge <?= e($r['status']) ?>"><?= e($labels[$r['status']] ?? $r['status']) ?></span>
     </div>
     <p class="small muted" style="margin:0 0 12px"><?= e(implode(' · ', array_filter([$r['code'], $r['location'], WORK_MODES[$r['work_mode'] ?? ''] ?? null, (int) $r['positions'] > 1 ? (int) $r['positions'] . ' positions' : null]))) ?></p>
-    <?php if ($isDraft): ?>
-      <p class="small" style="margin:0">Requested on <?= e(nice_date($r['requested_at'])) ?>. We are checking the details and will start the search shortly.</p>
-    <?php else: ?>
+    <p class="portal-status" style="margin:0 0 12px"><b><?= e($r['status_line']) ?></b></p>
+    <?php if (!$isDraft): ?>
       <p style="margin:0 0 14px">
         <span class="chip"><?= (int) $r['sent'] ?> candidate<?= (int) $r['sent'] === 1 ? '' : 's' ?> sent</span>
         <?php if ($r['undecided']): ?><span class="chip flag"><?= (int) $r['undecided'] ?> waiting for your decision</span><?php endif; ?>

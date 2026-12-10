@@ -158,7 +158,7 @@ $check('a Word CV becomes cover + CV, with our reference line on its pages', str
 $svc->storeBranded((int) $item['id'], $built);
 $check('once ready, it sends', $svc->send($cid, $uid) === null);
 // 16 Nov 2026: the client sees how far each candidate lives from their office.
-$check('distance for the client: "About 7 km from your Balewadi office"', Shortlists::distanceLine(['level' => 'moderate', 'km' => 7], 'Balewadi') === 'About 7 km from your Balewadi office');
+$check('distance for the client: "About 7 km from your Balewadi office"', Shortlists::distanceLine(['level' => 'moderate', 'km' => 7], 'Balewadi') === 'About 7 km in a straight line from your Balewadi office');
 $check('…"Under 2 km" when very close, and words when no km is known', Shortlists::distanceLine(['level' => 'near', 'km' => 1], 'Balewadi') === 'Under 2 km from your Balewadi office'
     && Shortlists::distanceLine(['level' => 'far'], 'Balewadi') === 'Far from your Balewadi office');
 $check('…nothing when it can\'t be said (another city, no locality, no office)', Shortlists::distanceLine(['level' => 'other_city', 'label' => 'Lives in Mumbai'], 'Balewadi') === null

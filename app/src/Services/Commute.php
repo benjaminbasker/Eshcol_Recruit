@@ -138,7 +138,7 @@ final class Commute
     /** "about 8 km", or "under 2 km". Pure. */
     public static function kmLabel(int $km): string
     {
-        return $km < 2 ? 'under 2 km' : "about $km km";
+        return $km < 2 ? 'under 2 km' : "about $km km in a straight line"; // "in a straight line" (10 Dec 2026, plan 8.4): not by road
     }
 
     /** @var array<string, array{lat: float, lng: float}>|null */

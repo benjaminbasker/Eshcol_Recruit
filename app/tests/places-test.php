@@ -113,7 +113,7 @@ $check('…and the !3d…!4d form and ?q=lat,lng', Commute::pointFromMapsUrl('ht
     && Commute::pointFromMapsUrl('https://www.google.com/maps/place/x/data=!3d18.5746!4d73.7725') === ['lat' => 18.5746, 'lng' => 73.7725]);
 $check('a short link without coordinates gives none', Commute::pointFromMapsUrl('https://maps.app.goo.gl/AbCdEf') === null && Commute::pointFromMapsUrl(null) === null);
 $check('straight-line km: Balewadi office to Pune railway station is about 11 km', abs(Commute::km(['lat' => 18.574688, 'lng' => 73.7725158], ['lat' => 18.5289, 'lng' => 73.8744]) - 11.8) < 1.0);
-$check('labels: "about 8 km", "under 2 km"', Commute::kmLabel(8) === 'about 8 km' && Commute::kmLabel(1) === 'under 2 km');
+$check('labels: "about 8 km", "under 2 km"', Commute::kmLabel(8) === 'about 8 km in a straight line' && Commute::kmLabel(1) === 'under 2 km');
 $kmOffice = $cm->localityIn('Office 301, Archway, Sopan Baug, Balewadi High Street, Balewadi, Pune 411045', 'https://www.google.com/maps/place/x/@18.574688,73.7725158,17z');
 $gk = $cm->between('Gokhalenagar', 'Pune', $kmOffice);
 $check('Gokhalenagar to the Balewadi office: Moderate, with about 5 to 9 km (after update 056)', ($gk['level'] ?? '') === 'moderate' && isset($gk['km']) && $gk['km'] >= 5 && $gk['km'] <= 9
@@ -156,7 +156,7 @@ $offD = $cmD->localityIn('Office 301, Archway, Sopan Baug, Balewadi High Street,
 $sat = $cmD->between(null, 'Satara', $offD);
 $check('Satara: another town, with the distance to the Balewadi office (about 100 km)', ($sat['level'] ?? '') === 'other_city' && ($sat['km'] ?? 0) >= 90 && ($sat['km'] ?? 0) <= 115
     && str_starts_with($sat['label'], 'Lives in Satara · about'));
-$check('...and the client sees it: "About N km from your Balewadi office"', str_ends_with((string) \Eshcol\Ats\Services\Shortlists::distanceLine($sat, 'Balewadi'), 'km from your Balewadi office'));
+$check('...and the client sees it: "About N km from your Balewadi office"', str_ends_with((string) \Eshcol\Ats\Services\Shortlists::distanceLine($sat, 'Balewadi'), 'km in a straight line from your Balewadi office'));
 $check('Karnataka too: Belgaum, Hubli, Gulbarga, Shimoga, Coorg are known towns with points', $skD->canonical('belgaum', 'location') === 'Belagavi' && $skD->canonical('gulbarga', 'location') === 'Kalaburagi'
     && \Eshcol\Ats\Services\Commute::pointOf($skD->canonical('hubli', 'location')) !== null && \Eshcol\Ats\Services\Commute::pointOf($skD->canonical('coorg', 'location')) !== null
     && \Eshcol\Ats\Services\Commute::pointOf($skD->canonical('shimoga', 'location')) !== null);

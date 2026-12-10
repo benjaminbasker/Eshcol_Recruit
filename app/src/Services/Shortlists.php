@@ -111,7 +111,7 @@ final class Shortlists
         }
         $where = "your $officeLocality office";
         if (isset($how['km'])) {
-            return ($how['km'] < 2 ? 'Under 2 km' : 'About ' . $how['km'] . ' km') . " from $where";
+            return ($how['km'] < 2 ? 'Under 2 km' : 'About ' . $how['km'] . ' km in a straight line') . " from $where";
         }
         return match ($how['level']) {
             'near' => "Near $where",

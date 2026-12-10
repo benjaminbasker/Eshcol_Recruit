@@ -98,11 +98,13 @@ final class DatabaseSweep
     }
 
     /** The morning run: every open position with the sweep on. Returns a line for Scheduled jobs. */
-    public function runDaily(int $userId): string
+    /** $onlyRoles: just these positions (the test suite, so it never touches anything else; 10 Dec 2026). */
+    public function runDaily(int $userId, ?array $onlyRoles = null): string
     {
         $db = $this->app->db;
         $out = [];
-        foreach ($db->all("SELECT r.* FROM roles r WHERE r.status = 'open' AND r.is_pool = 0 ORDER BY r.id") as $role) {
+        $only = $onlyRoles === null ? '' : ' AND r.id IN (' . (implode(',', array_map('intval', $onlyRoles)) ?: '0') . ')';
+        foreach ($db->all("SELECT r.* FROM roles r WHERE r.status = 'open' AND r.is_pool = 0$only ORDER BY r.id") as $role) {
             $added = $this->addRelevant($role, $userId, 'Added from your database automatically');
             if ($added && FitAssessor::enabled($this->app)) {
                 (new FitAssessor($this->app))->queueRole((int) $role['id']);

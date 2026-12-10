@@ -26,4 +26,41 @@ final class ReportController extends Controller
             'autoReview' => (new \Eshcol\Ats\Services\AutoReview($this->app))->recent($from, $to), 'reversals' => (new \Eshcol\Ats\Services\AutoReview($this->app))->reversals($from, $to),
             'salaryRejections' => (new \Eshcol\Ats\Services\AutoReview($this->app))->salaryRejections()]);
     }
+
+    /**
+     * The audit trail for a date range as a spreadsheet (10 Dec 2026, plan 8.3): who did what and when, for a client's
+     * or an auditor's question. Read in pages, so a long range does not hold the whole log in memory.
+     */
+    public function auditCsv(): never
+    {
+        if ((Auth::user()['role'] ?? '') !== 'owner') {
+            Http::abort(403, 'The audit trail is for the owner only.');
+        }
+        $d = fn (string $k, string $def) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET[$k] ?? '')) && strtotime((string) $_GET[$k]) ? (string) $_GET[$k] : $def;
+        $from = $d('from', date('Y-m-01'));
+        $to = $d('to', date('Y-m-d'));
+        if ($to < $from) {
+            [$from, $to] = [$to, $from];
+        }
+        \Eshcol\Ats\Audit::log('audit_downloaded', 'setting', null, ['from' => $from, 'to' => $to]);
+        @set_time_limit(300);
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="eshcol-recruit-audit-' . $from . '-to-' . $to . '.csv"');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "﻿"); // so Excel reads the rupee sign and names correctly
+        fputcsv($out, ['When', 'Who', 'What', 'On', 'Record', 'Details', 'IP address'], ',', '"', '');
+        $users = array_column($this->db->all('SELECT id, name FROM users'), 'name', 'id');
+        $last = 0;
+        do {
+            $rows = $this->db->all('SELECT * FROM audit_log WHERE created_at >= ? AND created_at < ? + INTERVAL 1 DAY AND id > ? ORDER BY id LIMIT 2000', [$from, $to, $last]);
+            foreach ($rows as $r) {
+                $last = (int) $r['id'];
+                fputcsv($out, [$r['created_at'], $r['user_id'] ? ($users[$r['user_id']] ?? 'User ' . $r['user_id']) : 'Recruit (automatic)', str_replace('_', ' ', (string) $r['action']),
+                    (string) $r['entity_type'], (string) ($r['entity_id'] ?? ''), (string) ($r['detail'] ?? ''), (string) ($r['ip'] ?? '')], ',', '"', '');
+            }
+            flush();
+        } while (count($rows) === 2000);
+        fclose($out);
+        exit;
+    }
 }

@@ -71,6 +71,8 @@ final class SettingsController extends Controller
             'due' => $need('retention') ? (new Retention($this->app))->due(200) : [],
             'pending' => $pendingNow,
             'cron' => $this->app->setting('cron_heartbeat'),
+            // Stage 6 (10 Dec 2026): which zip is installed, and files on the server that are not in it.
+            'build' => $need('system') ? (function () { $b = \Eshcol\Ats\Services\BuildInfo::forApp(); return ['info' => $b->info(), 'leftovers' => $b->leftovers()]; })() : null,
             // 14 Nov 2026: scheduled jobs (B8), bounces (B1) and consent (B2), once update 037 is applied.
             'jobs' => $pendingNow || !$need('system') ? null : ['tasks' => (new \Eshcol\Ats\Services\JobsHealth($this->app))->tasks(), 'queues' => (new \Eshcol\Ats\Services\JobsHealth($this->app))->queues()],
             'emailHealth' => $pendingNow || !$need('email-delivery') ? null : (new \Eshcol\Ats\Services\EmailHealth($this->app))->summary() + ['url' => (new \Eshcol\Ats\Services\EmailHealth($this->app))->webhookUrl()],
@@ -341,6 +343,7 @@ final class SettingsController extends Controller
         // off-site, so an update can always be undone. If the copy fails, nothing is applied unless you say so.
         $copy = '';
         if ((new Migrator($this->app))->pending() && empty($_POST['without_copy'])) {
+            @set_time_limit(600); // a big copy on a slow day (10 Dec 2026)
             try {
                 $copy = basename((new \Eshcol\Ats\Services\Backup($this->app))->runDatabase());
             } catch (\Throwable $e) {

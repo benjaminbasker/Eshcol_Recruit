@@ -160,3 +160,14 @@ if ($salRej): ?>
     </table></div>
   <?php endif; ?>
 </div>
+
+<?php // The audit trail as a spreadsheet, for a date range (10 Dec 2026, plan 8.3). ?>
+<div class="card" id="audit-trail">
+  <h2>Audit trail</h2>
+  <p class="small muted" style="margin:0 0 8px">Every action in Recruit, by you or done automatically, with the time. Download a period as a spreadsheet when a client or an auditor asks.</p>
+  <form method="get" action="/reports/audit.csv" class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap">
+    <div class="field" style="margin:0"><label for="au-from">From</label><input class="fi" type="date" id="au-from" name="from" value="<?= e(date('Y-m-01')) ?>" required></div>
+    <div class="field" style="margin:0"><label for="au-to">To</label><input class="fi" type="date" id="au-to" name="to" value="<?= e(date('Y-m-d')) ?>" required></div>
+    <button class="btn" type="submit"><?= icon('download') ?>Download</button>
+  </form>
+</div>

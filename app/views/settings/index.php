@@ -1,4 +1,5 @@
 <?php /** One settings area at a time (6 Dec 2026): $section is the area this address opens; the sidebar is in the layout. */ $show = fn (string $a) => $section === $a; ?>
+<h1 class="visually-hidden">Settings</h1>
 
 <?php if ($newPassword): ?>
   <div class="card sand">
@@ -125,6 +126,14 @@
     <h2>System</h2>
     <p class="small"><b>App updates:</b> <?= $pending ? count($pending) . ' waiting (' . e(implode(', ', $pending)) . ')' : 'up to date' ?></p>
     <?php if ($pending): ?><form method="post" action="/settings/migrate"><?= csrf() ?><button class="btn small" type="submit">Apply updates</button> <span class="small muted">a copy of the database is saved first</span><?php if (!empty($_SESSION['offer_without_copy'])): ?> <button class="btn ghost small" type="submit" name="without_copy" value="1" data-confirm-click="Apply the updates without a fresh copy of the database? Only if the nightly backup is recent.">Apply without a copy</button><?php endif; ?></form><?php endif; ?>
+    <?php $bi = $build['info'] ?? null; $lo = $build['leftovers'] ?? null; ?>
+    <p class="small"><b>Installed version:</b> <?= $bi ? e($bi['zip'] ?? '') . ', built ' . e(nice_date(substr((string) ($bi['built'] ?? ''), 0, 19), true))
+        . (isset($bi['tests']['suites']) ? ', after all ' . (int) $bi['tests']['suites'] . ' test suites passed' : '') : 'not known (installed before 10 Dec 2026)' ?></p>
+    <?php if ($lo): ?>
+      <details id="leftovers" style="margin:-4px 0 12px"><summary class="small"><b><?= count($lo) >= 50 ? '50 or more' : count($lo) ?> file<?= count($lo) === 1 ? '' : 's' ?> on the server not in this version</b> <span class="muted">(left from older versions; safe to delete in cPanel File Manager)</span></summary>
+        <ul class="small" style="margin:6px 0 0 18px"><?php foreach ($lo as $f): ?><li><code>eshcol-ats/<?= e($f) ?></code></li><?php endforeach; ?></ul>
+      </details>
+    <?php endif; ?>
     <p class="small"><b>Scheduled jobs:</b> <?= $cron ? 'last ran ' . e(nice_date($cron, true)) : '<span style="color:var(--red)">have never run. Set up the cron job (see the deployment guide).</span>' ?></p>
     <?php if (!empty($jobs)): $bad = array_filter($jobs['tasks'], fn ($t) => $t['failing'] >= 1); ?>
       <details id="jobs"<?= $bad ? ' open' : '' ?> style="margin:-4px 0 12px"><summary class="small"><b>Each job, and what is waiting</b><?= $bad ? ' <span class="chip no">' . count($bad) . ' failing</span>' : ' <span class="chip yes">all running</span>' ?></summary>
