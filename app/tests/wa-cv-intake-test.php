@@ -26,7 +26,7 @@ $check = function (string $what, bool $cond) use (&$ok, &$bad): void {
     $cond ? $ok++ : $bad++;
     echo ($cond ? '  ok   ' : '  FAIL ') . "$what\n";
 };
-$tag = bin2hex(random_bytes(3));
+$tag = strtr(bin2hex(random_bytes(3)), '0123456789', 'ghijklmnop'); // letters only: a tag of mostly digits could be read as part of a number, not the name
 $was = ['wa_cv_since' => $db->col("SELECT v FROM settings WHERE k = 'wa_cv_since'")];
 $start = (int) $db->col('SELECT COALESCE(MAX(id), 0) FROM whatsapp_inbox');
 $made = [];

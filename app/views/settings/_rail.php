@@ -8,6 +8,7 @@ $groups = [
     'Recruitment' => [
         ['/settings/stages', 'Pipeline stages', 'stages steps order success fail'],
         ['/settings/routing', 'CV routing and talent pools', 'route routing allowance experience pools sort'],
+        ['/settings/road', 'Road distances', 'road distance km travel time google maps routes commute'],
         ['/settings/categories', 'Categories', 'field seniority category test filing'],
         ['/settings/dictionary', 'Skills dictionary', 'skills words dictionary job titles software qualifications places'],
         ['/settings/new-words', 'New words from CVs', 'new words suggestions dictionary'],

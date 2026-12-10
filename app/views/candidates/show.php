@@ -123,14 +123,20 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
     $hdrCm = new \Eshcol\Ats\Services\Commute(new \Eshcol\Ats\Services\Skills($hdrApp->db));
     $kmLines = [];
     // How far from each client office they're put forward for (16 Nov 2026): the area guide and, where both map points are known, km.
-    foreach ($hdrApp->db->all("SELECT DISTINCT cl.id, cl.name, cl.interview_address, cl.maps_url FROM applications a JOIN roles r ON r.id = a.role_id JOIN clients cl ON cl.id = r.client_id
-            WHERE a.candidate_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold') AND cl.interview_address IS NOT NULL AND cl.interview_address <> ''", [(int) $c['id']]) as $hdrCl) {
+    // Open or on-hold positions first; with none (10 Dec 2026: someone who joined, so the position is filled), the office of
+    // their latest position, so the card still shows the distance the checklist uses.
+    $hdrClients = $hdrApp->db->all("SELECT cl.id, cl.name, cl.interview_address, cl.maps_url, MAX(r.status IN ('open','on_hold')) AS live, MAX(a.id) AS last_app
+            FROM applications a JOIN roles r ON r.id = a.role_id JOIN clients cl ON cl.id = r.client_id
+            WHERE a.candidate_id = ? AND r.is_pool = 0 AND cl.interview_address IS NOT NULL AND cl.interview_address <> ''
+            GROUP BY cl.id, cl.name, cl.interview_address, cl.maps_url ORDER BY live DESC, last_app DESC", [(int) $c['id']]);
+    $hdrClients = array_filter($hdrClients, fn ($x) => (int) $x['live'] === 1) ?: array_slice($hdrClients, 0, 1);
+    foreach ($hdrClients as $hdrCl) {
         $hdrOff = $hdrCm->localityIn((string) $hdrCl['interview_address'], $hdrCl['maps_url']);
         $hdrCom = $hdrOff ? $hdrCm->between($c['locality'] ?? null, $c['location'] ?? null, $hdrOff) : null;
         if (!$hdrCom) { continue; }
         $hdrWord = ['near' => 'Near', 'moderate' => 'Moderate', 'far' => 'Far'][$hdrCom['level']] ?? '';
-        $kmLines[] = '<span class="km-line k-' . e($hdrCom['level']) . '" title="From ' . e(\Eshcol\Ats\Services\Commute::place($c['locality'] ?? null, $c['location'])) . ' to ' . e($hdrCl['name']) . '\'s office at ' . e($hdrOff['locality']) . '. A straight-line guide, not road distance or travel time.">'
-            . e(isset($hdrCom['km']) ? \Eshcol\Ats\Services\Commute::kmLabel($hdrCom['km']) . ' from ' . $hdrOff['locality'] . ($hdrWord !== '' ? " ($hdrWord)" : '') : $hdrCom['label'] . ' (office at ' . $hdrOff['locality'] . ')') . '</span>';
+        $kmLines[] = '<span class="km-line k-' . e($hdrCom['level']) . '" title="From ' . e(\Eshcol\Ats\Services\Commute::place($c['locality'] ?? null, $c['location'])) . ' to ' . e($hdrCl['name']) . '\'s office at ' . e($hdrOff['locality']) . (!empty($hdrCom['road']) ? '. By road (Google), the time for a 9 am weekday start.">' : '. A straight-line guide, not road distance or travel time.">')
+            . e(isset($hdrCom['km']) ? \Eshcol\Ats\Services\Commute::text($hdrCom) . ' from ' . $hdrOff['locality'] . ($hdrWord !== '' ? " ($hdrWord)" : '') : $hdrCom['label'] . ' (office at ' . $hdrOff['locality'] . ')') . '</span>';
     }
     $nd = $c['notice_days']; ?>
   <div class="sum-band">
@@ -257,7 +263,7 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
               <span class="muted">· Experience: <?= e($r['experience']) ?></span>
               <?php if (!str_contains($r['ctc'], 'not set')): ?><span class="<?= $r['ctc_over'] ? 'flagged' : 'muted' ?>">· CTC: <?= e($r['ctc']) ?></span><?php endif; ?>
               <?php if (!str_contains($r['notice'], 'not set')): ?><span class="<?= $r['notice_over'] ? 'flagged' : 'muted' ?>">· Notice: <?= e($r['notice']) ?></span><?php endif; ?>
-              <?php if (!empty($r['commute'])): ?><span class="chip <?= e($r['commute']['tone']) ?>" title="Office: <?= e((string) $r['office']) ?>. A rough guide from the localities, not a travel time."><?= icon('pin', 'sm') ?> <?= e($r['commute']['label']) ?></span><?php endif; ?>
+              <?php if (!empty($r['commute'])): ?><span class="chip <?= e($r['commute']['tone']) ?>" title="Office: <?= e((string) $r['office']) ?>. <?= !empty($r['commute']['road']) ? 'By road (Google), the time for a 9 am weekday start.' : 'A rough guide from the localities, not a travel time.' ?>"><?= icon('pin', 'sm') ?> <?= e($r['commute']['label']) ?></span><?php endif; ?>
             </div>
           </li>
         <?php endforeach; ?>

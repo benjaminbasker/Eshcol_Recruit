@@ -152,13 +152,23 @@ $tasks = [
     'field_inventory' => [fn () => $dueDaily('field_inventory', 1) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\FieldInventory($app))->runDue(2);
     }],
-    // People held for a client's draft position (6 Dec 2026): experienced trainees turned down on the freshers' 269
-    // are put on the draft 270 by its own rules, at 6 am. Nobody is messaged.
+    // Road distances (10 Dec 2026): Google is asked for waiting pairs every 10 minutes, up to the daily limit.
+    'road_distances' => [fn () => $dueEvery('road_distances', 10) && !(new \Eshcol\Ats\Services\Migrator($app))->pending() && \Eshcol\Ats\Services\RoadDistances::enabled($app), function () use ($app, $dueDaily, $mark) {
+        $R = new \Eshcol\Ats\Services\RoadDistances($app);
+        $queued = 0;
+        if ($dueDaily('road_queue', 4)) { // once a day: everyone on open positions joins the waiting list
+            $queued = $R->queueOpenPositions();
+            $mark('road_queue');
+        }
+        return trim($R->run(50) . ($queued ? " ($queued new pairs waiting)" : ''));
+    }],
     // Red list review (plan 2.3, 10 Dec 2026): marks older than 12 months, not permanent, are lifted; logged.
     'red_list_review' => [fn () => $dueDaily('red_list_review', 5) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         $n = (new \Eshcol\Ats\Services\RedList($app))->reviewDue();
         return "$n red list mark(s) reviewed and lifted";
     }],
+    // People held for a client's draft position (6 Dec 2026): experienced trainees turned down on the freshers' 269
+    // are put on the draft 270 by its own rules, at 6 am. Nobody is messaged.
     'draft_holds' => [fn () => $dueDaily('draft_holds', 6) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\FunctionRouting($app))->holdForDrafts();
     }],

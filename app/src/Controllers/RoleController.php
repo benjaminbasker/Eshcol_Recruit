@@ -145,9 +145,9 @@ final class RoleController extends Controller
             foreach ($apps as $i => &$a) {
                 $c = $cands[(int) $a['candidate_id']] ?? [];
                 [$tier, $region] = $fr->tierOf($role, $c);
-                $km = $tier ? $fr->kmToOffice($role, $c) : null;
+                $dist = $tier ? $fr->distanceToOffice($role, $c) : null;
                 $a['tier'] = $tier;
-                $a['tier_label'] = \Eshcol\Ats\Services\Regions::label($tier, $region) . ($km !== null ? ' · ' . \Eshcol\Ats\Services\Commute::kmLabel($km) : '');
+                $a['tier_label'] = \Eshcol\Ats\Services\Regions::label($tier, $region) . ($dist ? ' · ' . \Eshcol\Ats\Services\Commute::text($dist) : '');
                 $a['_i'] = $i;
             }
             unset($a);

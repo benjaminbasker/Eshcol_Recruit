@@ -68,10 +68,34 @@ final class Commute
     }
 
     /** "Near" under 10 km, "Moderate" under 25, else "Far": the guide when there are no zones to go by. Pure. */
-    private static function byKm(int $km, string $to): array
+    private static function byKm(array $d, string $to): array
     {
-        $level = $km < 10 ? 'near' : ($km < 25 ? 'moderate' : 'far');
-        return ['level' => $level, 'label' => ucfirst($level) . ': ' . self::kmLabel($km) . " from $to", 'tone' => ['near' => 'yes', 'moderate' => 'sand', 'far' => 'bad'][$level], 'km' => $km];
+        // The level keeps going by the straight line (the limits were set for it); the figure shown is by road when known.
+        $level = $d['straight'] < 10 ? 'near' : ($d['straight'] < 25 ? 'moderate' : 'far');
+        return ['level' => $level, 'label' => ucfirst($level) . ': ' . self::text($d) . " from $to", 'tone' => ['near' => 'yes', 'moderate' => 'sand', 'far' => 'bad'][$level]] + self::kmPart($d);
+    }
+
+    /**
+     * From one map point to another: by road with the 9 am time when Google has answered for this pair (RoadDistances,
+     * 10 Dec 2026), else the straight line. @return array{km: int, straight: int, road: bool, min: ?int}
+     */
+    public static function distance(array $from, array $to): array
+    {
+        $straight = (int) round(self::km($from, $to));
+        $r = RoadDistances::lookup($from, $to);
+        return $r ? ['km' => $r['km'], 'straight' => $straight, 'road' => true, 'min' => $r['min']] : ['km' => $straight, 'straight' => $straight, 'road' => false, 'min' => null];
+    }
+
+    /** The fields a distance adds to a result: km, and road/min when by road. Pure. */
+    private static function kmPart(array $d): array
+    {
+        return ['km' => $d['km']] + ($d['road'] ? ['road' => true, 'min' => $d['min']] : []);
+    }
+
+    /** "about 21 km by road, about 55 min at 9 am", or the straight-line wording. Pure. */
+    public static function text(array $d): string
+    {
+        return self::kmLabel((int) $d['km'], !empty($d['road']), isset($d['min']) ? (int) $d['min'] : null);
     }
 
     /** After the nightly job adds points (PlacePoints). */
@@ -96,7 +120,7 @@ final class Commute
         // An office known only by its Maps point: the guide goes by km.
         if (($office['city'] ?? null) === null) {
             $candPoint = ($cand ? self::pointOf($cand['locality']) : null) ?? $rawPoint ?? ($city ? self::pointOf($city) : null);
-            return $candPoint && !empty($office['point']) ? self::byKm((int) round(self::km($candPoint, $office['point'])), (string) $office['locality']) : null;
+            return $candPoint && !empty($office['point']) ? self::byKm(self::distance($candPoint, $office['point']), (string) $office['locality']) : null;
         }
         if (!$city) {
             return null;
@@ -106,20 +130,20 @@ final class Commute
             // (their locality, else their town: district headquarters have points since update 069).
             $officePoint = $office['point'] ?? self::pointOf((string) $office['locality']);
             $candPoint = ($cand ? self::pointOf($cand['locality']) : null) ?? self::pointOf($city);
-            $km = $officePoint && $candPoint ? (int) round(self::km($candPoint, $officePoint)) : null;
-            return ['level' => 'other_city', 'label' => "Lives in $city" . ($km !== null ? ' · ' . self::kmLabel($km) : ''), 'tone' => 'bad'] + ($km !== null ? ['km' => $km] : []);
+            $d = $officePoint && $candPoint ? self::distance($candPoint, $officePoint) : null;
+            return ['level' => 'other_city', 'label' => "Lives in $city" . ($d ? ' · ' . self::text($d) : ''), 'tone' => 'bad'] + ($d ? self::kmPart($d) : []);
         }
         if (!$cand) {
             $officePoint = $office['point'] ?? self::pointOf((string) $office['locality']);
             if ($rawPoint && $officePoint) {
-                return self::byKm((int) round(self::km($rawPoint, $officePoint)), (string) $office['locality']);
+                return self::byKm(self::distance($rawPoint, $officePoint), (string) $office['locality']);
             }
             return ['level' => 'same_city', 'label' => "Same city; locality not known", 'tone' => ''];
         }
         $officePoint = $office['point'] ?? self::pointOf((string) $office['locality']);
         $candPoint = self::pointOf($cand['locality']);
-        $km = $officePoint && $candPoint ? (int) round(self::km($candPoint, $officePoint)) : null;
-        $with = fn (array $r): array => $km === null ? $r : ['label' => $r['label'] . ' · ' . self::kmLabel($km), 'km' => $km] + $r;
+        $d = $officePoint && $candPoint ? self::distance($candPoint, $officePoint) : null;
+        $with = fn (array $r): array => $d === null ? $r : ['label' => $r['label'] . ' · ' . self::text($d)] + self::kmPart($d) + $r;
         if ($cand['locality'] === $office['locality']) {
             return $with(['level' => 'near', 'label' => 'Near: same locality', 'tone' => 'yes']);
         }
@@ -136,8 +160,11 @@ final class Commute
     }
 
     /** "about 8 km", or "under 2 km". Pure. */
-    public static function kmLabel(int $km): string
+    public static function kmLabel(int $km, bool $road = false, ?int $min = null): string
     {
+        if ($road) { // by road, with the 9 am weekday travel time (Google, 10 Dec 2026)
+            return ($km < 2 ? 'under 2 km by road' : "about $km km by road") . ($min !== null ? ", about $min min at 9 am" : '');
+        }
         return $km < 2 ? 'under 2 km' : "about $km km in a straight line"; // "in a straight line" (10 Dec 2026, plan 8.4): not by road
     }
 

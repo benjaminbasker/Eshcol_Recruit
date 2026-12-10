@@ -614,6 +614,21 @@ final class FunctionRouting
      */
     public function kmToOffice(array $role, array $cand): ?int
     {
+        // The rules keep the straight line (10 Dec 2026): road distances are shown, not yet used to decide.
+        $p = $this->pointsToOffice($role, $cand);
+        return $p ? (int) round(Commute::km($p[0], $p[1])) : null;
+    }
+
+    /** By road with the 9 am time when known, else the straight line, for the words shown. @return array{km: int, straight: int, road: bool, min: ?int}|null */
+    public function distanceToOffice(array $role, array $cand): ?array
+    {
+        $p = $this->pointsToOffice($role, $cand);
+        return $p ? Commute::distance($p[0], $p[1]) : null;
+    }
+
+    /** The candidate's map point and the office's. @return array{0: array, 1: array}|null */
+    private function pointsToOffice(array $role, array $cand): ?array
+    {
         $skills = $this->skills();
         $commute = new Commute($skills);
         $cl = $this->app->db->one('SELECT c.interview_address, c.maps_url FROM roles r JOIN clients c ON c.id = r.client_id WHERE r.id = ?', [(int) ($role['id'] ?? 0)]);
@@ -641,7 +656,7 @@ final class FunctionRouting
             $areaPoint = null;
         }
         $candPoint = $areaPoint ?? $townPoint;
-        return $officePoint && $candPoint ? (int) round(Commute::km($candPoint, $officePoint)) : null;
+        return $officePoint && $candPoint ? [$candPoint, $officePoint] : null;
     }
 
     /** The position's city and the other places listed on it, as the dictionary names them (lower case). */

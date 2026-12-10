@@ -86,7 +86,8 @@ final class ScreeningChecklist
             return self::line('place', 'Location', self::OK, 'Remote position: anywhere.');
         }
         $km = $fr->kmToOffice($role, $cand);
-        $kmText = $km !== null ? ", about $km km in a straight line from the office" : '';
+        $dist = $km !== null ? $fr->distanceToOffice($role, $cand) : null;
+        $kmText = $dist ? ', ' . Commute::text($dist) . ' from the office' : ''; // by road when known (10 Dec 2026)
         if (Regions::tiersOf($role) !== null) {
             [$tier, $region] = $fr->tierOf($role, $cand);
             if ($tier === null) {
