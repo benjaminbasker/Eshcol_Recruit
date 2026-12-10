@@ -130,6 +130,28 @@ if ($salRej): ?>
   </table></div>
 </div>
 <?php endif; ?>
+<?php // Learning from your thumbs (10 Dec 2026, plan 9.1): last month's most overruled rule, with a suggested change. ?>
+<div class="card" id="rule-lessons">
+  <h2>Last month's lesson</h2>
+  <p class="small muted" style="margin:0 0 8px"><?= e(date('F Y', strtotime($lessonMonth[0]))) ?>: the screening rules you overruled, from decisions of Recruit's you reversed and your thumbs down on checklists. Nothing changes by itself; tell me which suggestion to make.</p>
+  <?php if (empty($lessons)): ?>
+    <p class="small muted" style="margin:0">You overruled no rule last month.</p>
+  <?php else: $top = $lessons[0]; ?>
+    <div class="card sand" style="margin:0 0 10px">
+      <p style="margin:0"><b><?= e($top['label']) ?></b> caused the most changes: <b><?= (int) $top['count'] ?></b> <?= $top['count'] === 1 ? 'person' : 'people' ?>.</p>
+      <p style="margin:6px 0 0"><b>Suggested change:</b> <?= e($top['suggestion']) ?></p>
+    </div>
+    <?php foreach ($lessons as $i => $l): ?>
+      <details<?= $i === 0 ? ' open' : '' ?> style="margin:0 0 8px"><summary><b><?= e($l['label']) ?></b> · <?= (int) $l['count'] ?></summary>
+        <?php if ($i > 0): ?><p class="small" style="margin:6px 0"><b>Suggested change:</b> <?= e($l['suggestion']) ?></p><?php endif; ?>
+        <ul class="small" style="margin:6px 0 0;padding-left:18px"><?php foreach (array_slice($l['people'], 0, 20) as $p): ?>
+          <li><a href="/candidates/<?= (int) $p['candidate_id'] ?>#app-<?= (int) $p['application_id'] ?>"><?= e($p['full_name']) ?></a> · <?= e($p['title']) ?>: <?= e($p['how']) ?><?= $p['note'] !== '' ? ' (' . e(mb_strimwidth((string) $p['note'], 0, 140, '…')) . ')' : '' ?></li>
+        <?php endforeach; ?></ul>
+      </details>
+    <?php endforeach; ?>
+  <?php endif; ?>
+</div>
+
 <?php // Decided by Recruit (5 Dec 2026, audit B1): completed applications approved or turned down by the rules, for a weekly glance. ?>
 <div class="card" id="decided-by-recruit">
   <h2>Decided by Recruit</h2>
