@@ -843,7 +843,8 @@ final class FitAssessor
             } catch (\Anthropic\Core\Exceptions\NotFoundException) {
                 $again += $db->run("UPDATE fit_assessments SET status = 'pending', batch_id = NULL WHERE status = 'batched' AND batch_id = ?", [$bid])->rowCount();
                 continue;
-            } catch (\Anthropic\Core\Exceptions\APIException) {
+            } catch (\Anthropic\Core\Exceptions\APIException $e) {
+                \Eshcol\Ats\App::logErrorHourly('fit scores: reading a Claude batch', $e);
                 continue; // try again in five minutes
             }
             if ($batch->processingStatus !== 'ended') {
@@ -851,7 +852,8 @@ final class FitAssessor
                 if (strtotime((string) $b['since']) < time() - 30 * 3600) {
                     try {
                         $this->client()->beta->messages->batches->cancel($bid);
-                    } catch (\Anthropic\Core\Exceptions\APIException) {
+                    } catch (\Anthropic\Core\Exceptions\APIException $e) {
+                        \Eshcol\Ats\App::logErrorHourly('fit scores: cancelling an old Claude batch', $e);
                     }
                     $again += $db->run("UPDATE fit_assessments SET status = 'pending', batch_id = NULL WHERE status = 'batched' AND batch_id = ?", [$bid])->rowCount();
                 }
@@ -902,7 +904,8 @@ final class FitAssessor
                         $again++;
                     }
                 }
-            } catch (\Anthropic\Core\Exceptions\APIException) {
+            } catch (\Anthropic\Core\Exceptions\APIException $e) {
+                \Eshcol\Ats\App::logErrorHourly('fit scores: Claude batch results', $e);
                 continue; // the rest next time
             }
             $again += $db->run("UPDATE fit_assessments SET status = 'pending', batch_id = NULL WHERE status = 'batched' AND batch_id = ?", [$bid])->rowCount();

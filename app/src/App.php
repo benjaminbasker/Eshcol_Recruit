@@ -91,6 +91,27 @@ final class App
         }
     }
 
+    /**
+     * The same, at most once an hour for each $where: for steps the scheduled job retries every few minutes (Claude
+     * batches), so a lasting fault such as a wrong key shows in the error log without filling it (11 Dec 2026).
+     */
+    public static function logErrorHourly(string $where, \Throwable $e): void
+    {
+        try {
+            $app = self::$instance;
+            if (!$app) {
+                return;
+            }
+            $mark = $app->storage('logs/once-' . substr(sha1($where), 0, 12) . '.txt');
+            if (is_file($mark) && filemtime($mark) > time() - 3600) {
+                return;
+            }
+            @touch($mark);
+            self::logError("$where; retried every few minutes, logged at most once an hour", $e);
+        } catch (\Throwable) {
+        }
+    }
+
     public function setting(string $key, ?string $default = null): ?string
     {
         $v = $this->db->col('SELECT v FROM settings WHERE k = ?', [$key]);

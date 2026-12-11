@@ -171,6 +171,11 @@ $tasks = [
         $n = (new \Eshcol\Ats\Services\RedList($app))->reviewDue();
         return "$n red list mark(s) reviewed and lifted";
     }],
+    // Plan 2.1 (11 Dec 2026): the close-out email, 3 days after Recruit's rules took someone off and nowhere else
+    // suited them. Hourly, 10 am to 6 pm, so it never arrives at night.
+    'closeouts' => [fn () => $dueEvery('closeouts', 60) && (int) date('G') >= 10 && (int) date('G') < 18 && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\CloseOuts($app))->sendDue();
+    }],
     // People held for a client's draft position (6 Dec 2026): experienced trainees turned down on the freshers' 269
     // are put on the draft 270 by its own rules, at 6 am. Nobody is messaged.
     'draft_holds' => [fn () => $dueDaily('draft_holds', 6) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

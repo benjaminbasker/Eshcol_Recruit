@@ -45,7 +45,10 @@ final class WaChat
             $items[] = ['when' => $q['sent_at'] ?: $q['created_at'], 'dir' => 'out', 'text' => $text !== '' ? $text : '(' . $q['template'] . ')', 'kind' => 'template',
                 'by' => null, 'status' => $q['dlr_status'] ?: $q['status']];
         }
-        usort($items, fn ($a, $b) => strcmp((string) $a['when'], (string) $b['when']));
+        // Times are to the second. Within the same second a template comes first: Recruit's templates open a
+        // conversation, and the replies follow (11 Dec 2026; before, templates were always placed last on a tie).
+        usort($items, fn ($a, $b) => [(string) $a['when'], $a['kind'] === 'template' ? 0 : 1]
+            <=> [(string) $b['when'], $b['kind'] === 'template' ? 0 : 1]);
         return $this->withDid($candidateId, $items);
     }
 

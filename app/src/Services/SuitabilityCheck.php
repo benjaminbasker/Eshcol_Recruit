@@ -338,7 +338,8 @@ TXT;
                 $out[(int) $r['application_id']] = [(string) $r['verdict'], (string) $r['confidence'], (string) $r['reason']];
             }
             return $out;
-        } catch (\PDOException) {
+        } catch (\PDOException $e) {
+            \Eshcol\Ats\App::logError('kind-of-work checks for a position', $e);
             return [];
         }
     }
@@ -355,7 +356,8 @@ TXT;
         }
         try {
             $r = $app->db->one("SELECT verdict, confidence, reason FROM suitability_checks WHERE application_id = ? AND status = 'done'", [$applicationId]);
-        } catch (\PDOException) {
+        } catch (\PDOException $e) {
+            \Eshcol\Ats\App::logError('kind-of-work check for an application', $e);
             return [false, ''];
         }
         return $r && $r['verdict'] === 'no' && $r['confidence'] !== 'low' ? [true, 'different kind of work: ' . $r['reason']] : [false, ''];

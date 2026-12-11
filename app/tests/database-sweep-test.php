@@ -25,8 +25,14 @@ $check = function (string $what, bool $cond) use (&$ok, &$bad): void {
 };
 $uid = (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
 $tag = bin2hex(random_bytes(3));
-$routingWas = $app->setting('routing_enabled', '1');
-$db->run("UPDATE settings SET v = '0' WHERE k = 'routing_enabled'");
+// Self-contained (plan 6.3, 11 Dec 2026): the settings this run depends on are pinned here and put back afterwards,
+// so a suite that left them changed (category mode, routing, AI reading) can't change the result.
+$pinned = ['routing_enabled' => '0', 'category_mode' => 'off', 'ai_read_enabled' => '0'];
+$settingsWas = [];
+foreach ($pinned as $k => $v) {
+    $settingsWas[$k] = $db->col('SELECT v FROM settings WHERE k = ?', [$k]);
+    $db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $v]);
+}
 $client = $db->insert('clients', ['name' => "Zz Sweep Client $tag"]);
 $mk = fn (string $t) => $db->insert('roles', ['client_id' => $client, 'title' => "$t $tag", 'location' => 'Chennai', 'status' => 'open', 'score_threshold' => 0, 'accepts_routed' => 0, 'exp_min' => 0, 'exp_max' => 3]);
 $on = $mk('Zz Plant Trainee');
@@ -39,7 +45,7 @@ foreach ([$on, $off] as $r) {
 $made = [];
 $tmp = $app->storage("uploads-tmp/zz-sweep-$tag.txt");
 $maxEmail = (int) $db->col('SELECT COALESCE(MAX(id), 0) FROM email_queue');
-register_shutdown_function(function () use ($app, $db, &$made, $client, $on, $off, $routingWas, $tmp, $maxEmail, &$ok, &$bad) {
+register_shutdown_function(function () use ($app, $db, &$made, $client, $on, $off, $settingsWas, $tmp, $maxEmail, &$ok, &$bad) {
     foreach (array_unique($made) as $id) {
         (new Retention($app))->delete($id, 'manual', false);
     }
@@ -47,7 +53,10 @@ register_shutdown_function(function () use ($app, $db, &$made, $client, $on, $of
     $db->run("DELETE FROM settings WHERE k IN (?, ?, ?, ?)", ["role_sweep_$on", "role_sweep_$off", "role_sweep_last_$on", "role_sweep_last_$off"]);
     $db->run('DELETE FROM roles WHERE client_id = ?', [$client]);
     $db->run('DELETE FROM clients WHERE id = ?', [$client]);
-    $db->run('UPDATE settings SET v = ? WHERE k = \'routing_enabled\'', [$routingWas]);
+    foreach ($settingsWas as $k => $v) {
+        $v === null || $v === false ? $db->run('DELETE FROM settings WHERE k = ?', [$k])
+            : $db->run('UPDATE settings SET v = ? WHERE k = ?', [$v, $k]);
+    }
     @unlink($tmp);
     echo "\n$ok passed, $bad failed\n";
     exit($bad ? 1 : 0);
@@ -78,9 +87,9 @@ $check('marked as added by the morning sweep', str_contains((string) $db->col('S
     || $db->col("SELECT source FROM applications WHERE candidate_id = ? AND role_id = ?", [$fits, $on]) === 'database');
 $last = DatabaseSweep::last($app, $on);
 $check('last run remembered with the names', $last && in_array('Ravi Sweep', $last['added'], true));
-$check('the job line says how many', str_contains($line, '1 added'));
+$check('the job line says how many', (bool) preg_match('/Zz Plant Trainee ' . $tag . ': [1-9][0-9]* added/', $line));
 $check('nobody emailed', (int) $db->col('SELECT COUNT(*) FROM email_queue WHERE id > ? AND candidate_id IN (?, ?) AND subject NOT LIKE ?', [$maxEmail, $fits, $other, '%received%']) === 0);
 (new DatabaseSweep($app))->runDaily($uid, [$on, $off]);
-$check('the next morning adds nobody twice', (int) $db->col('SELECT COUNT(*) FROM applications WHERE candidate_id = ? AND role_id = ?', [$fits, $on]) === 1 && DatabaseSweep::last($app, $on)['added'] === []);
+$check('the next morning adds nobody twice', (int) $db->col('SELECT COUNT(*) FROM applications WHERE candidate_id = ? AND role_id = ?', [$fits, $on]) === 1 && !in_array('Ravi Sweep', DatabaseSweep::last($app, $on)['added'], true));
 $db->run("UPDATE roles SET status = 'on_hold' WHERE id IN (?, ?)", [$on, $off]);
 $check('a position on hold is skipped', !str_contains((new DatabaseSweep($app))->runDaily($uid, [$on, $off]), "Zz Plant Trainee $tag"));

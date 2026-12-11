@@ -33,7 +33,7 @@ $tag = bin2hex(random_bytes(3));
 
 echo "Reading the form's email\n";
 $monthly = "Job application — Trainee Technicians (Thiruvallur) — Zz Web\n\nName: Zz Web\nEmail: zz@example.test\nRole: Trainee Technicians (Thiruvallur)\n"
-    . "Current CTC: ₹0 a month\nLowest they would accept: ₹18,000 a month\nTime required to join: 15 days\nCan work at the job location: Yes\nLives in: Tambaram, Chennai\n";
+    . "Current CTC: ₹0 a month\nLowest they would accept: ₹18,000 a month\nTime required to join: 15 days\nCan work at the job location: Yes\nLives in: Tambaram, Chennai\nPIN code: 600045\n";
 $p = WebFormAnswers::parse($monthly);
 $check('monthly pay becomes lakhs a year (18,000 a month = 2.16)', ($p['ctc_min_lpa'] ?? null) === 2.16, json_encode($p));
 $check('"0 if not working" is kept as 0', ($p['ctc_current_lpa'] ?? null) === 0.0);
@@ -42,6 +42,7 @@ $yearly = WebFormAnswers::parse("Current CTC\t₹4,50,000 a year\nLowest they wo
 $check('yearly pay, with tabs between label and value (as Outlook gives a table)', ($yearly['ctc_current_lpa'] ?? null) === 4.5 && ($yearly['ctc_min_lpa'] ?? null) === 5.0 && ($yearly['can_work'] ?? '') === 'No');
 $old = WebFormAnswers::parse("Current CTC: ₹600000\nExpected CTC: ₹800000\nTime required to join: 60 days\n");
 $check('a page from before the update (expected CTC, a year) is still read', ($old['ctc_expected_lpa'] ?? null) === 8.0 && ($old['notice_days'] ?? null) === 60 && !isset($old['can_work']));
+$check('the PIN code (11 Dec 2026)', ($p['pin'] ?? '') === '600045' && !isset($yearly['pin']));
 $check('an email without our rows gives nothing', WebFormAnswers::parse('Dear Sir, please find my CV attached.') === []);
 
 echo "\nSaved as their own answers, and not asked again\n";
@@ -56,6 +57,7 @@ try {
     $c = $db->one('SELECT * FROM candidates WHERE id = ?', [$cand]);
     $src = json_decode((string) $c['field_sources'], true) ?: [];
     $check('pay, notice and area are on their record', (float) $c['ctc_min_lpa'] === 2.16 && (int) $c['notice_days'] === 15 && $c['locality'] !== null && $c['location'] === 'Chennai', json_encode($saved));
+    $check('the PIN is on their record, so the details form shows it filled in', $c['pin_code'] === '600045' && ($src['pin_code'] ?? '') === 'candidate');
     $check('…marked as coming from them', ($src['ctc_min_lpa'] ?? '') === 'candidate' && ($src['notice_days'] ?? '') === 'candidate');
     $check('"can work there" is kept for the place', $W->canWorkAt($cand, 'Thiruvallur') === true && $W->canWorkAt($cand, 'Pune') === null);
     $keys = array_column((new Questionnaires($app))->questionsFor([$roleRow], $c), 'key');

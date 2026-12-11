@@ -204,7 +204,8 @@ final class FairCheck
             } catch (\Anthropic\Core\Exceptions\NotFoundException) {
                 $db->update('fair_checks', ['status' => 'pending', 'batch_id' => null, 'updated_at' => date('Y-m-d H:i:s')], $id);
                 continue;
-            } catch (\Anthropic\Core\Exceptions\APIException) {
+            } catch (\Anthropic\Core\Exceptions\APIException $e) {
+                \Eshcol\Ats\App::logErrorHourly('fairness check: reading a Claude batch', $e);
                 continue;
             }
             if ($batch->processingStatus !== 'ended') {
@@ -231,7 +232,8 @@ final class FairCheck
                         $answers[(int) $m[1]][$m[2]] = ['better' => (string) $a['better'], 'reason' => trim((string) ($a['reason'] ?? ''))];
                     }
                 }
-            } catch (\Anthropic\Core\Exceptions\APIException) {
+            } catch (\Anthropic\Core\Exceptions\APIException $e) {
+                \Eshcol\Ats\App::logErrorHourly('fairness check: Claude batch results', $e);
                 continue;
             }
             FitAssessor::addCost($this->app, $cost);

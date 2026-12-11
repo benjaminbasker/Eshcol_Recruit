@@ -53,6 +53,10 @@ final class WebFormAnswers
         if (preg_match('/Lives in\s*:?[ \t]*\n?[ \t]*([^\n]{2,120})/iu', $text, $m) && trim($m[1]) !== '') {
             $out['area'] = trim($m[1]);
         }
+        // The PIN (11 Dec 2026): settles which of two places with the same name they mean.
+        if (preg_match('/PIN code\s*:?\s*([1-9]\d{2}\s?\d{3})\b/iu', $text, $m)) {
+            $out['pin'] = str_replace(' ', '', $m[1]);
+        }
         return $out;
     }
 
@@ -63,7 +67,7 @@ final class WebFormAnswers
     public function apply(int $candidateId, ?int $roleId, array $a): array
     {
         $db = $this->app->db;
-        $c = $db->one('SELECT id, location, field_sources FROM candidates WHERE id = ?', [$candidateId]);
+        $c = $db->one('SELECT id, location, pin_code, field_sources FROM candidates WHERE id = ?', [$candidateId]);
         if (!$c || !$a) {
             return [];
         }
@@ -86,6 +90,10 @@ final class WebFormAnswers
                 $upd['location'] = mb_substr(end($parts), 0, 120);
                 $src['location'] = 'candidate';
             }
+        }
+        if (!empty($a['pin']) && preg_match('/^[1-9]\d{5}$/', (string) $a['pin'])) {
+            $upd['pin_code'] = (string) $a['pin'];
+            $src['pin_code'] = 'candidate';
         }
         if ($upd) {
             $upd['field_sources'] = json_encode($src);

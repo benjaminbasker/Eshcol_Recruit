@@ -33,7 +33,7 @@ final class FutureMoves
      * requirement with $reason. Returns the titles of the positions they were put on.
      * @return list<string>
      */
-    public function takeOff(array $a, string $reason, int $userId, bool $byOwner = true): array
+    public function takeOff(array $a, string $reason, int $userId, bool $byOwner = true, bool $closeOut = true): array
     {
         $to = self::stage($this->app);
         if (!$to) {
@@ -42,6 +42,10 @@ final class FutureMoves
         $moved = $this->elsewhere((int) $a['candidate_id'], (int) $a['role_id'], $reason, $userId);
         $note = mb_substr($reason . ($moved ? '. Put on ' . implode(', ', $moved) . ' instead' : ''), 0, 255);
         (new StageMover($this->app))->move($a, $to, $note, $userId, $byOwner);
+        // Plan 2.1 (11 Dec 2026): not put anywhere else, so a kind close-out email goes in 3 days unless he brings them back.
+        if (!$moved && $closeOut && !empty($a['id']) && Stages::id($this->app, Stages::FUTURE) === $to) {
+            (new CloseOuts($this->app))->plan($a);
+        }
         return $moved;
     }
 
@@ -115,7 +119,7 @@ final class FutureMoves
         $n = 0;
         foreach ($db->all("SELECT a.* FROM applications a JOIN stages s ON s.id = a.stage_id JOIN roles r ON r.id = a.role_id
                 WHERE a.role_id = ? AND r.is_pool = 0 AND s.kind = 'active'" . ($offer ? ' AND s.sort < ' . (int) $offer['sort'] : '') . ' ORDER BY a.id', [$roleId]) as $a) {
-            $this->takeOff($a, self::FILLED_NOTE . ' on ' . date('j M Y'), $userId);
+            $this->takeOff($a, self::FILLED_NOTE . ' on ' . date('j M Y'), $userId, true, false); // no close-out (9 Dec: no message)
             $n++;
         }
         if ($n) {

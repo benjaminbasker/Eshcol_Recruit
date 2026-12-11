@@ -112,12 +112,10 @@ final class Access
             return [];
         }
         $uid = (int) $user['id'];
-        try {
-            return self::$hidden[$uid] ??= array_map('intval', array_column(App::get()->db->all("SELECT id FROM roles WHERE engagement = 'inhouse'
-                AND (hiring_manager_id IS NULL OR hiring_manager_id <> ?) AND id NOT IN (SELECT role_id FROM role_access WHERE user_id = ?)", [$uid, $uid]), 'id'));
-        } catch (\PDOException) {
-            return []; // before update 048
-        }
+        // No safety net (11 Dec 2026, plan 5.5): if this can't be read, the page stops with an error reference rather
+        // than showing a recruiter the in-house positions kept from them. (The net was for before update 048.)
+        return self::$hidden[$uid] ??= array_map('intval', array_column(App::get()->db->all("SELECT id FROM roles WHERE engagement = 'inhouse'
+            AND (hiring_manager_id IS NULL OR hiring_manager_id <> ?) AND id NOT IN (SELECT role_id FROM role_access WHERE user_id = ?)", [$uid, $uid]), 'id'));
     }
 
     /** The position behind a record of this kind (null when it has none, e.g. a candidate). */

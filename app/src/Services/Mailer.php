@@ -19,9 +19,9 @@ use Eshcol\Ats\Secrets;
 final class Mailer
 {
     /** Emails sent to many candidates at once: these carry one-click unsubscribe. */
-    public const BULK = ['cv_request', 'questionnaire', 'ack'];
+    public const BULK = ['cv_request', 'questionnaire', 'ack', 'closeout'];
 
-    public const PRIORITY = ['test' => 1, 'message' => 5, 'interview' => 10, 'questionnaire' => 30, 'ack' => 50, 'rejection' => 90, 'cv_request' => 95, 'outreach' => 60];
+    public const PRIORITY = ['test' => 1, 'message' => 5, 'interview' => 10, 'questionnaire' => 30, 'ack' => 50, 'rejection' => 90, 'closeout' => 90, 'cv_request' => 95, 'outreach' => 60];
 
     /**
      * Emails to clients and colleges go from your own address (Benjamin, 6 Dec 2026: "candidates' email only in
