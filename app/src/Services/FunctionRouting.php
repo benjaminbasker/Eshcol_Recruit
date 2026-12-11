@@ -614,12 +614,11 @@ final class FunctionRouting
      */
     public function kmToOffice(array $role, array $cand): ?int
     {
-        // The rules keep the straight line (10 Dec 2026): road distances are shown, not yet used to decide.
-        $p = $this->pointsToOffice($role, $cand);
-        return $p ? (int) round(Commute::km($p[0], $p[1])) : null;
+        // By road once Google has answered for this pair, else the straight line (Benjamin, 10 Dec 2026: rules on distance).
+        return $this->distanceToOffice($role, $cand)['km'] ?? null;
     }
 
-    /** By road with the 9 am time when known, else the straight line, for the words shown. @return array{km: int, straight: int, road: bool, min: ?int}|null */
+    /** By road when known, else the straight line. @return array{km: int, straight: int, road: bool}|null */
     public function distanceToOffice(array $role, array $cand): ?array
     {
         $p = $this->pointsToOffice($role, $cand);

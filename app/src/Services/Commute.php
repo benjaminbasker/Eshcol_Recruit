@@ -70,32 +70,32 @@ final class Commute
     /** "Near" under 10 km, "Moderate" under 25, else "Far": the guide when there are no zones to go by. Pure. */
     private static function byKm(array $d, string $to): array
     {
-        // The level keeps going by the straight line (the limits were set for it); the figure shown is by road when known.
-        $level = $d['straight'] < 10 ? 'near' : ($d['straight'] < 25 ? 'moderate' : 'far');
+        // By road when Google has answered for this pair, else the straight line (Benjamin, 10 Dec 2026: rules on distance).
+        $level = $d['km'] < 10 ? 'near' : ($d['straight'] < 25 ? 'moderate' : 'far');
         return ['level' => $level, 'label' => ucfirst($level) . ': ' . self::text($d) . " from $to", 'tone' => ['near' => 'yes', 'moderate' => 'sand', 'far' => 'bad'][$level]] + self::kmPart($d);
     }
 
     /**
-     * From one map point to another: by road with the 9 am time when Google has answered for this pair (RoadDistances,
-     * 10 Dec 2026), else the straight line. @return array{km: int, straight: int, road: bool, min: ?int}
+     * From one map point to another: by road when Google has answered for this pair (RoadDistances, 10 Dec 2026), else
+     * the straight line. @return array{km: int, straight: int, road: bool}
      */
     public static function distance(array $from, array $to): array
     {
         $straight = (int) round(self::km($from, $to));
         $r = RoadDistances::lookup($from, $to);
-        return $r ? ['km' => $r['km'], 'straight' => $straight, 'road' => true, 'min' => $r['min']] : ['km' => $straight, 'straight' => $straight, 'road' => false, 'min' => null];
+        return $r ? ['km' => $r['km'], 'straight' => $straight, 'road' => true] : ['km' => $straight, 'straight' => $straight, 'road' => false];
     }
 
-    /** The fields a distance adds to a result: km, and road/min when by road. Pure. */
+    /** The fields a distance adds to a result: km, and road when by road. Pure. */
     private static function kmPart(array $d): array
     {
-        return ['km' => $d['km']] + ($d['road'] ? ['road' => true, 'min' => $d['min']] : []);
+        return ['km' => $d['km']] + ($d['road'] ? ['road' => true] : []);
     }
 
-    /** "about 21 km by road, about 55 min at 9 am", or the straight-line wording. Pure. */
+    /** "about 21 km by road", or the straight-line wording. Pure. */
     public static function text(array $d): string
     {
-        return self::kmLabel((int) $d['km'], !empty($d['road']), isset($d['min']) ? (int) $d['min'] : null);
+        return self::kmLabel((int) $d['km'], !empty($d['road']));
     }
 
     /** After the nightly job adds points (PlacePoints). */
@@ -160,10 +160,10 @@ final class Commute
     }
 
     /** "about 8 km", or "under 2 km". Pure. */
-    public static function kmLabel(int $km, bool $road = false, ?int $min = null): string
+    public static function kmLabel(int $km, bool $road = false): string
     {
-        if ($road) { // by road, with the 9 am weekday travel time (Google, 10 Dec 2026)
-            return ($km < 2 ? 'under 2 km by road' : "about $km km by road") . ($min !== null ? ", about $min min at 9 am" : '');
+        if ($road) { // by road (Google, 10 Dec 2026); no travel time: it depends on bike, bus or metro
+            return $km < 2 ? 'under 2 km by road' : "about $km km by road";
         }
         return $km < 2 ? 'under 2 km' : "about $km km in a straight line"; // "in a straight line" (10 Dec 2026, plan 8.4): not by road
     }

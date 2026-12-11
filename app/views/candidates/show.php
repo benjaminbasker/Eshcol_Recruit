@@ -135,7 +135,7 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
         $hdrCom = $hdrOff ? $hdrCm->between($c['locality'] ?? null, $c['location'] ?? null, $hdrOff) : null;
         if (!$hdrCom) { continue; }
         $hdrWord = ['near' => 'Near', 'moderate' => 'Moderate', 'far' => 'Far'][$hdrCom['level']] ?? '';
-        $kmLines[] = '<span class="km-line k-' . e($hdrCom['level']) . '" title="From ' . e(\Eshcol\Ats\Services\Commute::place($c['locality'] ?? null, $c['location'])) . ' to ' . e($hdrCl['name']) . '\'s office at ' . e($hdrOff['locality']) . (!empty($hdrCom['road']) ? '. By road (Google), the time for a 9 am weekday start.">' : '. A straight-line guide, not road distance or travel time.">')
+        $kmLines[] = '<span class="km-line k-' . e($hdrCom['level']) . '" title="From ' . e(\Eshcol\Ats\Services\Commute::place($c['locality'] ?? null, $c['location'])) . ' to ' . e($hdrCl['name']) . '\'s office at ' . e($hdrOff['locality']) . (!empty($hdrCom['road']) ? '. By road (Google).">' : '. A straight-line guide, not road distance or travel time.">')
             . e(isset($hdrCom['km']) ? \Eshcol\Ats\Services\Commute::text($hdrCom) . ' from ' . $hdrOff['locality'] . ($hdrWord !== '' ? " ($hdrWord)" : '') : $hdrCom['label'] . ' (office at ' . $hdrOff['locality'] . ')') . '</span>';
     }
     $nd = $c['notice_days']; ?>
@@ -263,7 +263,7 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
               <span class="muted">· Experience: <?= e($r['experience']) ?></span>
               <?php if (!str_contains($r['ctc'], 'not set')): ?><span class="<?= $r['ctc_over'] ? 'flagged' : 'muted' ?>">· CTC: <?= e($r['ctc']) ?></span><?php endif; ?>
               <?php if (!str_contains($r['notice'], 'not set')): ?><span class="<?= $r['notice_over'] ? 'flagged' : 'muted' ?>">· Notice: <?= e($r['notice']) ?></span><?php endif; ?>
-              <?php if (!empty($r['commute'])): ?><span class="chip <?= e($r['commute']['tone']) ?>" title="Office: <?= e((string) $r['office']) ?>. <?= !empty($r['commute']['road']) ? 'By road (Google), the time for a 9 am weekday start.' : 'A rough guide from the localities, not a travel time.' ?>"><?= icon('pin', 'sm') ?> <?= e($r['commute']['label']) ?></span><?php endif; ?>
+              <?php if (!empty($r['commute'])): ?><span class="chip <?= e($r['commute']['tone']) ?>" title="Office: <?= e((string) $r['office']) ?>. <?= !empty($r['commute']['road']) ? 'By road (Google).' : 'A rough guide from the localities, not a travel time.' ?>"><?= icon('pin', 'sm') ?> <?= e($r['commute']['label']) ?></span><?php endif; ?>
             </div>
           </li>
         <?php endforeach; ?>

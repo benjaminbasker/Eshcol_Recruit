@@ -1,7 +1,7 @@
 <?php
 /**
  * Road distances (10 Dec 2026): a new pair of map points waits for the scheduled job; Google's answer is kept and then
- * shown as "about N km by road, about M min at 9 am"; failures are kept with Google's reason; the daily limit holds.
+ * shown as "about N km by road" (no travel time) and used by the rules; failures are kept with Google's reason; the daily limit holds.
  * Google is never called: a stand-in answers. LOCAL ONLY. Run: php tests/road-distances-test.php
  */
 declare(strict_types=1);
@@ -39,10 +39,7 @@ $aside = array_map('intval', array_column($db->all("SELECT id FROM road_routes W
 $aside && $db->run("UPDATE road_routes SET status = 'no_route', error = 'zz-aside' WHERE id IN (" . implode(',', $aside) . ')');
 try {
     echo "Pure parts\n";
-    $check('9 am in India is 3:30 am UTC, on the next weekday (Friday evening → Monday)',
-        RD::nextNineAm(strtotime('2026-12-11 18:00:00 Asia/Kolkata')) === '2026-12-14T03:30:00Z', RD::nextNineAm(strtotime('2026-12-11 18:00:00 Asia/Kolkata')));
-    $check('…and from a Wednesday, Thursday', RD::nextNineAm(strtotime('2026-12-09 10:00:00 Asia/Kolkata')) === '2026-12-10T03:30:00Z');
-    $check('by-road wording with the time', Commute::kmLabel(21, true, 55) === 'about 21 km by road, about 55 min at 9 am');
+    $check('by-road wording, no travel time', Commute::kmLabel(21, true) === 'about 21 km by road');
     $check('straight-line wording unchanged', Commute::kmLabel(15) === 'about 15 km in a straight line');
 
     echo "A new pair waits; Google's answer is kept\n";
@@ -60,17 +57,18 @@ try {
             ['originIndex' => 2, 'destinationIndex' => 0, 'distanceMeters' => 900, 'duration' => '300s', 'condition' => 'ROUTE_EXISTS'],
         ])];
     });
-    $check('one request for the one office, with traffic, at 9 am', count($sent) === 1 && count($sent[0]['origins']) === 3 && $sent[0]['routingPreference'] === 'TRAFFIC_AWARE'
-        && str_ends_with($sent[0]['departureTime'], '03:30:00Z'), json_encode($sent[0] ?? null));
+    $check('one request for the one office, distance only (no traffic, no time)', count($sent) === 1 && count($sent[0]['origins']) === 3
+        && $sent[0]['routingPreference'] === 'TRAFFIC_UNAWARE' && !isset($sent[0]['departureTime']), json_encode($sent[0] ?? null));
     $check('only map points are sent, nothing else', !preg_match('/name|phone|email|cv/i', json_encode($sent[0])));
     $check('the job reports what it found', str_contains($out, '2 found, 1 not found'), $out);
     $d = Commute::distance($a, $office);
-    $check('afterwards: by road, 21 km, 55 min at 9 am', $d['road'] === true && $d['km'] === 21 && $d['min'] === 55, json_encode($d));
-    $check('…shown as "about 21 km by road, about 55 min at 9 am"', Commute::text($d) === 'about 21 km by road, about 55 min at 9 am');
+    $check('afterwards: by road, 21 km', $d['road'] === true && $d['km'] === 21, json_encode($d));
+    $check('…shown as "about 21 km by road"', Commute::text($d) === 'about 21 km by road');
+    $check('the level goes by the road km (21 km: moderate)', \Closure::bind(fn () => Commute::byKm($d, 'X'), null, Commute::class)()['level'] === 'moderate');
     $check('a pair with no road keeps the straight line', Commute::distance($b, $office)['road'] === false);
     $check('under 2 km by road', str_starts_with(Commute::text(Commute::distance($c, $office)), 'under 2 km by road'));
-    $how = ['level' => 'moderate', 'km' => 21, 'road' => true, 'min' => 55];
-    $check('the client reads it by road too', Shortlists::distanceLine($how, 'T Nagar') === 'About 21 km by road, about 55 min at 9 am from your T Nagar office');
+    $how = ['level' => 'moderate', 'km' => 21, 'road' => true];
+    $check('the client reads it by road too', Shortlists::distanceLine($how, 'T Nagar') === 'About 21 km by road from your T Nagar office');
 
     echo "Refusals and the daily limit\n";
     $clean();

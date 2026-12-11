@@ -10,19 +10,19 @@ use Eshcol\Ats\Secrets;
 /**
  * Road distances (10 Dec 2026, Benjamin: "Can't we measure the actual distance instead of straight line?").
  *
- * The distance by road and the travel time at 9 am on a weekday, from Google's Routes API (Compute Route Matrix, with
- * traffic). Each pair of map points (a person's area to a client's office) is asked once and kept, so everyone living
+ * The distance by road from Google's Routes API (Compute Route Matrix, without traffic: the distance only; Benjamin kept
+ * travel time out, 10 Dec 2026, as it depends on bike, bus or metro). Each pair of map points (a person's area to a client's office) is asked once and kept, so everyone living
  * in the same area shares one lookup. Until a pair has been asked, the straight-line figure is shown as before.
  * Only the two map points are sent: never a name, phone number or CV.
  *
  * Asking happens in the scheduled job, never while a page loads, and at most DAILY_CAP lookups a day, so the free
- * monthly allowance (5,000 traffic-aware lookups in Dec 2026) is never used up by the catch-up of people on file.
+ * monthly allowance (10,000 lookups without traffic in Dec 2026) is never used up by the catch-up of people on file.
  */
 final class RoadDistances
 {
     public const KEY = 'google_routes_key';
     public const DAILY_CAP = 150;
-    /** Google takes at most 100 pairs in one traffic-aware request; we send fewer, one office at a time. */
+    /** Google takes up to 625 pairs in one request; we send fewer, one office at a time. */
     private const BATCH = 25;
     private const URL = 'https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix';
 
@@ -50,9 +50,9 @@ final class RoadDistances
     }
 
     /**
-     * The road distance in whole km and the 9 am travel time in minutes, when Google has answered for this pair.
+     * The road distance in whole km, when Google has answered for this pair.
      * A pair not seen before is put on the waiting list for the scheduled job. Never calls Google itself.
-     * @return array{km: int, min: ?int}|null
+     * @return array{km: int}|null
      */
     public static function lookup(array $from, array $to): ?array
     {
@@ -83,7 +83,7 @@ final class RoadDistances
         if ($row['status'] !== 'done' || $row['m'] === null) {
             return null;
         }
-        return ['km' => max(1, (int) round($row['m'] / 1000)), 'min' => $row['s'] !== null ? max(1, (int) round($row['s'] / 60)) : null];
+        return ['km' => max(1, (int) round($row['m'] / 1000))];
     }
 
     /**
@@ -171,8 +171,7 @@ final class RoadDistances
             'origins' => array_map(fn ($r) => $point($r['o_lat'], $r['o_lng']), $chunk),
             'destinations' => [$point($chunk[0]['d_lat'], $chunk[0]['d_lng'])],
             'travelMode' => 'DRIVE',
-            'routingPreference' => 'TRAFFIC_AWARE',
-            'departureTime' => self::nextNineAm(),
+            'routingPreference' => 'TRAFFIC_UNAWARE',
         ];
         try {
             [$code, $resp] = $post ? $post($body) : $this->post($body);
@@ -221,28 +220,16 @@ final class RoadDistances
         $p = fn ($lat, $lng) => ['waypoint' => ['location' => ['latLng' => ['latitude' => $lat, 'longitude' => $lng]]]];
         try {
             [$code, $resp] = $this->post(['origins' => [$p(13.0827, 80.2752)], 'destinations' => [$p(13.0418, 80.2341)], 'travelMode' => 'DRIVE',
-                'routingPreference' => 'TRAFFIC_AWARE', 'departureTime' => self::nextNineAm()]);
+                'routingPreference' => 'TRAFFIC_UNAWARE']);
         } catch (\Throwable $e) {
             return [false, 'Could not reach Google: ' . $e->getMessage()];
         }
         $el = json_decode((string) $resp, true)[0] ?? null;
         if ($code === 200 && isset($el['distanceMeters'])) {
             Audit::log('road_key_tested');
-            return [true, sprintf('It works. Chennai Central to T. Nagar: about %d km by road, about %d min at 9 am.',
-                (int) round($el['distanceMeters'] / 1000), (int) round(((int) rtrim((string) ($el['duration'] ?? '0s'), 's')) / 60))];
+            return [true, sprintf('It works. Chennai Central to T. Nagar: about %d km by road.', (int) round($el['distanceMeters'] / 1000))];
         }
         return [false, 'Google answered ' . $code . ': ' . self::errorText((string) $resp)];
-    }
-
-    /** The next weekday 9:00 am in India, as Google wants it (UTC, RFC 3339). Pure apart from the clock. */
-    public static function nextNineAm(?int $now = null): string
-    {
-        $tz = new \DateTimeZone('Asia/Kolkata');
-        $t = (new \DateTimeImmutable('@' . ($now ?? time())))->setTimezone($tz)->modify('+1 day')->setTime(9, 0);
-        while ((int) $t->format('N') >= 6) {
-            $t = $t->modify('+1 day');
-        }
-        return $t->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
     }
 
     /** Google's own words for a refusal (a wrong key, the Routes API not switched on, the server's address not allowed). */

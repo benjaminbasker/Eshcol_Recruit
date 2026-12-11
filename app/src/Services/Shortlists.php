@@ -111,7 +111,7 @@ final class Shortlists
         }
         $where = "your $officeLocality office";
         if (isset($how['km'])) {
-            return ucfirst(Commute::text($how)) . " from $where"; // by road with the 9 am time when known (10 Dec 2026)
+            return ucfirst(Commute::text($how)) . " from $where"; // by road when known (10 Dec 2026)
         }
         return match ($how['level']) {
             'near' => "Near $where",
