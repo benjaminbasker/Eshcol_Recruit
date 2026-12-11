@@ -25,6 +25,10 @@ final class Router
     {
         $method = Http::method();
         $path = Http::path();
+        // The uptime monitor checks with HEAD (headers only); only /health answers it like GET (11 Dec 2026).
+        if ($method === 'HEAD' && $path === '/health') {
+            $method = 'GET';
+        }
         foreach ($this->routes as [$m, $pattern, $handler, $public]) {
             if ($m !== $method) {
                 continue;

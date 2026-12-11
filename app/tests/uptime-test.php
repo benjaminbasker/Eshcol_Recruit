@@ -27,5 +27,7 @@ $check('the address is public', (bool) preg_match("~get\('/health', \[[^\]]*Upti
 $check('it opens no session (no session file per check)', str_contains((string) file_get_contents(dirname(__DIR__) . '/public/index.php'), 'Http::path() !== "/health"'));
 $src = (string) file_get_contents(dirname(__DIR__) . '/src/Controllers/UptimeController.php');
 $check('never cached', str_contains($src, 'no-store'));
+$router = (string) file_get_contents(dirname(__DIR__) . '/src/Router.php');
+$check('the monitor\'s HEAD check is answered (it got 404 on 11 Dec), and only for /health', str_contains($router, "if (\$method === 'HEAD' && \$path === '/health') {"));
 echo "\n$ok passed, $bad failed\n";
 exit($bad ? 1 : 0);
