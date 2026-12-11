@@ -44,7 +44,13 @@ echo "Restored $n statements into $scratch\n";
 $live = $app->db->pdo();
 $tables = $live->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
 $same = true;
+$structureOnly = true;
 foreach ($tables as $t) {
+    // The places list is copied as structure only (11 Dec 2026): a restore gets it back from the zip's file.
+    if (in_array($t, \Eshcol\Ats\Services\Backup::STRUCTURE_ONLY, true)) {
+        $structureOnly = $structureOnly && (int) $root->query("SELECT COUNT(*) FROM `$scratch`.`$t`")->fetchColumn() === 0;
+        continue;
+    }
     // The "last backup" timestamp is written after the snapshot, so it is rightly not in it.
     $skip = $t === 'settings' ? " WHERE k NOT IN ('backup_last_ok','cron_heartbeat') AND k NOT LIKE 'cron_last_%'" : '';
     $a = (int) $live->query("SELECT COUNT(*) FROM `$t`$skip")->fetchColumn();
@@ -55,6 +61,7 @@ foreach ($tables as $t) {
     }
 }
 $check('every table has the same number of rows (' . count($tables) . ' tables)', $same);
+$check('the places list is in the copy as an empty table (it reloads from the zip)', $structureOnly && in_array('localities', $tables, true));
 $sumA = $live->query('SELECT MD5(GROUP_CONCAT(CONCAT_WS("|", id, full_name, email, exp_months, ctc_expected_lpa, field_sources) ORDER BY id)) FROM candidates')->fetchColumn();
 $sumR = $root->query("SELECT MD5(GROUP_CONCAT(CONCAT_WS('|', id, full_name, email, exp_months, ctc_expected_lpa, field_sources) ORDER BY id)) FROM `$scratch`.candidates")->fetchColumn();
 $check('candidate details identical after restore (checksum)', $sumA === $sumR);

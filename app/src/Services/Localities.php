@@ -192,7 +192,10 @@ final class Localities
             return '';
         }
         $version = sha1_file($file);
-        if ($this->app->setting('localities_version') === $version) {
+        // An empty list also reloads (11 Dec 2026): backups copy this table's structure only, so a restore leaves it
+        // empty while the version setting still matches.
+        if ($this->app->setting('localities_version') === $version
+            && $this->app->db->col('SELECT 1 FROM localities LIMIT 1') !== false) {
             return '';
         }
         $db = $this->app->db;

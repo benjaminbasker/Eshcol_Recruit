@@ -248,6 +248,13 @@ final class Backup
         }
     }
 
+    /**
+     * Tables copied as structure only (11 Dec 2026): the list of places in India is loaded from a file in the zip, so a
+     * restore gets it back by itself (Localities::loadDue reloads an empty list). At 450,000 rows it made the copy
+     * before an update run past the server's limit.
+     */
+    public const STRUCTURE_ONLY = ['localities', 'localities_next', 'localities_old'];
+
     /** @param resource $gz */
     private function dumpTables(\PDO $pdo, $gz): void
     {
@@ -256,14 +263,28 @@ final class Backup
         foreach ($tables as $t) {
             $create = $pdo->query("SHOW CREATE TABLE `$t`")->fetch(\PDO::FETCH_NUM)[1];
             gzwrite($gz, "\nDROP TABLE IF EXISTS `$t`;\n$create;\n");
+            if (in_array($t, self::STRUCTURE_ONLY, true)) {
+                continue;
+            }
             // Read in pages of 500 rows, in key order, all from the same frozen moment (10 Dec 2026): no connection is
             // left waiting on a half-read table while the copy is compressed and written.
             $keys = $pdo->query("SHOW KEYS FROM `$t` WHERE Key_name = 'PRIMARY'")->fetchAll(\PDO::FETCH_ASSOC);
             usort($keys, fn ($a, $b) => (int) $a['Seq_in_index'] <=> (int) $b['Seq_in_index']);
             $order = $keys ? ' ORDER BY ' . implode(',', array_map(fn ($k) => '`' . $k['Column_name'] . '`', $keys)) : '';
+            // A single-column key pages on "after the last one" (11 Dec 2026): OFFSET re-reads every earlier row, so a
+            // large table got slower page by page (the audit trail has 170,000 rows).
+            $pk = count($keys) === 1 ? (string) $keys[0]['Column_name'] : null;
+            $last = null;
             $cols = null;
             for ($off = 0; ; $off += 500) {
-                $page = $pdo->query("SELECT * FROM `$t`$order LIMIT 500 OFFSET $off")->fetchAll(\PDO::FETCH_ASSOC);
+                if ($pk !== null) {
+                    $st = $pdo->prepare("SELECT * FROM `$t`" . ($last === null ? '' : " WHERE `$pk` > ?") . " ORDER BY `$pk` LIMIT 500");
+                    $st->execute($last === null ? [] : [$last]);
+                    $page = $st->fetchAll(\PDO::FETCH_ASSOC);
+                    $last = $page ? end($page)[$pk] : $last;
+                } else {
+                    $page = $pdo->query("SELECT * FROM `$t`$order LIMIT 500 OFFSET $off")->fetchAll(\PDO::FETCH_ASSOC);
+                }
                 if (!$page) {
                     break;
                 }

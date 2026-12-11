@@ -34,7 +34,7 @@ set_exception_handler(function (Throwable $e) use ($app): void {
 Http::securityHeaders();
 // Machine callers (WhatsApp and mail webhooks, the HRMS and Claude data links) never use a sign-in, so they
 // get no session file and no session lock (plan 5.4, 10 Dec 2026).
-if (!str_starts_with(Http::path(), "/hooks/")) {
+if (!str_starts_with(Http::path(), "/hooks/") && Http::path() !== "/health") { // and the uptime monitor (11 Dec 2026)
     Http::startSession($app);
 }
 

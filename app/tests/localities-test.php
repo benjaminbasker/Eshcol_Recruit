@@ -68,6 +68,11 @@ try {
         L::forget();
         $check('the list loads and is swapped in', str_contains($line, '5 places loaded') && (int) $db->col('SELECT COUNT(*) FROM localities') === 5, $line);
         $check('…and is not loaded twice', (new L($app))->loadDue($tmp) === '');
+        // After a restore the list is empty but the version setting matches (backups copy its structure only).
+        $db->run('DELETE FROM localities');
+        $again = (new L($app))->loadDue($tmp);
+        L::forget();
+        $check('an empty list after a restore loads again', str_contains($again, '5 places loaded') && (int) $db->col('SELECT COUNT(*) FROM localities') === 5, $again);
         $check('a name as typed is found', ($h = L::find(['zqvalur'])) && abs($h['lat'] - 1.3) < 0.02, json_encode($h ?? null));
         $check('the same name in two places, nothing else known: no point', L::find(['Xqkolam']) === null);
         $check('…with their PIN, the one at that post office', ($h = L::find(['Xqkolam'], null, '999001')) && abs($h['lat'] - 1.9) < 0.01, json_encode($h ?? null));

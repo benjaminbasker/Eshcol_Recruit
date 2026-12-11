@@ -17,7 +17,9 @@ use Eshcol\Ats\Controllers\UploadController;
 $router->get('/setup', [\Eshcol\Ats\Controllers\SetupController::class, 'show'], public: true);
 $router->post('/setup', [\Eshcol\Ats\Controllers\SetupController::class, 'install'], public: true);
 
-// Sign-in (public)
+// Uptime monitor (plan 5.6, 11 Dec 2026): public, no data, 200 OK or 503 with one line.
+$router->get('/health', [\Eshcol\Ats\Controllers\UptimeController::class, 'health'], public: true);
+// SIGN-IN (PUBLIC)
 $router->get('/login', [AuthController::class, 'showLogin'], public: true);
 $router->post('/login', [AuthController::class, 'login'], public: true);
 $router->get('/login/code', [AuthController::class, 'showCode'], public: true);
