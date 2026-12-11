@@ -3,7 +3,7 @@
 $kinds = \Eshcol\Ats\Services\NewTerms::KINDS;
 ?>
 <div class="page-head"><div><p class="eyebrow"><a href="/settings/dictionary">Settings</a> › Skills dictionary</p><h1>New words from CVs</h1>
-  <p class="muted">Job titles and software that Claude read in CVs but the dictionary doesn't know yet, most-mentioned first. Add the useful ones and the free check, search and talent pools recognise them from then on. Ignore the rest: they won't come back.</p></div></div>
+  <p class="muted">Job titles and software that Claude read in CVs but the dictionary doesn't know yet, most-mentioned first. Words used in 3 or more CVs are added by themselves every hour (undo any on <a href="/reports#changed-by-recruit">Reports › Changed by Recruit</a>); rarer ones are dropped after 90 days. You can still add or ignore any of these yourself.</p></div></div>
 
 <datalist id="nw-titles"><?php foreach ($canonicals as $c): if ($c['category'] === 'designation'): ?><option value="<?= e($c['canonical']) ?>"><?php endif; endforeach; ?></datalist>
 <datalist id="nw-skills"><?php foreach ($canonicals as $c): if ($c['category'] === 'skill'): ?><option value="<?= e($c['canonical']) ?>"><?php endif; endforeach; ?></datalist>

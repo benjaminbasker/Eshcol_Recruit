@@ -15,7 +15,7 @@ foreach ($wPending as $p) {
 <?php if ($wMusts): ?>
 <div class="card" id="wordings">
   <h2 style="margin-top:0">Must-have keywords and their wordings</h2>
-  <p class="small muted" style="margin:-6px 0 10px">The free check looks for these in each CV, in any of these wordings, before a CV goes to Claude. A CV that writes a skill differently (e.g. "EDMS" for document control) is only found when that wording is here.</p>
+  <p class="small muted" style="margin:-6px 0 10px">The free check looks for these in each CV, in any of these wordings, before a CV goes to Claude. A CV that writes a skill differently (e.g. "EDMS" for document control) is only found when that wording is here. Claude adds other wordings by itself within an hour of the must-haves changing; undo any on <a href="/reports#changed-by-recruit">Reports › Changed by Recruit</a>.</p>
   <ul class="small" style="margin:0 0 10px;padding-left:18px">
     <?php foreach ($wMusts as $m): $terms = array_values(array_filter($wSkills->termsFor($m), fn ($t) => $t !== mb_strtolower($m))); ?>
       <li><b><?= e($m) ?></b><?= $terms ? ': <span class="muted">' . e(implode(', ', array_slice($terms, 0, 14))) . (count($terms) > 14 ? ' … +' . (count($terms) - 14) : '') . '</span>' : ' <span class="muted">(only as written)</span>' ?></li>
@@ -33,7 +33,7 @@ foreach ($wPending as $p) {
     </form>
   <?php else: ?>
     <form method="post" action="/roles/<?= $rid ?>/wordings"><?= csrf() ?>
-      <button class="btn ghost small" type="submit"<?= $fit['on'] ? '' : ' disabled' ?> data-confirm-click="Ask Claude for other ways CVs write these keywords? About ₹1. Nothing is added until you tick and accept.">Suggest other wordings with Claude</button>
+      <button class="btn ghost small" type="submit"<?= $fit['on'] ? '' : ' disabled' ?> data-confirm-click="Ask Claude for other ways CVs write these keywords? About ₹1. They are added straight away; undo any on Reports › Changed by Recruit.">Find other wordings now</button>
     </form>
   <?php endif; ?>
 </div>

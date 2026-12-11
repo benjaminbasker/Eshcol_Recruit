@@ -147,6 +147,15 @@ final class SuitabilityCheck
         $roleText = "THE POSITION\nTitle: " . $role['title'] . "\n" . ($role['location'] ? 'Where: ' . $role['location'] . "\n" : '') . ($exp !== '' ? "$exp\n" : '')
             . ($quals ? 'Qualification asked: ' . implode('; ', $quals) . "\n" : '') . ($branches ? 'Engineering branches accepted: ' . implode(', ', $branches) . "\n" : '')
             . "\nFull job description:\n" . mb_substr(trim((string) $role['jd_text']), 0, self::MAX_JD);
+        // A5 (11 Dec 2026): the recruiter's own decisions on this position, frozen each Monday. Only new checks see a
+        // new week's list: a new decision doesn't send everyone on the position to Claude again (requeueStale looks
+        // at the position and CV dates first).
+        try {
+            $mine = (new YourDecisions($this->app))->block((int) $role['id']);
+        } catch (\PDOException) {
+            $mine = '';
+        }
+        $roleText .= $mine !== '' ? "\n\n" . $mine : '';
         $blind = mb_substr(FitAssessor::blind($text, $c), 0, self::MAX_CV);
         $readable = preg_match_all('/\p{L}/u', $text) >= 200;
         $jobs = $jobLines ? "Their jobs as already read from the CV:\n" . implode("\n", $jobLines) : '';

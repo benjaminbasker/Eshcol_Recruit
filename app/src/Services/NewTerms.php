@@ -148,6 +148,87 @@ final class NewTerms
         return $canon;
     }
 
+    /** A1 (11 Dec 2026): how many CVs must use a word before it joins the dictionary by itself; a rarer one is dropped after this many days. */
+    public const AUTO_SEEN = 3;
+    public const DROP_DAYS = 90;
+
+    /**
+     * A1: words from CVs join the dictionary by themselves once AUTO_SEEN CVs use them (they come from Claude's reading of
+     * the job titles and software, so they are real ones), each listed with an Undo. Rarer ones are dropped after
+     * DROP_DAYS. Returns a line for the job log.
+     */
+    public function autoAdd(int $max = 200): string
+    {
+        $db = $this->app->db;
+        $added = [];
+        $ids = [];
+        foreach ($db->all("SELECT * FROM dictionary_suggestions WHERE status = 'new' AND origin = 'cv' AND seen >= ? ORDER BY seen DESC LIMIT " . (int) $max, [self::AUTO_SEEN]) as $s) {
+            if ($this->accept((int) $s['id']) !== '') {
+                $added[] = (string) $s['label'];
+                $ids[] = (int) $s['id'];
+                (new AutoChanges($this->app))->record('new_word', self::KINDS[$s['category']] . ' "' . $s['label'] . '", used in ' . (int) $s['seen'] . ' CVs',
+                    ['terms' => [$s['term']], 'suggestion_ids' => [(int) $s['id']]]);
+            }
+        }
+        $dropped = $db->run("UPDATE dictionary_suggestions SET status = 'ignored', updated_at = NOW() WHERE status = 'new' AND origin = 'cv' AND seen < ?
+            AND created_at < NOW() - INTERVAL " . self::DROP_DAYS . ' DAY', [self::AUTO_SEEN])->rowCount();
+        return $added || $dropped ? 'New words: ' . count($added) . ' added by themselves' . ($dropped ? ", $dropped rare one(s) dropped" : '') : '';
+    }
+
+    /**
+     * A2: Claude's other wordings for a position's must-haves join the dictionary by themselves (one Undo for the set).
+     * Returns how many were added.
+     */
+    public function acceptAllForRole(int $roleId): int
+    {
+        $terms = [];
+        $ids = [];
+        $labels = [];
+        foreach ($this->pending('role', $roleId) as $s) {
+            if (($canon = $this->accept((int) $s['id'])) !== '') {
+                $terms[] = $s['term'];
+                $ids[] = (int) $s['id'];
+                $labels[] = $s['label'] . ' (for ' . $canon . ')';
+            }
+        }
+        if ($terms) {
+            (new AutoChanges($this->app))->record('wording', count($terms) . ' other wording(s) added: ' . implode(', ', array_slice($labels, 0, 8)) . (count($labels) > 8 ? ', …' : ''),
+                ['terms' => $terms, 'suggestion_ids' => $ids], $roleId);
+        }
+        return count($terms);
+    }
+
+    /**
+     * A2 on its own: each open position whose must-haves changed since Claude last looked gets other wordings, added by
+     * themselves. One position a run (about ₹1 each). Returns a line for the job log.
+     */
+    public function wordingsDue(): string
+    {
+        $db = $this->app->db;
+        foreach ($db->all("SELECT r.id, (SELECT GROUP_CONCAT(value ORDER BY sort, id SEPARATOR '|') FROM role_criteria WHERE role_id = r.id AND kind = 'must') AS musts
+                FROM roles r WHERE r.status = 'open' AND r.is_pool = 0 ORDER BY r.id DESC LIMIT 100") as $r) {
+            if (trim((string) $r['musts']) === '') {
+                continue;
+            }
+            $key = 'wordings_for_' . $r['id'];
+            $sig = md5((string) $r['musts']);
+            if ($this->app->setting($key) === $sig) {
+                continue;
+            }
+            try {
+                $this->suggestForRole((int) $r['id']);
+            } catch (\RuntimeException $e) {
+                if (!str_contains($e->getMessage(), 'no must-have')) {
+                    throw $e; // no key or Claude busy: tried again next time
+                }
+            }
+            $this->app->db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$key, $sig]);
+            $n = $this->acceptAllForRole((int) $r['id']);
+            return "Other wordings: $n added for position #{$r['id']}";
+        }
+        return '';
+    }
+
     public function ignore(array $ids): int
     {
         $ids = array_values(array_filter(array_map('intval', $ids)));

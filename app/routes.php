@@ -325,7 +325,6 @@ $router->post('/n/{token}', [\Eshcol\Ats\Controllers\NoLongerController::class, 
 $router->post('/settings/whatsapp', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'save']);
 $router->post('/settings/whatsapp/sync', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'sync']);
 $router->post('/settings/whatsapp/test', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'test']);
-$router->post('/settings/whatsapp/details-reminders', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'detailsReminders']);
 $router->post('/settings/whatsapp/details-reminders/cancel', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'cancelDetailsReminders']);
 // WABridge's webhook: replies, button taps and delivery reports (secret in the address, 28 Nov 2026)
 $router->get('/hooks/wabridge/{token}', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'hook'], public: true);
@@ -360,6 +359,7 @@ $router->post('/candidates/views/{id}/delete', [CandidateController::class, 'del
 $router->get('/applications/{id}/why', [CandidateController::class, 'why']); // "Why this score", loaded when opened (B12)
 $router->get('/reports', [\Eshcol\Ats\Controllers\ReportController::class, 'index']); // B10, owner only
 $router->get('/reports/audit.csv', [\Eshcol\Ats\Controllers\ReportController::class, 'auditCsv']); // plan 8.3, owner only
+$router->post('/reports/changes/{id}/undo', [\Eshcol\Ats\Controllers\ReportController::class, 'undoChange']); // A1-A4, owner only
 
 // The interview calendar (17 Nov 2026).
 $router->get('/calendar', [\Eshcol\Ats\Controllers\CalendarController::class, 'index']);

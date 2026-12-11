@@ -86,6 +86,10 @@ $tasks = [
         }
         return $once . $ai->runBatch(40, 120);
     }],
+    // A3 (11 Dec 2026): re-readings that used to wait for approval, and names to fix, applied by themselves (Undo on Reports).
+    'cv_corrections' => [fn () => $dueEvery('cv_corrections', 30) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\AiReading($app))->autoApplyWaiting();
+    }],
     // Then each newly read CV is categorised for future searches (field, seniority, where they'd work):
     // Claude Haiku, about ₹0.03 each. In trial the new routing is only recorded; switched on, it routes.
     'categorise' => [fn () => \Eshcol\Ats\Services\Categoriser::mode($app) !== 'off' && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app, $tickStart) {
@@ -175,6 +179,17 @@ $tasks = [
     // suited them. Hourly, 10 am to 6 pm, so it never arrives at night.
     'closeouts' => [fn () => $dueEvery('closeouts', 60) && (int) date('G') >= 10 && (int) date('G') < 18 && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\CloseOuts($app))->sendDue();
+    }],
+    // A9 (11 Dec 2026): simple candidate questions answered by Claude every 10 minutes, 8 am to 9 pm (a message
+    // that comes at night waits for the morning). Anything it isn't sure of stays for Benjamin.
+    'auto_answers' => [fn () => $dueEvery('auto_answers', 10) && (int) date('G') >= 8 && (int) date('G') < 21 && !(new \Eshcol\Ats\Services\Migrator($app))->pending()
+            && \Eshcol\Ats\Services\AutoAnswers::enabled($app), function () use ($app) {
+        return (new \Eshcol\Ats\Services\AutoAnswers($app))->run();
+    }],
+    // A4 (11 Dec 2026): Monday 6 am, small screening-rule changes your own decisions point to (3+ people on one
+    // position in 30 days, a change of 20% at most), each with an Undo on Reports and a line on My day.
+    'rule_changes' => [fn () => date('N') === '1' && $dueDaily('rule_changes', 6) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\RuleLessons($app))->autoApply();
     }],
     // People held for a client's draft position (6 Dec 2026): experienced trainees turned down on the freshers' 269
     // are put on the draft 270 by its own rules, at 6 am. Nobody is messaged.
@@ -271,6 +286,20 @@ $tasks = [
         [$c, $ch] = (new \Eshcol\Ats\Services\FitAssessor($app))->rescoreAll();
         \Eshcol\Ats\Audit::log('rescored', null, null, ['claude' => $c, 'claude_changed' => $ch, 'why' => 'recency']);
         return "$c Claude assessment(s) worked out again for recency ($ch changed)";
+    }],
+    // A1 + A2 (11 Dec 2026): new words used by 3+ CVs join the dictionary by themselves; each open position gets Claude's
+    // other wordings for its must-haves, added by themselves (one position an hour, about ₹1 each). Undo on Reports.
+    'auto_words' => [fn () => $dueEvery('auto_words', 60) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $t = new \Eshcol\Ats\Services\NewTerms($app);
+        $lines = [$t->autoAdd()];
+        if (\Eshcol\Ats\Services\CvReader::available($app)) {
+            try {
+                $lines[] = $t->wordingsDue();
+            } catch (\Throwable $e) {
+                \Eshcol\Ats\App::logErrorHourly('other wordings', $e);
+            }
+        }
+        return implode('; ', array_filter($lines));
     }],
     // Once, after update 034: the words in CVs Claude has already read that the dictionary doesn't know (free).
     'new_terms_backfill' => [fn () => $app->setting('new_terms_backfilled') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

@@ -63,7 +63,7 @@ $changes = array_sum(array_map(fn ($w) => count($w['changes']), $waiting));
 
 <section class="card" style="max-width:900px">
   <h2>Re-read the CVs already here</h2>
-  <p class="small">Claude reads every candidate's latest CV again, straight from the database: nothing needs uploading. <b>Nothing changes until you approve</b> the list below.</p>
+  <p class="small">Claude reads every candidate's latest CV again, straight from the database: nothing needs uploading. Corrections are applied by themselves (never over what the candidate or you entered), and each is listed with an Undo on <a href="/reports#changed-by-recruit">Reports › Changed by Recruit</a>.</p>
   <?php if ($left): ?>
     <p class="small"><b><?= $left ?> CV(s) waiting to be read.</b> The five-minute job reads about 40 at a time, or read them now (about 3 seconds each; keep this page open).</p>
     <?php if ($hasKey): ?>
@@ -73,7 +73,7 @@ $changes = array_sum(array_map(fn ($w) => count($w['changes']), $waiting));
     <?php endif; ?>
   <?php else: ?>
     <form method="post" action="/settings/ai-reading/queue-all"><?= csrf() ?>
-      <button class="btn" type="submit"<?= $hasKey ? '' : ' disabled' ?> data-confirm-click="Have Claude read every candidate's latest CV again? About ₹1.50 a CV. Nothing changes until you approve.">Re-read all CVs with Claude</button></form>
+      <button class="btn" type="submit"<?= $hasKey ? '' : ' disabled' ?> data-confirm-click="Have Claude read every candidate's latest CV again? About ₹1.50 a CV. Corrections are applied by themselves, each with an Undo on Reports.">Re-read all CVs with Claude</button></form>
   <?php endif; ?>
   <?php if ($failed): ?>
     <details style="margin-top:14px"><summary class="small"><b><?= count($failed) ?> CV(s) Claude could not read</b></summary>
@@ -85,7 +85,7 @@ $changes = array_sum(array_map(fn ($w) => count($w['changes']), $waiting));
 
 <?php if ($waiting): ?>
 <section class="card" id="approve">
-  <h2>Changes to approve: <?= $changes ?> for <?= count($waiting) ?> candidates</h2>
+  <h2>Waiting to be applied: <?= $changes ?> for <?= count($waiting) ?> candidates <span class="small muted">(applied by themselves within 30 minutes, or now below)</span></h2>
   <p class="small">Everything is ticked. Untick anything you don't want; unticked details stay as they are. "Not in the CV" means Claude found nothing there, so the free reader's guess is cleared.</p>
   <form method="post" action="/settings/ai-reading/apply"><?= csrf() ?>
     <div class="actions" style="margin-bottom:12px"><button class="btn" type="submit">Apply ticked changes</button>

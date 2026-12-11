@@ -130,10 +130,52 @@ if ($salRej): ?>
   </table></div>
 </div>
 <?php endif; ?>
+<?php // A1-A4 + A9 (11 Dec 2026): what Recruit did by itself instead of asking, each with an Undo. ?>
+<div class="card" id="changed-by-recruit">
+  <h2>Changed by Recruit</h2>
+  <p class="small muted" style="margin:0 0 8px">What Recruit did by itself instead of asking you: new words used in 3 or more CVs, Claude's other wordings for a position, corrections from Claude's re-reading of a CV (never over what a candidate or you entered), and small screening-rule changes your own decisions pointed to. Undo puts back what was there.</p>
+  <?php if (empty($autoChanges)): ?>
+    <p class="small muted" style="margin:0">Nothing yet.</p>
+  <?php else: ?>
+  <div class="table-wrap"><table class="list compact">
+    <thead><tr><th>When</th><th>What</th><th>Change</th><th><span class="visually-hidden">Undo</span></th></tr></thead>
+    <tbody><?php foreach ($autoChanges as $a): ?>
+      <tr>
+        <td class="small nowrap"><?= e(date('j M, g:i a', strtotime((string) $a['created_at']))) ?></td>
+        <td class="small"><?= e(\Eshcol\Ats\Services\AutoChanges::KINDS[$a['kind']] ?? $a['kind']) ?><?php if ($a['candidate_id']): ?><br><a href="/candidates/<?= (int) $a['candidate_id'] ?>"><?= e($a['full_name'] ?: ref_candidate((int) $a['candidate_id'])) ?></a><?php elseif ($a['role_id']): ?><br><a href="/roles/<?= (int) $a['role_id'] ?>"><?= e($a['role_title'] ?: '#' . (int) $a['role_id']) ?></a><?php endif; ?></td>
+        <td class="small"><?= e(preg_replace('/\s*\[\w+\]$/', '', (string) $a['summary'])) ?></td>
+        <td><?php if ($a['undone_at']): ?><span class="small muted">Undone <?= e(date('j M', strtotime((string) $a['undone_at']))) ?></span><?php else: ?>
+          <form method="post" action="/reports/changes/<?= (int) $a['id'] ?>/undo" style="margin:0"><?= csrf() ?><button class="btn ghost small" type="submit">Undo</button></form><?php endif; ?></td>
+      </tr>
+    <?php endforeach; ?></tbody>
+  </table></div>
+  <?php endif; ?>
+</div>
+
+<div class="card" id="answered-by-claude">
+  <h2>Answered by Claude</h2>
+  <p class="small muted" style="margin:0 0 8px">Simple candidate questions Claude answered for you (where the job is, the stage, the interview time, the form link), messages that needed no reply, and those it left unread for you. Only from the facts on file; never the client's name or budget.</p>
+  <?php if (empty($autoAnswers)): ?>
+    <p class="small muted" style="margin:0">Nothing yet.</p>
+  <?php else: $outcomes = ['answered' => 'Answered', 'no_reply' => 'No reply needed', 'for_you' => 'Left for you', 'failed' => 'Could not send: left for you']; ?>
+  <div class="table-wrap"><table class="list compact">
+    <thead><tr><th>When</th><th>Who</th><th>Their message</th><th>What Claude did</th></tr></thead>
+    <tbody><?php foreach ($autoAnswers as $x): ?>
+      <tr>
+        <td class="small nowrap"><?= e(date('j M, g:i a', strtotime((string) $x['created_at']))) ?></td>
+        <td class="small"><a href="/candidates/<?= (int) $x['candidate_id'] ?>"><?= e($x['full_name']) ?></a><br><span class="muted"><?= e($x['channel'] === 'whatsapp' ? 'WhatsApp' : 'Email') ?></span></td>
+        <td class="small"><?= e(mb_strimwidth(trim(strip_tags((string) $x['question'])), 0, 160, '…')) ?></td>
+        <td class="small"><b><?= e($outcomes[$x['outcome']] ?? $x['outcome']) ?></b><?php if ($x['reply'] && $x['outcome'] === 'answered'): ?>: <?= e(mb_strimwidth((string) $x['reply'], 0, 200, '…')) ?><?php elseif ($x['why']): ?>: <span class="muted"><?= e(mb_strimwidth((string) $x['why'], 0, 160, '…')) ?></span><?php endif; ?></td>
+      </tr>
+    <?php endforeach; ?></tbody>
+  </table></div>
+  <?php endif; ?>
+</div>
+
 <?php // Learning from your thumbs (10 Dec 2026, plan 9.1): last month's most overruled rule, with a suggested change. ?>
 <div class="card" id="rule-lessons">
   <h2>Last month's lesson</h2>
-  <p class="small muted" style="margin:0 0 8px"><?= e(date('F Y', strtotime($lessonMonth[0]))) ?>: the screening rules you overruled, from decisions of Recruit's you reversed and your thumbs down on checklists. Nothing changes by itself; tell me which suggestion to make.</p>
+  <p class="small muted" style="margin:0 0 8px"><?= e(date('F Y', strtotime($lessonMonth[0]))) ?>: the screening rules you overruled, from decisions of Recruit's you reversed and your thumbs down on checklists. Small number changes (3 or more people on one position in 30 days, 20% or less) are now made by themselves every Monday, listed above with an Undo; the rest stay suggestions: tell me which to make.</p>
   <?php if (empty($lessons)): ?>
     <p class="small muted" style="margin:0">You overruled no rule last month.</p>
   <?php else: $top = $lessons[0]; ?>

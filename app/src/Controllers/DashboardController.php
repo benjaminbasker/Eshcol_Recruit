@@ -60,6 +60,26 @@ final class DashboardController extends Controller
                     . 'Claude said: ' . e(preg_replace('/^\S+ \S+ /', '', $ba[1])) . '. Nothing is charged; the app tries again every five minutes. '
                     . 'For results now, press "Assess now" on the role\'s Claude tab (full price).'];
             }
+            // A1-A4 (11 Dec 2026): what Recruit changed by itself this week, one line, Undo on Reports. A screening-rule change is named.
+            try {
+                $ac = new \Eshcol\Ats\Services\AutoChanges($this->app);
+                $wk = $ac->counts(7);
+                if ($wk) {
+                    $names = ['new_word' => 'new word', 'wording' => 'set of other wordings', 'cv_correction' => 'CV correction', 'rule_change' => 'screening-rule change'];
+                    $parts = [];
+                    foreach ($names as $k => $n) {
+                        if (!empty($wk[$k])) {
+                            $parts[] = $wk[$k] . ' ' . $n . ($wk[$k] > 1 ? 's' : '');
+                        }
+                    }
+                    $rules = array_filter($ac->recent(5, 'rule_change'), fn ($r) => !$r['undone_at'] && strtotime((string) $r['created_at']) > time() - 7 * 86400);
+                    $alerts[] = ['info', 'Changed by Recruit this week: ' . e(implode(', ', $parts)) . '.'
+                        . ($rules ? ' ' . e(implode(' ', array_map(fn ($r) => preg_replace('/\s*\[\w+\]$/', '', (string) $r['summary']) . '.', $rules))) : '')
+                        . ' <a href="/reports#changed-by-recruit">See or undo</a>.'];
+                }
+            } catch (\PDOException) {
+                // before update 107
+            }
             // Declined in the batch is tried again at the full price by itself (audit B10); only a second refusal is shown.
             $declined = (int) $this->db->col("SELECT COUNT(*) FROM fit_assessments WHERE status = 'failed' AND error LIKE ?", [\Eshcol\Ats\Services\FitAssessor::DECLINED_AGAIN . '%']);
             if ($declined) {

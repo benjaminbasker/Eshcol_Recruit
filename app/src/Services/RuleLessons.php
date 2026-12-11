@@ -79,7 +79,7 @@ final class RuleLessons
         foreach ($hits as $k => $apps) {
             $people = [];
             foreach ($apps as $appId => $h) {
-                $row = $db->one('SELECT a.id AS application_id, a.candidate_id, c.*, r.title, r.exp_min, r.exp_max, r.ctc_max_lpa, r.notice_max_days
+                $row = $db->one('SELECT a.id AS application_id, a.candidate_id, c.*, a.role_id, r.title, r.exp_min, r.exp_max, r.ctc_max_lpa, r.notice_max_days
                     FROM applications a JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id WHERE a.id = ?', [$appId]);
                 if ($row) {
                     $people[] = $row + $h;
@@ -168,6 +168,113 @@ final class RuleLessons
                 return 'Recruit approved people you then turned down. Your notes say why; if one reason keeps coming up, it can become a rule.';
         }
         return 'Look at these people and tell me what the rule should be.';
+    }
+
+    // ---------------------------------------------------------------- A4: small changes made by themselves
+
+    /** A4 (11 Dec 2026): how many people on one position, overruled the same way in the last LOOK_DAYS, before a rule moves by itself. */
+    public const AUTO_PEOPLE = 3;
+    public const LOOK_DAYS = 30;
+    public const MAX_CHANGE = 0.20;
+
+    /**
+     * A small change to one position's rule that would have kept these people, or null when it isn't a small number
+     * change (salary is the client's budget, and qualification, kind of work and requirements need your words).
+     * Returns [column => new value], with the old values. Pure.
+     * @return array{0: array, 1: array, 2: string}|null [before, after, summary]
+     */
+    public static function smallChange(string $k, array $role, array $people, ?callable $km = null): ?array
+    {
+        $within = fn (float $old, float $new) => $old > 0 && abs($new - $old) / $old <= self::MAX_CHANGE + 1e-9;
+        switch ($k) {
+            case 'notice':
+                $old = $role['notice_max_days'] ?? null;
+                $need = max(array_map(fn ($p) => (int) ($p['notice_days'] ?? 0), $people));
+                if ($old === null || $need <= (int) $old) {
+                    return null;
+                }
+                $new = (int) (ceil($need / 15) * 15);
+                $new = $within((float) $old, (float) $new) ? $new : ($within((float) $old, (float) $need) ? $need : null);
+                return $new === null ? null : [['notice_max_days' => (int) $old], ['notice_max_days' => $new], "Notice limit {$old} → {$new} days"];
+            case 'exp':
+                $before = $after = [];
+                $ys = array_values(array_filter(array_map(fn ($p) => ($m = exp_now($p)) === null ? null : $m / 12, $people), fn ($v) => $v !== null));
+                if (!$ys) {
+                    return null;
+                }
+                if ($role['exp_max'] !== null && max($ys) > (float) $role['exp_max']) {
+                    $new = ceil(max($ys) * 2) / 2;
+                    if ($within((float) $role['exp_max'], $new)) {
+                        [$before['exp_max'], $after['exp_max']] = [$role['exp_max'], $new];
+                    }
+                }
+                if ($role['exp_min'] !== null && (float) $role['exp_min'] > 0 && min($ys) < (float) $role['exp_min']) {
+                    $new = floor(min($ys) * 2) / 2;
+                    if ($within((float) $role['exp_min'], $new)) {
+                        [$before['exp_min'], $after['exp_min']] = [$role['exp_min'], $new];
+                    }
+                }
+                if (!$after) {
+                    return null;
+                }
+                $txt = 'Experience ' . ($role['exp_min'] ?? '0') . '–' . ($role['exp_max'] ?? 'any') . ' → ' . ($after['exp_min'] ?? $role['exp_min'] ?? '0') . '–' . ($after['exp_max'] ?? $role['exp_max'] ?? 'any') . ' years';
+                return [$before, $after, str_replace('–', ' to ', $txt)];
+            case 'place':
+                if (FunctionRouting::scopeOf($role) !== 'radius' || !$km || (int) ($role['location_radius_km'] ?? 0) <= 0) {
+                    return null;
+                }
+                $kms = array_values(array_filter(array_map($km, $people), fn ($v) => $v !== null));
+                $old = (int) $role['location_radius_km'];
+                if (!$kms || max($kms) <= $old) {
+                    return null;
+                }
+                $need = (int) ceil(max($kms));
+                $new = (int) (ceil($need / 5) * 5);
+                $new = $within((float) $old, (float) $new) ? $new : ($within((float) $old, (float) $need) ? $need : null);
+                return $new === null ? null : [['location_radius_km' => $old], ['location_radius_km' => $new], "Distance limit {$old} → {$new} km"];
+        }
+        return null;
+    }
+
+    /**
+     * A4: once a week, each position where you overruled the same rule for AUTO_PEOPLE or more people in the last
+     * LOOK_DAYS gets that rule moved, when a small change (MAX_CHANGE) would have kept them. Listed with an Undo, and
+     * not moved again for LOOK_DAYS. Bigger changes stay as suggestions on Reports. Returns a line for the job log.
+     */
+    public function autoApply(?string $today = null): string
+    {
+        $db = $this->app->db;
+        $to = date('Y-m-d', strtotime($today ?? 'today'));
+        $from = date('Y-m-d', strtotime("$to -" . self::LOOK_DAYS . ' days'));
+        $fr = new FunctionRouting($this->app);
+        $done = [];
+        foreach ($this->lessons($from, $to) as $l) {
+            $byRole = [];
+            foreach ($l['people'] as $p) {
+                $byRole[(int) $p['role_id']][(int) $p['application_id']] = $p;
+            }
+            foreach ($byRole as $roleId => $people) {
+                if (count($people) < self::AUTO_PEOPLE) {
+                    continue;
+                }
+                $recent = $db->col("SELECT 1 FROM auto_changes WHERE kind = 'rule_change' AND role_id = ? AND summary LIKE ? AND created_at > NOW() - INTERVAL " . self::LOOK_DAYS . ' DAY',
+                    [$roleId, '%[' . $l['key'] . ']%']);
+                $role = $db->one('SELECT * FROM roles WHERE id = ?', [$roleId]);
+                if ($recent || !$role || $role['status'] !== 'open') {
+                    continue;
+                }
+                $ch = self::smallChange($l['key'], $role, array_values($people), fn ($p) => $fr->kmToOffice($role, $p));
+                if (!$ch) {
+                    continue;
+                }
+                [$before, $after, $what] = $ch;
+                $db->update('roles', $after, $roleId);
+                $summary = "$what on {$role['title']}: you overruled it for " . count($people) . " people in the last " . self::LOOK_DAYS . " days [{$l['key']}]";
+                (new AutoChanges($this->app))->record('rule_change', $summary, ['role_id' => $roleId, 'before' => $before, 'after' => $after], $roleId);
+                $done[] = "$what (#$roleId)";
+            }
+        }
+        return $done ? 'Screening rules changed by themselves: ' . implode('; ', $done) : '';
     }
 }
 

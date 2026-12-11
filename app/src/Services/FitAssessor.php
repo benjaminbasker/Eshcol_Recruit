@@ -1130,6 +1130,13 @@ TXT;
             . '; notice: ' . ($c['notice_days'] !== null ? (int) $c['notice_days'] . ' days' : 'not stated')
             . '; expected CTC: ' . ($c['ctc_expected_lpa'] !== null ? lpa($c['ctc_expected_lpa']) : 'not stated') . '.';
         $roleText = $this->roleText($role, $reqs, $ladder) . ($examples !== '' ? "\n\n" . $examples : '');
+        // A5 (11 Dec 2026): the recruiter's own decisions on this position, frozen each Monday, in the cached part.
+        try {
+            $mine = (new YourDecisions($this->app))->block((int) $role['id']);
+        } catch (\PDOException) {
+            $mine = '';
+        }
+        $roleText .= $mine !== '' ? "\n\n" . $mine : '';
         return [['type' => 'text', 'text' => $roleText, 'cacheControl' => ['type' => 'ephemeral']], ['type' => 'text', 'text' => "Candidate facts (for notes only): $facts"
             . "\n\nTheir work history as Claude read it from the CV:\n" . json_encode($jobs, JSON_UNESCAPED_UNICODE)
             . "\n\n" . PromptGuard::cv(mb_substr(self::blind($text, $c), 0, self::MAX_CV_CHARS)) . "\n\n"

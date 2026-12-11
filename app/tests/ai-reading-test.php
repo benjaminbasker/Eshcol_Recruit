@@ -153,7 +153,7 @@ $f = $db->one('SELECT text, text_status, text_source FROM cv_files WHERE id = ?'
 $check('the scan now has text, marked as written out by Claude', $f['text'] === $scanText && $f['text_status'] === 'ok' && $f['text_source'] === 'ai');
 $check('skills are found in it', (bool) $db->col('SELECT COUNT(*) FROM candidate_skills WHERE candidate_id = ?', [$scid]));
 
-echo "\nRe-reading the CVs already here, with approval\n";
+echo "\nRe-reading the CVs already here: applied by itself, with an Undo (A3, 11 Dec 2026)\n";
 $db->run("UPDATE candidates SET current_title = 'Accounts Executive', ctc_current_lpa = 7, field_sources = JSON_SET(field_sources, '$.current_title', 'cv', '$.ctc_current_lpa', 'cv') WHERE id = ?", [$cid]);
 $n = (new AiReading($app))->queueAll();
 $check("every candidate's latest CV is queued for review ($n)", $n >= 2 && $db->col("SELECT mode FROM cv_ai_reads WHERE cv_file_id = ?", [$fid]) === 'review');
@@ -163,14 +163,15 @@ $air = new AiReading($app, $fake([$reply(['current_title' => 'Senior Accountant'
 $air->processNext();
 $air->processNext();
 $c = $db->one('SELECT * FROM candidates WHERE id = ?', [$cid]);
-$check('a re-read changes nothing before approval', $c['current_title'] === 'Accounts Executive' && (float) $c['ctc_current_lpa'] === 7.0);
+$check('a re-read is applied by itself (and a guess Claude did not find is cleared)', $c['current_title'] === 'Senior Accountant' && $c['ctc_current_lpa'] === null);
 $readId = (int) $db->col('SELECT id FROM cv_ai_reads WHERE cv_file_id = ?', [$fid]);
-$p = (new AiReading($app))->proposals($readId);
-$check('the proposed changes are listed', isset($p['current_title']) && $p['current_title']['new'] === 'Senior Accountant' && isset($p['ctc_current_lpa']) && $p['ctc_current_lpa']['new'] === '');
-$applied = (new AiReading($app))->apply($readId, ['current_title']);
+$chId = (int) $db->col("SELECT id FROM auto_changes WHERE kind = 'cv_correction' AND candidate_id = ? ORDER BY id DESC LIMIT 1", [$cid]);
+$check('the changes are listed on Reports with what they were', $chId > 0 && str_contains((string) $db->col('SELECT summary FROM auto_changes WHERE id = ?', [$chId]), 'Accounts Executive → Senior Accountant'));
+(new \Eshcol\Ats\Services\AutoChanges($app))->undo($chId, 0);
 $c = $db->one('SELECT * FROM candidates WHERE id = ?', [$cid]);
-$check('only the ticked change is applied', $applied === ['current_title'] && $c['current_title'] === 'Senior Accountant' && (float) $c['ctc_current_lpa'] === 7.0);
+$check('Undo puts both back', $c['current_title'] === 'Accounts Executive' && (float) $c['ctc_current_lpa'] === 7.0);
 $check('…and the reading leaves the approval list', !array_filter((new AiReading($app))->waitingForApproval(), fn ($w) => $w['read_id'] === $readId));
+$db->run('DELETE FROM auto_changes WHERE candidate_id = ?', [$cid]);
 
 echo "\nLimits and problems\n";
 $db->run("INSERT INTO settings (k, v) VALUES ('ai_read_monthly_limit', '0') ON DUPLICATE KEY UPDATE v = '0'");

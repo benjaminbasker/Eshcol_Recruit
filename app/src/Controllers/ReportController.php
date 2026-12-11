@@ -26,7 +26,8 @@ final class ReportController extends Controller
             'lessons' => (new \Eshcol\Ats\Services\RuleLessons($this->app))->lessons(...\Eshcol\Ats\Services\RuleLessons::lastMonth()),
             'ckFeedback' => (new \Eshcol\Ats\Services\ScreeningChecklist($this->app))->feedbackSummary($from, $to),
             'autoReview' => (new \Eshcol\Ats\Services\AutoReview($this->app))->recent($from, $to), 'reversals' => (new \Eshcol\Ats\Services\AutoReview($this->app))->reversals($from, $to),
-            'salaryRejections' => (new \Eshcol\Ats\Services\AutoReview($this->app))->salaryRejections()]);
+            'salaryRejections' => (new \Eshcol\Ats\Services\AutoReview($this->app))->salaryRejections(),
+            'autoChanges' => (new \Eshcol\Ats\Services\AutoChanges($this->app))->recent(100), 'autoAnswers' => (new \Eshcol\Ats\Services\AutoAnswers($this->app))->recent(50)]);
     }
 
     /**
@@ -64,5 +65,15 @@ final class ReportController extends Controller
         } while (count($rows) === 2000);
         fclose($out);
         exit;
+    }
+
+    /** A1-A4 (11 Dec 2026): undo one change Recruit made by itself. Owner only. */
+    public function undoChange(int $id): never
+    {
+        if ((Auth::user()['role'] ?? '') !== 'owner') {
+            Http::abort(403, 'Only the owner can undo these.');
+        }
+        Http::flash('ok', (new \Eshcol\Ats\Services\AutoChanges($this->app))->undo($id, (int) Auth::user()['id']));
+        Http::redirect('/reports#changed-by-recruit');
     }
 }

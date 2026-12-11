@@ -58,8 +58,11 @@ final class NewTermsController extends Controller
         $this->findOr404('roles', $id);
         @set_time_limit(120);
         try {
-            $n = (new NewTerms($this->app))->suggestForRole($id);
-            Http::flash('ok', $n ? "Claude suggested $n other wording(s). Tick the right ones and add them." : 'Claude found no other wordings beyond those already known.');
+            // A2 (11 Dec 2026): added by themselves; any can be undone on Reports › Changed by Recruit.
+            $svc = new NewTerms($this->app);
+            $svc->suggestForRole($id);
+            $n = $svc->acceptAllForRole($id);
+            Http::flash('ok', $n ? "$n other wording(s) added to the dictionary. Undo on Reports › Changed by Recruit if any is wrong." : 'Claude found no other wordings beyond those already known.');
         } catch (\Throwable $e) {
             Http::flash('error', preg_replace('/^(busy|stop):\s*/', '', $e->getMessage()));
         }

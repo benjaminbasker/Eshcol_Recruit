@@ -188,6 +188,9 @@ final class AiReading
         }
         if ($row['mode'] === 'auto') {
             $this->apply($id, null);
+        } else {
+            // A3 (11 Dec 2026): a re-read you asked for is applied by itself too, each change listed with an Undo.
+            $this->applyTracked($id);
         }
         return $id;
     }
@@ -529,6 +532,57 @@ final class AiReading
     }
 
     /** Applies the names you ticked (only ones still on the list). Returns how many changed. */
+    /**
+     * A3 (11 Dec 2026): applies a reading and lists what changed on Reports › Changed by Recruit, with an Undo. Details
+     * the candidate or you entered are never touched (proposals() leaves them out). Returns how many details changed.
+     */
+    public function applyTracked(int $readId): int
+    {
+        $db = $this->app->db;
+        $cid = (int) $db->col('SELECT candidate_id FROM cv_ai_reads WHERE id = ?', [$readId]);
+        if (!$cid) {
+            return 0;
+        }
+        $cols = array_merge(array_keys(self::FIELDS), ['first_name', 'email_norm', 'phone_norm', 'exp_as_of', 'field_sources']);
+        $before = $db->one('SELECT * FROM candidates WHERE id = ?', [$cid]) ?: [];
+        $this->apply($readId, null);
+        $after = $db->one('SELECT * FROM candidates WHERE id = ?', [$cid]) ?: [];
+        [$b, $a] = AutoChanges::diff($before, $after, $cols);
+        $shown = array_values(array_intersect(array_keys($b), array_keys(self::FIELDS)));
+        if (!$shown) {
+            return 0;
+        }
+        $parts = array_map(fn ($k) => self::FIELDS[$k] . ': ' . ($this->show($k, $b[$k]) ?: '(empty)') . ' → ' . ($this->show($k, $a[$k]) ?: '(cleared)'), $shown);
+        (new AutoChanges($this->app))->record('cv_correction', implode('; ', $parts), ['candidate_id' => $cid, 'before' => $b, 'after' => $a], null, $cid);
+        return count($shown);
+    }
+
+    /** A3: readings still waiting for approval (from before 11 Dec), and names to fix, applied by themselves. Returns a line for the job log. */
+    public function autoApplyWaiting(int $max = 100): string
+    {
+        $db = $this->app->db;
+        $n = 0;
+        foreach ($db->all("SELECT id FROM cv_ai_reads WHERE status = 'done' AND mode = 'review' AND applied_at IS NULL AND error IS NULL ORDER BY id LIMIT " . (int) $max) as $r) {
+            $n += $this->applyTracked((int) $r['id']) > 0 ? 1 : 0;
+        }
+        $names = 0;
+        foreach (array_slice($this->nameChecks()['fixes'], 0, $max) as $f) {
+            $c = $db->one('SELECT full_name, first_name, field_sources FROM candidates WHERE id = ?', [$f['candidate_id']]);
+            if (!$c) {
+                continue;
+            }
+            $this->applyNames([$f['candidate_id']], 0);
+            $after = $db->one('SELECT full_name, first_name, field_sources FROM candidates WHERE id = ?', [$f['candidate_id']]) ?: [];
+            [$b, $a] = AutoChanges::diff($c, $after, ['full_name', 'first_name', 'field_sources']);
+            if ($b) {
+                (new AutoChanges($this->app))->record('cv_correction', 'Name: ' . $c['full_name'] . ' → ' . $after['full_name'] . ' (as written in the CV)',
+                    ['candidate_id' => (int) $f['candidate_id'], 'before' => $b, 'after' => $a], null, (int) $f['candidate_id']);
+                $names++;
+            }
+        }
+        return $n || $names ? "CV corrections applied by themselves: $n candidate(s)" . ($names ? ", $names name(s)" : '') : '';
+    }
+
     public function applyNames(array $candidateIds, int $userId): int
     {
         $db = $this->app->db;

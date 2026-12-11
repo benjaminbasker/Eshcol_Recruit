@@ -65,6 +65,7 @@ final class Access
         'EmailController::show' => 'none', 'EmailController::body' => 'none', 'EmailController::release' => 'none',
         'EmailController::cancel' => 'none', 'EmailController::retry' => 'none',
         'NewTermsController::suggest' => 'role', 'NewTermsController::acceptForRole' => 'role',
+        'ReportController::undoChange' => 'none', // owner only (A1-A4, 11 Dec 2026)
         'StaffingController::deleteWage' => 'none', 'StaffingController::saveTerms' => 'none',
         'ReaderTestController::show' => 'none', 'ReaderTestController::run' => 'none', 'ReaderTestController::delete' => 'none',
         'ReaderTestController::review' => 'none', 'ReaderTestController::saveTruth' => 'none',
