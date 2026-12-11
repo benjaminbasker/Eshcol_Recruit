@@ -5,7 +5,7 @@ $labels = [
     'ctc_expected' => ['Lowest salary (CTC) they would accept', $role['ctc_max_lpa'] !== null ? 'Flagged if above this role\'s budget of ' . lpa($role['ctc_max_lpa']) . '.' : 'Set a CTC budget on the role to flag answers above it.'],
     'notice' => ['How soon they could join', $role['notice_max_days'] !== null ? 'Flagged if longer than ' . (int) $role['notice_max_days'] . ' days, the role\'s maximum.' : 'Set a maximum notice on the role to flag longer notice.'],
     'location' => ['Which city they live in now', 'Always asked.'],
-    'locality' => ['Which area or locality they live in', 'Always asked. Shown with their city, and for Pune how far they live from the client\'s office.'],
+    'locality' => ['Which area or locality they live in', 'Always asked, with their PIN code (which tells apart areas that share a name). Shown with their city, with how far they live from the client\'s office.'],
     'relocate' => ['Can they work in ' . ($role['location'] ?: 'the role\'s location') . '?', ($role['location'] ? 'Flagged if they answer No.' : 'Only asked once the role has a location.') . ' Always asked.'],
 ];
 $blank = ['id' => 0, 'kind' => 'yesno', 'prompt' => '', 'options' => null, 'flag_answers' => null];

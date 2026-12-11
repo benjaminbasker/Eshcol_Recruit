@@ -132,7 +132,7 @@ $backApp = $backRole ? (int) (array_values(array_filter($apps, fn ($x) => (int) 
     $hdrClients = array_filter($hdrClients, fn ($x) => (int) $x['live'] === 1) ?: array_slice($hdrClients, 0, 1);
     foreach ($hdrClients as $hdrCl) {
         $hdrOff = $hdrCm->localityIn((string) $hdrCl['interview_address'], $hdrCl['maps_url']);
-        $hdrCom = $hdrOff ? $hdrCm->between($c['locality'] ?? null, $c['location'] ?? null, $hdrOff) : null;
+        $hdrCom = $hdrOff ? $hdrCm->between($c['locality'] ?? null, $c['location'] ?? null, $hdrOff, $c['pin_code'] ?? null) : null;
         if (!$hdrCom) { continue; }
         $hdrWord = ['near' => 'Near', 'moderate' => 'Moderate', 'far' => 'Far'][$hdrCom['level']] ?? '';
         $kmLines[] = '<span class="km-line k-' . e($hdrCom['level']) . '" title="From ' . e(\Eshcol\Ats\Services\Commute::place($c['locality'] ?? null, $c['location'])) . ' to ' . e($hdrCl['name']) . '\'s office at ' . e($hdrOff['locality']) . (!empty($hdrCom['road']) ? '. By road (Google).">' : '. A straight-line guide, not road distance or travel time.">')

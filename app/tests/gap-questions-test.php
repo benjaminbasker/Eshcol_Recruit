@@ -133,6 +133,7 @@ $post = ['keep' => '1'];
 foreach ($questions as $x) {
     $post[$x['key']] = match (true) {
         isset($x['gap']) => ['Maintained books of accounts' => 'Yes, in my current or most recent job', 'Handled TDS returns' => 'Some exposure (I assisted, or in training or an internship)', 'Prepared MIS reports' => 'No, not yet'][$x['gap']['text']],
+        $x['key'] === 'pin' => '600040',
         $x['key'] === 'gap_detail' => 'Books for 30 clients at Sharma & Co since 2023',
         in_array($x['kind'], ['number'], true) => '3',
         $x['kind'] === 'years' => '3',

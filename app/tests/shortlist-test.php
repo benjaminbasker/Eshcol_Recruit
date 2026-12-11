@@ -70,7 +70,7 @@ $db->run('UPDATE applications SET stage_id = ? WHERE id = ?', [$stage('Client in
 $qs = new Questionnaires($app);
 $qid = $qs->create($aa, $uid);
 $qs->submit($qs->byToken((string) \Eshcol\Ats\Secrets::open($app, (string) $db->col('SELECT token_enc FROM questionnaires WHERE id = ?', [$qid]), 'questionnaire')),
-    ['full_name' => (string) $db->col('SELECT c.full_name FROM applications a JOIN candidates c ON c.id = a.candidate_id WHERE a.id = ?', [$aa]), 'experience' => '3', 'ctc_current' => '4.2', 'ctc_expected' => '5.5', 'ctc_min' => '5', 'notice' => '4 weeks', 'location' => 'Pune', 'locality' => 'Baner', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', 'keep' => '1']);
+    ['full_name' => (string) $db->col('SELECT c.full_name FROM applications a JOIN candidates c ON c.id = a.candidate_id WHERE a.id = ?', [$aa]), 'experience' => '3', 'ctc_current' => '4.2', 'ctc_expected' => '5.5', 'ctc_min' => '5', 'notice' => '4 weeks', 'location' => 'Pune', 'locality' => 'Baner', 'pin' => '411045', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', 'keep' => '1']);
 $svc = new Shortlists($app);
 
 echo "Profiles\n";

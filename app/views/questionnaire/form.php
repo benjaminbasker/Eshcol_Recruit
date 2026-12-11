@@ -21,7 +21,7 @@ $n = 0;
   <p>For <?= $phrase ?>. It takes about two minutes. Your answers go only to the Eshcol Global recruitment team.</p>
   <p class="small muted">Questions marked <span class="pub-req" aria-hidden="true">*</span><span class="visually-hidden">with a star</span> must be answered before you can send.</p>
   <?php if ($errors): ?><div class="flash error" role="alert">A few answers need another look. They're marked below.</div><?php endif; ?>
-  <form method="post" action="/q/<?= e($token) ?>" novalidate><?= csrf() ?>
+  <form method="post" action="/q/<?= e($token) ?>" data-places="/q/<?= e($token) ?>/places" novalidate><?= csrf() ?>
     <?php foreach ($byPart as $part => $qs): $lastRole = null; ?>
       <div class="pub-part">
         <h2><span class="pub-part-n"><?= ++$shown ?></span> <?= e($parts[$part][0]) ?></h2>
@@ -40,7 +40,7 @@ $n = 0;
             <?php elseif ($qq['kind'] === 'years'): ?>
               <div class="pub-num"><input type="text" inputmode="decimal" id="<?= $id ?>" name="<?= e($k) ?>" value="<?= e($val) ?>" aria-label="<?= e($qq['prompt']) ?>" autocomplete="off"><span>years</span></div>
             <?php elseif (in_array($qq['kind'], ['text', 'email', 'tel', 'url'], true)): ?>
-              <input type="<?= $qq['kind'] === 'text' ? 'text' : $qq['kind'] ?>" id="<?= $id ?>" name="<?= e($k) ?>" value="<?= e($val) ?>" maxlength="<?= $k === 'full_name' ? 160 : 255 ?>" aria-label="<?= e($qq['prompt']) ?>"<?= $qq['required'] ? ' aria-required="true"' : '' ?><?= ['full_name' => ' autocomplete="name"', 'email' => ' autocomplete="email"', 'phone' => ' autocomplete="tel" inputmode="tel"', 'linkedin' => ' autocomplete="url" inputmode="url"', 'location' => ' autocomplete="address-level2"'][$k] ?? '' ?><?= !empty($qq['suggest']) ? ' list="' . $id . '_list"' : '' ?>>
+              <input type="<?= $qq['kind'] === 'text' ? 'text' : $qq['kind'] ?>" id="<?= $id ?>" name="<?= e($k) ?>" value="<?= e($val) ?>" maxlength="<?= $k === 'full_name' ? 160 : ($k === 'pin' ? 7 : 255) ?>" aria-label="<?= e($qq['prompt']) ?>"<?= $qq['required'] ? ' aria-required="true"' : '' ?><?= ['full_name' => ' autocomplete="name"', 'email' => ' autocomplete="email"', 'phone' => ' autocomplete="tel" inputmode="tel"', 'linkedin' => ' autocomplete="url" inputmode="url"', 'location' => ' autocomplete="address-level2"', 'pin' => ' autocomplete="postal-code" inputmode="numeric"'][$k] ?? '' ?><?= !empty($qq['suggest']) ? ' list="' . $id . '_list"' : '' ?>>
               <?php if (!empty($qq['suggest'])): ?><datalist id="<?= $id ?>_list"><?php foreach ($qq['suggest'] as $sg): ?><option value="<?= e($sg) ?>"><?php endforeach; ?></datalist><?php endif; ?>
             <?php elseif ($qq['kind'] === 'textarea'): ?>
               <textarea class="pub-text" id="<?= $id ?>" name="<?= e($k) ?>" rows="4" maxlength="2000" aria-label="<?= e($qq['prompt']) ?>"><?= e($val) ?></textarea>

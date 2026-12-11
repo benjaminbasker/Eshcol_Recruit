@@ -18,6 +18,22 @@ final class QuestionnaireController extends Controller
         $this->page((string) $token, [], []);
     }
 
+    /**
+     * Places for the area box as they type (11 Dec 2026): from the localities of India, those near the city they
+     * entered first. Only for a working form link, and limited per address.
+     */
+    public function places(string|int $token): never
+    {
+        Http::throttle('places:' . Http::ip(), 400, 600) || Http::json(['places' => []], 429);
+        if (!(new Questionnaires($this->app))->byToken((string) $token)) {
+            Http::json(['places' => []], 404);
+        }
+        $city = trim(mb_substr((string) ($_GET['city'] ?? ''), 0, 80));
+        $near = $city !== '' ? \Eshcol\Ats\Services\Commute::pointOf((new \Eshcol\Ats\Services\Skills($this->app->db))->canonical($city, 'location')) : null;
+        header('Cache-Control: private, max-age=300');
+        Http::json(['places' => \Eshcol\Ats\Services\Localities::suggest(mb_substr((string) ($_GET['s'] ?? ''), 0, 60), $near)]);
+    }
+
     public function submit(string|int $token): never
     {
         $token = (string) $token;

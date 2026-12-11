@@ -119,7 +119,7 @@ final class CvReport
                 'notice_over' => ($p['notice']['points'] ?? 0) < ($p['notice']['max'] ?? 0) && !str_contains((string) ($p['notice']['note'] ?? ''), 'unknown'),
                 'ctc_max' => $r['ctc_max_lpa'], 'notice_max' => $r['notice_max_days'],
                 'office' => ($o = $commute->localityIn($r['interview_address'] ?? null, $r['maps_url'] ?? null)) ? Commute::place($o['locality'], $o['town']) : null,
-                'commute' => $commute->between($c['locality'] ?? null, $c['location'] ?? null, $o),
+                'commute' => $commute->between($c['locality'] ?? null, $c['location'] ?? null, $o, $c['pin_code'] ?? null),
             ];
         }
         // Roles Claude has assessed first (its score), then the rest by keyword match: the two scales differ.

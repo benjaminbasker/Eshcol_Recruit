@@ -634,8 +634,6 @@ final class FunctionRouting
         $office = $cl ? $commute->localityIn($cl['interview_address'] ?? null, $cl['maps_url'] ?? null) : null;
         $officePoint = $office ? ($office['point'] ?? Commute::pointOf((string) $office['locality'])) : null;
         $officePoint ??= Commute::pointOf($skills->canonical(trim((string) ($role['location'] ?? '')), 'location'));
-        $loc = trim((string) ($cand['locality'] ?? ''));
-        $areaPoint = $loc !== '' ? Commute::pointOf($skills->canonical($loc, 'locality')) : null;
         $town = trim((string) ($cand['location'] ?? ''));
         $townPoint = null;
         if ($town !== '') {
@@ -649,6 +647,9 @@ final class FunctionRouting
                 }
             }
         }
+        // Their area: the localities list, told apart by their PIN and town (11 Dec 2026), else the nightly job's point.
+        $loc = trim((string) ($cand['locality'] ?? ''));
+        $areaPoint = $loc !== '' ? $commute->areaPoint($loc, $townPoint, $cand['pin_code'] ?? null) : null;
         // The area counts only when it is in the town they live in (4 Dec 2026: Sangaralingam, town Tenkasi, area
         // "Chennai" where he works, showed "about 6 km"; the rule and his profile go by Tenkasi, 532 km).
         if ($areaPoint && $townPoint && Commute::km($areaPoint, $townPoint) > 60) {

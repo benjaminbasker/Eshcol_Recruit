@@ -37,10 +37,10 @@ final class Questionnaires
     public const SALARY_MAX_LPA = 99;
     private const PERSONAL = ['ctc_current' => 'ctc_current_lpa', 'ctc_expected' => 'ctc_expected_lpa', 'ctc_min' => 'ctc_min_lpa', 'notice' => 'notice_days'];
     /** Part 1 "Check your details": answer key => candidate column. Email and mobile are handled apart (they wait for approval). */
-    private const DETAILS = ['full_name' => 'full_name', 'linkedin' => 'linkedin_url', 'location' => 'location', 'locality' => 'locality', 'current_company' => 'current_company',
+    private const DETAILS = ['full_name' => 'full_name', 'linkedin' => 'linkedin_url', 'location' => 'location', 'locality' => 'locality', 'pin' => 'pin_code', 'current_company' => 'current_company',
         'current_title' => 'current_title', 'experience' => 'exp_months', 'qualifications' => 'qualifications', 'district' => 'home_district'];
     /** Part 1 keys: kept with the answers, but not shown to clients (the shortlist shows the facts instead). */
-    public const DETAIL_KEYS = ['full_name', 'phone', 'email', 'linkedin', 'location', 'locality', 'district', 'current_company', 'current_title', 'experience', 'qualifications'];
+    public const DETAIL_KEYS = ['full_name', 'phone', 'email', 'linkedin', 'location', 'locality', 'pin', 'district', 'current_company', 'current_title', 'experience', 'qualifications'];
     public const MAX_CUSTOM = 8;
     public const OPEN_ROLE = ['open', 'on_hold', 'draft'];
 
@@ -97,8 +97,12 @@ final class Questionnaires
         $q[] = ['key' => 'location', 'part' => 1, 'kind' => 'text', 'prompt' => 'The city you live in now', 'required' => true, 'prefill' => $city ?: null];
         $q[] = ['key' => 'locality', 'part' => 1, 'kind' => 'text', 'prompt' => 'Your area or locality', 'required' => true,
             'hint' => (array_filter($roles, fn ($r) => Regions::tiersOf($r) !== null) ? 'For example Ambattur, Avadi or Tambaram.' : 'For example Wakad, Kharadi or Andheri.')
-                . ' It helps us suggest roles that are easy for you to reach.',
+                . ' Start typing and choose yours from the list; it shows the district, so you can pick the right one. It helps us suggest roles that are easy for you to reach.',
             'prefill' => $cand['locality'] ?? null, 'suggest' => $this->localities($city ?: $roleCity)];
+        // Their PIN (11 Dec 2026, Benjamin): many areas share a name (four Kolathurs around Chennai); the PIN says which.
+        $q[] = ['key' => 'pin', 'part' => 1, 'kind' => 'text', 'prompt' => 'Your PIN code', 'required' => true,
+            'hint' => 'The 6-digit PIN code of where you live, for example 600040. Many areas share a name; the PIN tells us which one is yours.',
+            'prefill' => $cand['pin_code'] ?? null];
         // A position by region, in tiers (21 Nov 2026): the district decides the tier, and a village name often isn't known.
         $tiered = array_values(array_filter($roles, fn ($r) => Regions::tiersOf($r) !== null));
         $branched = array_values(array_filter($roles, fn ($r) => EngineeringBranches::fromRole($r) !== []));
@@ -618,6 +622,12 @@ final class Questionnaires
                 $v = FieldExtractor::linkedin($v) ?? '';
                 if ($v === '') {
                     $errors[$qq['key']] = 'Please paste your LinkedIn profile link, for example linkedin.com/in/your-name, or leave this empty.';
+                    continue;
+                }
+            } elseif ($qq['key'] === 'pin') {
+                $v = preg_replace('/\D/', '', $v) ?? '';
+                if (!preg_match('/^[1-9]\d{5}$/', $v)) {
+                    $errors[$qq['key']] = 'Please enter the 6-digit PIN code of where you live, for example 600040.';
                     continue;
                 }
             } elseif ($qq['kind'] === 'tel') {

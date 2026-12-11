@@ -115,7 +115,7 @@ $qs = array_column($svc->questionsFor([$db->one('SELECT * FROM roles WHERE id = 
 $check('an optional "Your LinkedIn profile" in "Check your details"', isset($qs['linkedin']) && $qs['linkedin']['part'] === 1 && !$qs['linkedin']['required']);
 $qid = $svc->create($app_, $uid);
 $q = $svc->byToken((string) \Eshcol\Ats\Secrets::open($app, (string) $db->col('SELECT token_enc FROM questionnaires WHERE id = ?', [$qid]), 'questionnaire'));
-$base = ['full_name' => 'Kavya Linkedtest', 'location' => 'Pune', 'locality' => 'Baner', 'ctc_current' => '3', 'ctc_min' => '3.5', 'notice' => '4 weeks', 'relocate' => 'Yes', 'permission' => 'Yes', 'keep' => '1'];
+$base = ['full_name' => 'Kavya Linkedtest', 'location' => 'Pune', 'locality' => 'Baner', 'pin' => '411045', 'ctc_current' => '3', 'ctc_min' => '3.5', 'notice' => '4 weeks', 'relocate' => 'Yes', 'permission' => 'Yes', 'keep' => '1'];
 $errs = $svc->submit($q, $base + ['linkedin' => 'my profile']);
 $check('something that is not a LinkedIn link is pointed out', isset($errs['linkedin']));
 $errs = $svc->submit($q, $base + ['linkedin' => 'in.linkedin.com/in/kavya-new']);

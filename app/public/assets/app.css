@@ -432,6 +432,14 @@ body.public { background: #F4F2F8; }
 .pub-part > .hint { margin: 0 0 4px; }
 .pub-part-n { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--aubergine); color: #fff; font-size: 13px; font-weight: 700; flex: none; }
 .pub-req { color: var(--red); font-weight: 700; }
+/* Area type-ahead on the details form (11 Dec 2026) */
+.pub-ta { position: relative; }
+.pub-ta-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--white); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--sh-2); max-height: 320px; overflow-y: auto; }
+.pub-ta-list[hidden] { display: none; }
+.pub-ta-list li { padding: 10px 12px; border-radius: 8px; cursor: pointer; line-height: 1.3; min-height: 44px; }
+.pub-ta-list li[aria-selected=true], .pub-ta-list li:hover { background: var(--primary-soft); }
+.pub-ta-list li.pub-ta-credit { min-height: 0; padding: 4px 12px; font-size: 11px; color: var(--muted); cursor: default; background: none; }
+.pub-ta-list .pub-ta-where { display: block; color: var(--muted); font-size: 13px; }
 table.list.compact th, table.list.compact td { padding: 7px 10px; font-size: 13.5px; }
 .cand-msg { border-top: 1px solid var(--line); padding: 12px 0; }
 .cand-msg:first-of-type { border-top: 0; padding-top: 0; }

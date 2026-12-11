@@ -41,7 +41,9 @@ final class Commute
         // wider area people know (Balewadi), just before the city.
         foreach (array_reverse(array_keys($this->skills->find($address, 'locality'))) as $loc) {
             if ($info = $this->skills->localityOf($loc)) {
-                return $info + ['point' => self::pointFromMapsUrl($mapsUrl) ?? self::pointOf($info['locality'])];
+                // The office's PIN in its address settles a name used in more than one place (11 Dec 2026).
+                $pin = preg_match('/\b([1-9]\d{5})\b/', $address, $pm) ? $pm[1] : null;
+                return $info + ['point' => self::pointFromMapsUrl($mapsUrl) ?? $this->areaPoint($info['locality'], $info['city'] ? self::pointOf($info['city']) : null, $pin)];
             }
         }
         // A place we don't know (30 Nov 2026: HINE at Papparambakkam): the Maps link's own coordinates are enough for
@@ -108,18 +110,19 @@ final class Commute
      * @return array{level: string, label: string, tone: string, km?: int}|null  level: near|moderate|far|same_city|other_city
      * The area guide as before; when both map points are known (16 Nov 2026), "· about N km" in a straight line.
      */
-    public function between(?string $candLocality, ?string $candCity, ?array $office): ?array
+    public function between(?string $candLocality, ?string $candCity, ?array $office, ?string $pin = null): ?array
     {
         if (!$office) {
             return null;
         }
         $cand = $candLocality ? $this->skills->localityOf($candLocality) : null;
         $city = $cand['city'] ?? ($candCity ? $this->skills->canonical($candCity, 'location') : null);
-        // Their area as they typed it, when the nightly job has put it on the map (30 Nov 2026: "West Saidapet").
-        $rawPoint = !$cand && $candLocality ? self::pointOf(PlacePoints::clean($candLocality)) : null;
+        $cityPoint = $city ? self::pointOf($city) : null;
+        // Their area as they typed it: the localities list (11 Dec 2026), else the nightly job's point ("West Saidapet").
+        $rawPoint = !$cand && $candLocality ? $this->areaPoint($candLocality, $cityPoint, $pin) : null;
         // An office known only by its Maps point: the guide goes by km.
         if (($office['city'] ?? null) === null) {
-            $candPoint = ($cand ? self::pointOf($cand['locality']) : null) ?? $rawPoint ?? ($city ? self::pointOf($city) : null);
+            $candPoint = ($cand ? $this->areaPoint($cand['locality'], $cityPoint, $pin) : null) ?? $rawPoint ?? $cityPoint;
             return $candPoint && !empty($office['point']) ? self::byKm(self::distance($candPoint, $office['point']), (string) $office['locality']) : null;
         }
         if (!$city) {
@@ -129,7 +132,7 @@ final class Commute
             // Another town (17 Nov 2026, Satara for a Pune role): the straight-line km when both places have a map point
             // (their locality, else their town: district headquarters have points since update 069).
             $officePoint = $office['point'] ?? self::pointOf((string) $office['locality']);
-            $candPoint = ($cand ? self::pointOf($cand['locality']) : null) ?? self::pointOf($city);
+            $candPoint = ($cand ? $this->areaPoint($cand['locality'], $cityPoint, $pin) : null) ?? $cityPoint;
             $d = $officePoint && $candPoint ? self::distance($candPoint, $officePoint) : null;
             return ['level' => 'other_city', 'label' => "Lives in $city" . ($d ? ' · ' . self::text($d) : ''), 'tone' => 'bad'] + ($d ? self::kmPart($d) : []);
         }
@@ -141,7 +144,7 @@ final class Commute
             return ['level' => 'same_city', 'label' => "Same city; locality not known", 'tone' => ''];
         }
         $officePoint = $office['point'] ?? self::pointOf((string) $office['locality']);
-        $candPoint = self::pointOf($cand['locality']);
+        $candPoint = $this->areaPoint($cand['locality'], $cityPoint, $pin);
         $d = $officePoint && $candPoint ? self::distance($candPoint, $officePoint) : null;
         $with = fn (array $r): array => $d === null ? $r : ['label' => $r['label'] . ' · ' . self::text($d)] + self::kmPart($d) + $r;
         if ($cand['locality'] === $office['locality']) {
@@ -166,6 +169,24 @@ final class Commute
             return $km < 2 ? 'under 2 km by road' : "about $km km by road";
         }
         return $km < 2 ? 'under 2 km' : "about $km km in a straight line"; // "in a straight line" (10 Dec 2026, plan 8.4): not by road
+    }
+
+    /**
+     * Where an area is (11 Dec 2026): the localities list first (OpenStreetMap, then India Post), with its other
+     * spellings from our dictionary, the town they live in and their PIN to tell same-named places apart; else the
+     * point the nightly job found for it, as before.
+     */
+    public function areaPoint(string $area, ?array $near = null, ?string $pin = null): ?array
+    {
+        $area = trim($area);
+        if ($area === '') {
+            return null;
+        }
+        $canon = $this->skills->canonical($area, 'locality');
+        if ($hit = Localities::find(array_merge([$area, $canon], $this->skills->termsFor($canon)), $near, $pin)) {
+            return ['lat' => $hit['lat'], 'lng' => $hit['lng']];
+        }
+        return self::pointOf($canon) ?? self::pointOf(PlacePoints::clean($area));
     }
 
     /** @var array<string, array{lat: float, lng: float}>|null */

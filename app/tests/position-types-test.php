@@ -217,7 +217,7 @@ foreach ($qs->questionsFor([$rowOf($staff)], $cand) as $qq) {
         default => (string) ($qq['prefill'] ?? ''),
     };
 }
-$post = array_merge($post, ['ctc_current' => '3', 'ctc_min' => '3.5', 'ctc_expected' => '4', 'locality' => 'Anna Nagar', 'keep' => '1']);
+$post = array_merge($post, ['ctc_current' => '3', 'ctc_min' => '3.5', 'ctc_expected' => '4', 'locality' => 'Anna Nagar', 'pin' => '411045', 'keep' => '1']);
 $errs = $qs->submit($q2, $post);
 $check('their answer is saved: "more_info"', !$errs && $db->col('SELECT open_to_contract FROM candidates WHERE id = ?', [$cid]) === 'more_info');
 if ($errs) {

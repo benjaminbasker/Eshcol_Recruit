@@ -145,7 +145,7 @@ final class Shortlists
         $cl = $db->one('SELECT cl.interview_address, cl.maps_url FROM roles r JOIN clients cl ON cl.id = r.client_id WHERE r.id = ?', [$a['role_id']]) ?: [];
         $cm = new Commute(new Skills($db));
         $office = $cm->localityIn($cl['interview_address'] ?? null, $cl['maps_url'] ?? null);
-        $how = $office ? $cm->between($a['locality'] ?? null, $a['location'] ?? null, $office) : null;
+        $how = $office ? $cm->between($a['locality'] ?? null, $a['location'] ?? null, $office, $a['pin_code'] ?? null) : null;
         $distance = self::distanceLine($how, $office['locality'] ?? null);
         // Career at a glance for the client's cover page (option C, 20 Nov 2026): the dated jobs, newest first, as the CV
         // reader found them (Claude's reading when there is one, else the dates in the CV text). Only facts from the CV.

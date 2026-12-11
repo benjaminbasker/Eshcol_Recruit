@@ -135,6 +135,7 @@ $fill = function (string $html): array {
                 $n === 'qualifications' => 'B.Com (2020)',
                 $n === 'location' => 'Chennai',
                 $n === 'locality' => 'Tambaram',
+                $n === 'pin' => '600045',
                 default => 'Zz answer',
             };
         }

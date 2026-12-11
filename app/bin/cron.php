@@ -152,6 +152,10 @@ $tasks = [
     'field_inventory' => [fn () => $dueDaily('field_inventory', 1) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\FieldInventory($app))->runDue(2);
     }],
+    // The localities of India (11 Dec 2026): when the list in the zip is new, loaded a chunk a run, then swapped in.
+    'localities' => [fn () => $dueEvery('localities', 5) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\Localities($app))->loadDue();
+    }],
     // Road distances (10 Dec 2026): Google is asked for waiting pairs every 10 minutes, up to the daily limit.
     'road_distances' => [fn () => $dueEvery('road_distances', 10) && !(new \Eshcol\Ats\Services\Migrator($app))->pending() && \Eshcol\Ats\Services\RoadDistances::enabled($app), function () use ($app, $dueDaily, $mark) {
         $R = new \Eshcol\Ats\Services\RoadDistances($app);

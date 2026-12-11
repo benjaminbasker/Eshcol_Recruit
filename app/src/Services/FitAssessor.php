@@ -1121,7 +1121,7 @@ TXT;
         $cm = new Commute($this->skills());
         $cl = $this->app->db->one('SELECT interview_address, maps_url FROM clients WHERE id = ?', [$role['client_id']]) ?: [];
         $office = $cm->localityIn((string) ($cl['interview_address'] ?? ''), $cl['maps_url'] ?? null);
-        $commute = $cm->between($c['locality'] ?? null, $c['location'] ?? null, $office);
+        $commute = $cm->between($c['locality'] ?? null, $c['location'] ?? null, $office, $c['pin_code'] ?? null);
         $facts = 'Location: ' . trim(($c['locality'] ? $c['locality'] . ', ' : '') . ($c['location'] ?: 'not stated'), ', ')
             . ($commute ? '; commute to the client\'s office: ' . $commute['label'] : '')
             . '; notice: ' . ($c['notice_days'] !== null ? (int) $c['notice_days'] . ' days' : 'not stated')

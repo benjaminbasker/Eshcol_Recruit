@@ -85,12 +85,12 @@ $roleRow = fn (int $id) => $db->one('SELECT * FROM roles WHERE id = ?', [$id]);
 echo "The questions\n";
 $qList = $svc->questions($roleRow($role));
 $keys = array_column($qList, 'key');
-$check('part 1 checks their details, part 2 the details we need, part 3 the role', $keys === ['full_name', 'phone', 'email', 'linkedin', 'location', 'locality', 'current_company', 'current_title', 'experience', 'qualifications',
+$check('part 1 checks their details, part 2 the details we need, part 3 the role', $keys === ['full_name', 'phone', 'email', 'linkedin', 'location', 'locality', 'pin', 'current_company', 'current_title', 'experience', 'qualifications',
     'ctc_current', 'ctc_min', 'notice', 'relocate', 'permission', "q$gst", "q$erp", 'notes']);
 $check('"the salary you are hoping for" is no longer asked (9 Dec 2026): only the lowest you would accept', !in_array('ctc_expected', $keys, true));
 $check('last, an optional "Anything else you would like to share with us?"', end($qList)['prompt'] === 'Anything else you would like to share with us?' && !end($qList)['required'] && end($qList)['kind'] === 'textarea');
 $req = array_column(array_filter($qList, fn ($q) => $q['required']), 'key');
-$check('must be answered: name, city, locality, current and lowest salary, joining time, the role\'s questions', $req === ['full_name', 'location', 'locality', 'ctc_current', 'ctc_min', 'notice', 'relocate', 'permission', "q$gst", "q$erp"]);
+$check('must be answered: name, city, locality, PIN, current and lowest salary, joining time, the role\'s questions', $req === ['full_name', 'location', 'locality', 'pin', 'ctc_current', 'ctc_min', 'notice', 'relocate', 'permission', "q$gst", "q$erp"]);
 $byKey = array_column($qList, null, 'key');
 $check('every salary question says "in lakhs per annum"', str_contains($byKey['ctc_current']['prompt'], 'in lakhs per annum') && str_contains($byKey['ctc_min']['prompt'], 'in lakhs per annum'));
 $check('the minimum-salary question asks for realism', str_contains($byKey['ctc_min']['prompt'], 'lowest salary') && str_contains($byKey['ctc_min']['hint'], 'realistic'));
@@ -132,7 +132,7 @@ $check('missing and wrong answers are pointed out, nothing saved', isset($errors
 $check('…but optional ones are not required (expected salary, employer)', !isset($errors['ctc_expected']) && !isset($errors['current_company']) && !isset($errors['phone']));
 $check('a wrong salary says "lakhs per annum"', str_contains($errors['ctc_current'], 'lakhs per annum'));
 $before = $cand($p);
-$answers = ['full_name' => 'Pooja R Qtest', 'phone' => (string) $before['phone'], 'email' => "pooja.new.$tag@candidates.test", 'location' => 'bangalore', 'locality' => 'whitefield',
+$answers = ['full_name' => 'Pooja R Qtest', 'phone' => (string) $before['phone'], 'email' => "pooja.new.$tag@candidates.test", 'location' => 'bangalore', 'locality' => 'whitefield', 'pin' => '411045',
     'current_title' => 'Senior Accountant', 'experience' => '6', 'qualifications' => 'M.Com',
     'ctc_current' => '4,5', 'ctc_expected' => '7.5', 'ctc_min' => '9', 'notice' => '8 weeks', 'relocate' => 'No', 'permission' => 'Yes', "q$gst" => 'No', "q$erp" => 'Neither'];
 $answers['ctc_min'] = '6.5'; // "hoping for" is no longer on the form, so it is ignored
@@ -155,7 +155,7 @@ $check('other flags: where they can work, notice, your own answers', in_array('N
     && in_array('Have you filed GST returns yourself?: No', $flags, true) && in_array('Which accounting software do you use daily?: Neither', $flags, true));
 $bd = (string) $db->col('SELECT score_breakdown FROM applications WHERE id = ?', [$pa]);
 $check('the score now judges salary by the minimum', str_contains($bd, 'lowest they would accept'));
-$check('all 15 answers kept (the permission question too) with the questions as asked', (int) $db->col('SELECT COUNT(*) FROM questionnaire_answers WHERE questionnaire_id = ?', [$q['id']]) === 15);
+$check('all 16 answers kept (the PIN too) (the permission question too) with the questions as asked', (int) $db->col('SELECT COUNT(*) FROM questionnaire_answers WHERE questionnaire_id = ?', [$q['id']]) === 16);
 $check('their own experience figure replaces the CV\'s, marked as theirs', (int) $c['exp_months'] === 72 && ($src['exp_months'] ?? '') === 'candidate');
 $check('unticking "keep my details" is recorded for you, not acted on', $c['removal_requested_at'] !== null && (bool) $db->col('SELECT id FROM candidates WHERE id = ?', [$p]));
 $check('nobody is moved: still in the first stage', (int) $db->col('SELECT stage_id FROM applications WHERE id = ?', [$pa]) === (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1"));
@@ -199,7 +199,7 @@ $check('a second role joins the same email and the same link', count(array_uniqu
 $tRoles = $svc->openRoles((int) $tq['id']);
 $tKeys = array_column($svc->questionsFor($tRoles, $cand($t1)), 'key');
 $check('one page for both roles: one "where can you work" question for the one place', count(array_filter($tKeys, fn ($k) => str_starts_with($k, 'relocate'))) === 1 && in_array("q$gst", $tKeys, true));
-$errs = $svc->submit($svc->byToken($tokenIn($mail['text'])), ['full_name' => 'Tara Thankyou', 'location' => 'Pune', 'locality' => 'Baner', 'ctc_current' => '4', 'ctc_min' => '4.5', 'notice' => '4 weeks',
+$errs = $svc->submit($svc->byToken($tokenIn($mail['text'])), ['full_name' => 'Tara Thankyou', 'location' => 'Pune', 'locality' => 'Baner', 'pin' => '411045', 'ctc_current' => '4', 'ctc_min' => '4.5', 'notice' => '4 weeks',
     'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', "q$erp" => 'Tally Prime', 'notes' => "I took a 6-month break in 2025 to care for my mother.\nI can buy out my notice.", 'keep' => '1']);
 $child = $db->one('SELECT * FROM questionnaires WHERE parent_id = ?', [$tq['id']]);
 $tm = $db->one('SELECT * FROM candidate_messages WHERE candidate_id = ?', [$t1]);
@@ -218,7 +218,7 @@ $m3 = $db->one('SELECT * FROM email_queue WHERE id = ?', [$ack->acknowledge($n, 
 $nq = $db->one('SELECT * FROM questionnaires WHERE candidate_id = ?', [$n]);
 $check('a CV with no role also gets the link ("a role with an Eshcol Global client")', $m3 && str_contains($m3['html'], 'Complete my application') && $nq && $nq['application_id'] === null
     && str_contains($m3['text'], 'a role with an Eshcol Global client') && $m3['subject'] === "We've received your CV: one step left");
-$errs = $svc->submit($svc->byToken($tokenIn($m3['text'])), ['full_name' => 'Nora Norole', 'location' => 'Pune', 'locality' => 'Kothrud', 'ctc_current' => '3', 'ctc_min' => '3.5', 'notice' => 'Immediate joiner', 'keep' => '1']);
+$errs = $svc->submit($svc->byToken($tokenIn($m3['text'])), ['full_name' => 'Nora Norole', 'location' => 'Pune', 'locality' => 'Kothrud', 'pin' => '411045', 'ctc_current' => '3', 'ctc_min' => '3.5', 'notice' => 'Immediate joiner', 'keep' => '1']);
 $check('…and their answers update the record', $errs === [] && (float) $cand($n)['ctc_min_lpa'] === 3.5 && (int) $cand($n)['notice_days'] === 0 && $cand($n)['locality'] === 'Kothrud');
 
 echo "\nThe thank-you email waits while the CV is being read\n";
@@ -329,7 +329,7 @@ $check('…and leave the list once marked', !in_array("$n:0", $pendIds(), true))
 [$z, $za] = $person('Zara Nilnote', $role);
 $zq = $svc->create($za, $uid);
 $svc->submit($svc->byToken((string) \Eshcol\Ats\Secrets::open($app, (string) $db->col('SELECT token_enc FROM questionnaires WHERE id = ?', [$zq]), 'questionnaire')),
-    ['full_name' => 'Zara Nilnote', 'location' => 'Pune', 'locality' => 'Aundh', 'ctc_current' => '3', 'ctc_min' => '3.5', 'notice' => '2 weeks', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', "q$erp" => 'SAP', 'notes' => 'Nil.', 'keep' => '1']);
+    ['full_name' => 'Zara Nilnote', 'location' => 'Pune', 'locality' => 'Aundh', 'pin' => '411045', 'ctc_current' => '3', 'ctc_min' => '3.5', 'notice' => '2 weeks', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', "q$erp" => 'SAP', 'notes' => 'Nil.', 'keep' => '1']);
 $check('"Nil" in "Anything else" is not sent to you as a message', $db->col('SELECT status FROM questionnaires WHERE id = ?', [$zq]) === 'answered' && !$db->col('SELECT COUNT(*) FROM candidate_messages WHERE candidate_id = ?', [$z]));
 
 echo "\nAt a glance (the Responses dashboard)\n";
@@ -355,7 +355,7 @@ foreach (['Gita Glance', 'Hari Glance', 'Isha Glance', 'Jai Glance', 'Kavi Glanc
     }
 }
 $qOf = fn (int $i) => $svc->byToken((string) \Eshcol\Ats\Secrets::open($app, (string) $db->col('SELECT token_enc FROM questionnaires WHERE id = ?', [$g[$i][1]['id']]), 'questionnaire'));
-$svc->submit($qOf(0), ['full_name' => 'Gita Glance', 'location' => 'Pune', 'locality' => 'Baner', 'ctc_current' => '3', 'ctc_min' => '3.5', 'notice' => '2 weeks', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', "q$erp" => 'SAP', 'keep' => '1']);
+$svc->submit($qOf(0), ['full_name' => 'Gita Glance', 'location' => 'Pune', 'locality' => 'Baner', 'pin' => '411045', 'ctc_current' => '3', 'ctc_min' => '3.5', 'notice' => '2 weeks', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', "q$erp" => 'SAP', 'keep' => '1']);
 $svc->decline($qOf(1));
 $svc->markOpened($qOf(2));
 $db->run('UPDATE questionnaires SET reminded_at = NOW() - INTERVAL 1 MINUTE WHERE id = ? OR parent_id = ?', [$g[3][1]['id'], $g[3][1]['id']]);
@@ -377,7 +377,7 @@ $check('a person counts once, whatever number of requests they had', $after['peo
 $ll = $leadOf($lc);
 $db->run("UPDATE email_queue SET status = 'sent', sent_at = NOW() WHERE id = ?", [$ll['email_id']]);
 $lq = $svc->byToken((string) \Eshcol\Ats\Secrets::open($app, (string) $db->col('SELECT token_enc FROM questionnaires WHERE id = ?', [$ll['id']]), 'questionnaire'));
-$svc->submit($lq, ['full_name' => 'Lila Glance', 'location' => 'Pune', 'locality' => 'Aundh', 'ctc_current' => '4', 'ctc_min' => '7', 'notice' => '2 weeks', 'keep' => '1']);
+$svc->submit($lq, ['full_name' => 'Lila Glance', 'location' => 'Pune', 'locality' => 'Aundh', 'pin' => '411045', 'ctc_current' => '4', 'ctc_min' => '7', 'notice' => '2 weeks', 'keep' => '1']);
 $imp->attach($lc, $role, $uid, 'database');
 $r2 = $rowOf($svc->dashboard());
 $check('by role counts everyone on the role, even when their request came with no role (CV put on the role later)', $r2['on'] - $ra['on'] === 1
@@ -396,7 +396,7 @@ $check('the ₹6 L position still asks lakhs a year', ($byKey['ctc_min']['kind']
 $svc->invite($mpa, $uid);
 $mq = $db->one("SELECT * FROM questionnaires WHERE application_id = ? AND status = 'sent'", [$mpa]);
 $mq = $svc->byToken($tokenOf((int) $mq['id']));
-$mAns = ['full_name' => 'Mani Monthly', 'location' => 'Pune', 'locality' => 'Aundh', 'ctc_current' => '15,000', 'ctc_min' => '18', 'notice' => 'Immediate joiner', 'relocate' => 'Yes', 'permission' => 'Yes', 'keep' => '1'];
+$mAns = ['full_name' => 'Mani Monthly', 'location' => 'Pune', 'locality' => 'Aundh', 'pin' => '411045', 'ctc_current' => '15,000', 'ctc_min' => '18', 'notice' => 'Immediate joiner', 'relocate' => 'Yes', 'permission' => 'Yes', 'keep' => '1'];
 $e1 = $svc->submit($mq, $mAns);
 $check('"18" per month asks for the full amount', str_contains($e1['ctc_min'] ?? '', 'full amount'), json_encode($e1));
 $mAns['ctc_min'] = '90000';
@@ -413,7 +413,7 @@ $check('the saved answer says what they typed', str_contains($saved, 'lakhs per 
 $svc->invite($ypa, $uid);
 $yq = $db->one("SELECT * FROM questionnaires WHERE application_id = ? AND status = 'sent'", [$ypa]);
 $yq = $svc->byToken($tokenOf((int) $yq['id']));
-$yAns = ['full_name' => 'Yamini Yearly', 'location' => 'Pune', 'locality' => 'Aundh', 'ctc_current' => '0', 'ctc_min' => '20', 'notice' => 'Immediate joiner', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', "q$erp" => 'SAP', 'keep' => '1'];
+$yAns = ['full_name' => 'Yamini Yearly', 'location' => 'Pune', 'locality' => 'Aundh', 'pin' => '411045', 'ctc_current' => '0', 'ctc_min' => '20', 'notice' => 'Immediate joiner', 'relocate' => 'Yes', 'permission' => 'Yes', "q$gst" => 'Yes', "q$erp" => 'SAP', 'keep' => '1'];
 $y1 = $svc->submit($yq, $yAns);
 $check('"20" lakhs on a ₹6 L position: "did you mean ₹20,000 a month?"', str_contains($y1['ctc_min'] ?? '', '₹20,000 a month') && isset($y1['_confirm_pay']), json_encode($y1));
 $yAns['confirm_pay'] = '1';

@@ -127,6 +127,7 @@ $router->post('/applications/{id}/override', [CandidateController::class, 'overr
 // Screening questionnaire: the candidate's personal link (public), and your side
 $router->get('/q/{token}', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'show'], public: true);
 $router->post('/q/{token}', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'submit'], public: true);
+$router->get('/q/{token}/places', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'places'], public: true);
 $router->get('/q/{token}/no', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'decline'], public: true);
 $router->post('/q/{token}/no', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'declineSave'], public: true);
 $router->get('/details-requests', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'askPage']);
