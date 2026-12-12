@@ -73,16 +73,38 @@ final class YourDecisions
         } catch (\PDOException) {
             // screening_feedback arrives with update 089
         }
-        usort($out, fn ($a, $b) => strcmp($b['when'], $a['when']));
-        // One line per person: the newest decision on them.
-        $seen = [];
-        $out = array_values(array_filter($out, function ($d) use (&$seen) {
-            if (isset($seen[$d['application_id']])) {
-                return false;
+        // 12 Dec 2026: thumbs and comments on single points, one decision per person listing each point.
+        try {
+            $pts = [];
+            foreach ($db->all("SELECT f.application_id, f.point, f.verdict, f.note, f.state, f.line_text, COALESCE(f.updated_at, f.created_at) AS created_at, a.candidate_id
+                    FROM screening_point_feedback f JOIN applications a ON a.id = f.application_id
+                    WHERE a.role_id = ? AND COALESCE(f.updated_at, f.created_at) < ? AND (f.verdict = 'down' OR f.note IS NOT NULL)
+                    ORDER BY f.id DESC LIMIT 200", [$roleId, $before]) as $f) {
+                $id = (int) $f['application_id'];
+                $pts[$id] ??= ['kind' => 'points', 'recruit' => '', 'points' => []] + self::row($f, '');
+                $pts[$id]['points'][] = ['said' => (string) $f['line_text'], 'verdict' => (string) $f['verdict'], 'note' => trim((string) $f['note'])];
+                $pts[$id]['when'] = max($pts[$id]['when'], (string) $f['created_at']);
             }
-            return $seen[$d['application_id']] = true;
-        }));
-        return array_slice($out, 0, self::MAX);
+            // Point comments are the most specific: they come before a whole-list thumb on the same person.
+            foreach ($pts as $p) {
+                $p['when'] .= '~';
+                $out[] = $p;
+            }
+        } catch (\PDOException) {
+            // screening_point_feedback arrives with update 108
+        }
+        usort($out, fn ($a, $b) => strcmp($b['when'], $a['when']));
+        // One line per person: the newest decision on them, carrying any point comments on them too.
+        $keep = [];
+        foreach ($out as $d) {
+            $id = $d['application_id'];
+            if (!isset($keep[$id])) {
+                $keep[$id] = $d;
+            } elseif (!empty($d['points']) && empty($keep[$id]['points'])) {
+                $keep[$id]['points'] = $d['points'];
+            }
+        }
+        return array_slice(array_values($keep), 0, self::MAX);
     }
 
     private static function row(array $h, string $note): array
@@ -140,10 +162,18 @@ final class YourDecisions
             'brought_back' => 'Recruit ' . $d['recruit'] . '; the recruiter BROUGHT THEM BACK',
             'turned_down' => ($d['recruit'] !== '' ? 'Recruit ' . $d['recruit'] . '; ' : '') . 'the recruiter TURNED THEM DOWN',
             'checklist_wrong' => 'the recruiter said the screening checklist was WRONG for them',
+            'points' => 'the recruiter marked points of the screening checklist',
             default => 'the recruiter said the screening checklist was RIGHT for them',
         };
         $note = $d['note'] !== '' ? FitAssessor::blind(mb_strimwidth($d['note'], 0, self::NOTE_CHARS, '…'), $c) : '';
-        return ($who !== '' ? "A candidate ($who): " : 'A candidate: ') . $what . ($note !== '' ? '. Their reason: "' . $note . '"' : '') . '.';
+        $pts = [];
+        foreach (array_slice((array) ($d['points'] ?? []), 0, 7) as $p) {
+            $pn = $p['note'] !== '' ? FitAssessor::blind(mb_strimwidth($p['note'], 0, self::NOTE_CHARS, '…'), $c) : '';
+            $pts[] = '"' . FitAssessor::blind(mb_strimwidth($p['said'], 0, 160, '…'), $c) . '" was '
+                . ($p['verdict'] === 'down' ? 'WRONG' : ($p['verdict'] === 'up' ? 'RIGHT' : 'commented on')) . ($pn !== '' ? ' ("' . $pn . '")' : '');
+        }
+        return ($who !== '' ? "A candidate ($who): " : 'A candidate: ') . $what . ($note !== '' ? '. Their reason: "' . $note . '"' : '')
+            . ($pts ? '. Checklist points: ' . implode('; ', $pts) : '') . '.';
     }
 
     private function workOf(int $applicationId): string

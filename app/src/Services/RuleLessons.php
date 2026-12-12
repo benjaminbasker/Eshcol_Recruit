@@ -75,6 +75,19 @@ final class RuleLessons
                 $hits[$k][(int) $d['application_id']] ??= ['how' => 'Your thumbs down on the checklist', 'note' => (string) $d['note']];
             }
         }
+        // 12 Dec 2026: 👎 on one point. On a missed point the rule was too strict (counts for A4's small change); on a
+        // point marked as met or to check, it is a lesson only ("strict" false), listed under that point.
+        try {
+            foreach ($db->all("SELECT application_id, point, state, note, line_text FROM screening_point_feedback WHERE verdict = 'down'
+                    AND COALESCE(updated_at, created_at) >= ? AND COALESCE(updated_at, created_at) < ? + INTERVAL 1 DAY", [$from, $to]) as $d) {
+                $k = isset(self::RULES[$d['point']]) ? (string) $d['point'] : 'lenient';
+                $miss = $d['state'] === ScreeningChecklist::MISS;
+                $hits[$k][(int) $d['application_id']] = ['how' => 'Your thumbs down on "' . mb_strimwidth((string) $d['line_text'], 0, 110, '…') . '"' . ($miss ? '' : ' (it was not a miss)'),
+                    'note' => (string) $d['note'], 'strict' => $miss];
+            }
+        } catch (\PDOException) {
+            // before update 108
+        }
         $out = [];
         foreach ($hits as $k => $apps) {
             $people = [];
@@ -251,6 +264,9 @@ final class RuleLessons
         foreach ($this->lessons($from, $to) as $l) {
             $byRole = [];
             foreach ($l['people'] as $p) {
+                if (($p['strict'] ?? true) === false) {
+                    continue; // a 👎 on a point that was not a miss: a lesson, not a reason to loosen the rule
+                }
                 $byRole[(int) $p['role_id']][(int) $p['application_id']] = $p;
             }
             foreach ($byRole as $roleId => $people) {

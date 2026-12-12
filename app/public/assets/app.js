@@ -585,3 +585,52 @@ document.addEventListener('keydown', function (ev) {
     }
   });
 })();
+
+// 👍 / 👎 / 💬 on each checklist point (12 Dec 2026): saved without leaving the page. 👎 opens the comment box;
+// Enter (or leaving the box) saves the comment and keeps the thumb already given.
+(function () {
+  function save(f, verdict, withNote) {
+    var fd = new FormData(f);
+    fd.set('verdict', verdict);
+    if (!withNote) { fd.delete('note'); }
+    fd.append('ajax', '1');
+    return fetch(f.action, { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) { throw new Error(); } return r.json(); })
+      .then(function (j) { if (!j.ok) { throw new Error(); } return j; })
+      .catch(function () { toast('Could not save that. Please reload and try again.', true); throw new Error(); });
+  }
+  function openNote(f) {
+    var n = f.closest('li').querySelector('.ck-note'), c = f.querySelector('[data-ck-comment]');
+    n.hidden = false; c.setAttribute('aria-expanded', 'true'); n.focus();
+  }
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (!f.matches || !f.matches('form[data-checklist-point]')) { return; }
+    ev.preventDefault();
+    var btn = ev.submitter;
+    if (!btn || !btn.value) { return; }
+    save(f, btn.value, false).then(function () {
+      f.querySelectorAll('button[name="verdict"]').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      var n = f.closest('li').querySelector('.ck-note');
+      if (btn.value === 'down' && !n.value) { openNote(f); }
+      else { toast(btn.value === 'up' ? 'Thanks: that point is right' : 'Thanks: that point is wrong'); }
+    }, function () {});
+  });
+  document.addEventListener('click', function (ev) {
+    var c = ev.target.closest && ev.target.closest('[data-ck-comment]');
+    if (!c) { return; }
+    var f = c.form, n = f.closest('li').querySelector('.ck-note');
+    if (n.hidden) { openNote(f); } else if (!n.value) { n.hidden = true; c.setAttribute('aria-expanded', 'false'); }
+    else { n.focus(); }
+  });
+  function saveNote(n) {
+    if (n.value === n.defaultValue) { return; }
+    save(n.form, '', true).then(function () { n.defaultValue = n.value; toast('Comment saved'); }, function () {});
+  }
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('.ck-note')) { ev.preventDefault(); saveNote(ev.target); }
+  });
+  document.addEventListener('focusout', function (ev) {
+    if (ev.target.matches && ev.target.matches('.ck-note')) { saveNote(ev.target); }
+  });
+})();

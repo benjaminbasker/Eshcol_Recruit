@@ -30,6 +30,27 @@ final class ChecklistController extends Controller
         Http::redirect('/candidates/' . (int) $a['candidate_id'] . '#app-' . $id);
     }
 
+    /** 12 Dec 2026: 👍 / 👎 and a comment on one point of the checklist, saved without leaving the page. */
+    public function ratePoint(int $id): never
+    {
+        $a = $this->findOr404('applications', $id);
+        if (!\Eshcol\Ats\Access::allows(Auth::user(), 'application', $id)) {
+            Http::abort(403);
+        }
+        $point = (string) ($_POST['point'] ?? '');
+        $verdict = (string) ($_POST['verdict'] ?? '');
+        $note = array_key_exists('note', $_POST) ? (string) $_POST['note'] : null;
+        $ok = (new ScreeningChecklist($this->app))->pointFeedback($id, (int) Auth::user()['id'], $point, $verdict, $note);
+        if ($ok) {
+            Audit::log('screening_point_feedback', 'candidate', (int) $a['candidate_id'], ['role' => (int) $a['role_id'], 'point' => $point, 'verdict' => $verdict]);
+        }
+        if (($_POST['ajax'] ?? '') === '1') {
+            Http::json(['ok' => $ok]);
+        }
+        Http::flash($ok ? 'ok' : 'error', $ok ? 'Thanks: saved on that point.' : 'That point is no longer on the checklist.');
+        Http::redirect('/candidates/' . (int) $a['candidate_id'] . '#app-' . $id);
+    }
+
     /** "checklist" (one point missed stays in) or "rules" (the old way), and the distance that counts as near. Owner only. */
     public function settings(): never
     {

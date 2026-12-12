@@ -104,7 +104,7 @@ $top = max(1, (int) ($funnel[0]['n'] ?? 0));
 <h2 id="checklist-feedback"><?= icon('check') ?> Your verdict on the screening checklists, in this period</h2>
 <div class="card">
   <?php if (!$ckFeedback['up'] && !$ckFeedback['down']): ?>
-    <p class="muted" style="margin:0">None yet. On a candidate's page, press 👍 or 👎 under the checklist for a position. The 👎 ones show here, so you can see where the screening goes wrong.</p>
+    <p class="muted" style="margin:0">None yet. On a candidate's page, press 👍 or 👎 on any point of the checklist for a position, with a comment if you like. The 👎 ones show here, so you can see where the screening goes wrong.</p>
   <?php else: ?>
     <p style="margin:0"><b><?= (int) $ckFeedback['up'] ?></b> right · <b><?= (int) $ckFeedback['down'] ?></b> wrong<?= ($ckFeedback['up'] + $ckFeedback['down']) ? ' (' . round($ckFeedback['up'] / ($ckFeedback['up'] + $ckFeedback['down']) * 100) . '% right)' : '' ?></p>
     <?php if ($ckFeedback['downs']): ?><ul class="small" style="margin:8px 0 0;padding-left:18px"><?php foreach ($ckFeedback['downs'] as $d): ?>

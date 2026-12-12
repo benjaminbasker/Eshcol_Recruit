@@ -266,6 +266,45 @@ final class ScreeningChecklist
         }
     }
 
+    /**
+     * 12 Dec 2026: 👍 / 👎 and a comment on one point of the checklist. $verdict '' keeps the verdict already given (a
+     * comment on its own). The point as it read then is kept, so the lesson stays right after the checklist changes.
+     * Returns false when the point is not on this application's checklist.
+     */
+    public function pointFeedback(int $applicationId, int $userId, string $point, string $verdict, ?string $note): bool
+    {
+        $line = null;
+        foreach (($this->forApplication($applicationId)['lines'] ?? []) as $l) {
+            if ($l['key'] === $point) {
+                $line = $l;
+            }
+        }
+        if (!$line || !in_array($verdict, ['', 'up', 'down'], true)) {
+            return false;
+        }
+        $note = $note === null ? null : (mb_substr(trim($note), 0, 300) ?: '');
+        $this->app->db->run('INSERT INTO screening_point_feedback (application_id, user_id, point, verdict, note, state, line_text, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+            ON DUPLICATE KEY UPDATE verdict = COALESCE(VALUES(verdict), verdict), note = IF(? IS NULL, note, NULLIF(VALUES(note), \'\')),
+                state = VALUES(state), line_text = VALUES(line_text), updated_at = NOW()',
+            [$applicationId, $userId, $point, $verdict ?: null, $note === '' ? null : $note, $line['state'], mb_substr($line['label'] . ': ' . $line['text'], 0, 400), $note]);
+        return true;
+    }
+
+    /** Your 👍 / 👎 and comment on each point of this application's checklist: point => [verdict, note]. */
+    public function pointsOf(int $applicationId, int $userId): array
+    {
+        try {
+            $out = [];
+            foreach ($this->app->db->all('SELECT point, verdict, note FROM screening_point_feedback WHERE application_id = ? AND user_id = ?', [$applicationId, $userId]) as $r) {
+                $out[$r['point']] = $r;
+            }
+            return $out;
+        } catch (\PDOException) {
+            return []; // before update 108
+        }
+    }
+
     /** For the Reports page: thumbs up and down in the period, and the latest "down"s with your note. */
     public function feedbackSummary(string $from, string $to): array
     {
@@ -275,7 +314,25 @@ final class ScreeningChecklist
             $down = $db->all("SELECT f.application_id, f.note, a.candidate_id, a.role_id, c.full_name, r.title FROM screening_feedback f
                 JOIN applications a ON a.id = f.application_id JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id
                 WHERE f.verdict = 'down' AND DATE(COALESCE(f.updated_at, f.created_at)) BETWEEN ? AND ? ORDER BY COALESCE(f.updated_at, f.created_at) DESC LIMIT 20", [$from, $to]);
-            return ['up' => (int) ($n['up'] ?? 0), 'down' => (int) ($n['down'] ?? 0), 'downs' => $down];
+            $up = (int) ($n['up'] ?? 0);
+            $dn = (int) ($n['down'] ?? 0);
+            try {
+                // 12 Dec 2026: thumbs on single points count too, and the 👎 ones are listed with the point.
+                $p = $db->one("SELECT SUM(verdict = 'up') AS up, SUM(verdict = 'down') AS down FROM screening_point_feedback WHERE DATE(COALESCE(updated_at, created_at)) BETWEEN ? AND ?", [$from, $to]);
+                $up += (int) ($p['up'] ?? 0);
+                $dn += (int) ($p['down'] ?? 0);
+                $pd = $db->all("SELECT f.application_id, f.note, f.line_text, a.candidate_id, a.role_id, c.full_name, r.title, COALESCE(f.updated_at, f.created_at) AS at
+                    FROM screening_point_feedback f JOIN applications a ON a.id = f.application_id JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id
+                    WHERE f.verdict = 'down' AND DATE(COALESCE(f.updated_at, f.created_at)) BETWEEN ? AND ? ORDER BY at DESC LIMIT 30", [$from, $to]);
+                foreach ($pd as &$x) {
+                    $x['note'] = '"' . mb_strimwidth((string) $x['line_text'], 0, 120, '…') . '"' . ($x['note'] ? ': ' . $x['note'] : '');
+                }
+                unset($x);
+                $down = array_slice(array_merge($pd, $down), 0, 30);
+            } catch (\PDOException) {
+                // before update 108
+            }
+            return ['up' => $up, 'down' => $dn, 'downs' => $down];
         } catch (\Throwable $e) {
             \Eshcol\Ats\App::logError('checklist thumbs report', $e);
             return ['up' => 0, 'down' => 0, 'downs' => []];
