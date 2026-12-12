@@ -41,12 +41,8 @@ $groups = [
         ['/settings/staffing', 'Rates, wages and licence', 'staffing statutory rates minimum wages da licence'],
     ],
 ];
-// New words waiting for a decision show their number here, as the dictionary page no longer repeats the link.
-try {
-    $newWordsN = (int) \Eshcol\Ats\App::get()->db->col("SELECT COUNT(*) FROM dictionary_suggestions WHERE status = 'new' AND origin = 'cv'");
-} catch (\Throwable) {
-    $newWordsN = 0; // drawn without the app (a test): no number
-}
+// No number on New words since 12 Dec 2026: they are added (3+ CVs) or dropped (90 days) by themselves, nothing waits on you.
+$newWordsN = 0;
 // The open page: the longest address it starts with ("/settings" alone is Pipeline stages; a reader test is Reader test).
 $here = $path === '/settings' ? '/settings/stages' : $path;
 $best = '';

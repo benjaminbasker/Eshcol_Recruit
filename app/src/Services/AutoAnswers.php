@@ -6,6 +6,7 @@ namespace Eshcol\Ats\Services;
 use Anthropic\Client;
 use Eshcol\Ats\App;
 use Eshcol\Ats\Audit;
+use Eshcol\Ats\Secrets;
 
 /**
  * Simple candidate questions answered by Claude (A9, Benjamin 11 Dec 2026: "Build A1 to A9").
