@@ -189,7 +189,10 @@ $tasks = [
     // that comes at night waits for the morning). Anything it isn't sure of stays for Benjamin.
     'auto_answers' => [fn () => $dueEvery('auto_answers', 10) && (int) date('G') >= 8 && (int) date('G') < 21 && !(new \Eshcol\Ats\Services\Migrator($app))->pending()
             && \Eshcol\Ats\Services\AutoAnswers::enabled($app), function () use ($app) {
-        return (new \Eshcol\Ats\Services\AutoAnswers($app))->run();
+        // Stage 3 (12 Dec 2026): numbers not in Recruit too (job seeker, company, supplier), sharing the daily ceiling.
+        $out = (new \Eshcol\Ats\Services\AutoAnswers($app))->run();
+        $more = \Eshcol\Ats\Services\StrangerAnswers::enabled($app) ? (new \Eshcol\Ats\Services\StrangerAnswers($app))->run() : '';
+        return trim($out . ($out !== '' && $more !== '' ? '; ' : '') . $more);
     }],
     // A4 (11 Dec 2026): Monday 6 am, small screening-rule changes your own decisions point to (3+ people on one
     // position in 30 days, a change of 20% at most), each with an Undo on Reports and a line on My day.

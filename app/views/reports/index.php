@@ -178,6 +178,34 @@ if ($salRej): ?>
   <?php endif; ?>
 </div>
 
+<?php // 12 Dec 2026, Stage 3: numbers not in Recruit, read by Claude. ?>
+<div class="card" id="numbers-not-in-recruit">
+  <h2>Numbers not in Recruit, read by Claude</h2>
+  <p class="small muted" style="margin:0 0 8px">WhatsApp messages from numbers that are not candidates, when a keyword reply did not settle them (a message of 5 words or more always comes here, not to a keyword inside it). Claude places who wrote: job seekers get an answer from the Candidate FAQ, companies and property owners a short reply from our services (never a price) and the enquiry comes to you on My day and by email; suppliers and anything unclear are left for you.</p>
+  <?php if (empty($strangerAnswers)): ?>
+    <p class="small muted" style="margin:0">Nothing yet.</p>
+  <?php else: $senders = ['job_seeker' => 'Job seeker', 'company' => 'Company', 'supplier' => 'Supplier', 'other' => 'Other', 'ack' => 'Acknowledgement'];
+    $outcomes = ['answered' => 'Answered', 'no_reply' => 'No reply needed', 'for_you' => 'Left for you', 'failed' => 'Could not read: left for you']; ?>
+  <div class="table-wrap"><table class="list compact">
+    <thead><tr><th>When</th><th>Who</th><th>Their message</th><th>What Claude did</th><th><span class="sr-only">Your verdict</span></th></tr></thead>
+    <tbody><?php foreach ($strangerAnswers as $x): $num = '+91 ' . substr((string) $x['from_number'], 0, 5) . ' ' . substr((string) $x['from_number'], 5); ?>
+      <tr id="sa-<?= (int) $x['id'] ?>">
+        <td class="small nowrap"><?= e(date('j M, g:i a', strtotime((string) $x['created_at']))) ?></td>
+        <td class="small"><a href="/whatsapp#others"><?= e($num) ?></a><br><span class="muted"><?= e($senders[$x['sender']] ?? $x['sender']) ?></span></td>
+        <td class="small"><?= e(mb_strimwidth(trim((string) $x['their_text']), 0, 160, '…')) ?></td>
+        <td class="small"><b><?= e($outcomes[$x['outcome']] ?? $x['outcome']) ?></b><?php if ($x['reply'] && $x['outcome'] === 'answered'): ?>: <?= e(mb_strimwidth((string) $x['reply'], 0, 200, '…')) ?><?php elseif ($x['why']): ?>: <span class="muted"><?= e(mb_strimwidth((string) $x['why'], 0, 160, '…')) ?></span><?php endif; ?><?php if (!empty($x['enquiry'])): ?><br><span class="small">Enquiry: <?= e(mb_strimwidth((string) $x['enquiry'], 0, 160, '…')) ?><?= $x['emailed_at'] ? ' (emailed to you)' : '' ?><?= $x['followed_up_at'] ? ', followed up' : '' ?></span><?php endif; ?><?php if (!empty($x['facts_used'])): ?><br><span class="small muted">From: <?= e(mb_strimwidth((string) $x['facts_used'], 0, 200, '…')) ?></span><?php endif; ?></td>
+        <td class="nowrap"><?php if ($x['outcome'] === 'answered' || !empty($x['stopped_by'])): $rt = isset($x['rating']) ? (int) $x['rating'] : 0; ?>
+          <form method="post" action="/stranger-answers/<?= (int) $x['id'] ?>/rate" style="display:inline"><?= csrf() ?>
+            <button class="btn link small" name="v" value="up" aria-pressed="<?= $rt === 1 ? 'true' : 'false' ?>" title="Right"<?= $rt === 1 ? ' style="font-weight:700"' : '' ?>>👍</button>
+            <button class="btn link small" name="v" value="down" aria-pressed="<?= $rt === -1 ? 'true' : 'false' ?>" title="Wrong: correct the entry in Settings › WhatsApp answers"<?= $rt === -1 ? ' style="font-weight:700"' : '' ?>>👎</button></form>
+          <?php if ($rt === -1): ?><br><a class="small" href="/settings/whatsapp-answers#<?= $x['sender'] === 'company' ? 'services' : 'faq' ?>">Fix the answers</a><?php endif; ?>
+        <?php endif; ?></td>
+      </tr>
+    <?php endforeach; ?></tbody>
+  </table></div>
+  <?php endif; ?>
+</div>
+
 <?php // 12 Dec 2026: the approved WhatsApp welcome message and keyword replies, sent by Recruit itself. ?>
 <div class="card" id="whatsapp-auto-replies">
   <h2>WhatsApp automatic replies</h2>

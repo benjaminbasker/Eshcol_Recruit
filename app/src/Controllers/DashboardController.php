@@ -89,8 +89,16 @@ final class DashboardController extends Controller
                     $enq[$num] ??= e($num) . ' (' . e((string) $q['keyword']) . ', ' . e(date('j M', strtotime((string) $q['at']))) . '): "'
                         . e(mb_strimwidth(preg_replace('/\s+/u', ' ', (string) $q['their_text']), 0, 80, '…')) . '"';
                 }
+                foreach ((new \Eshcol\Ats\Services\StrangerAnswers($this->app))->enquiries(7) as $q) {
+                    // Read by Claude (Stage 3, 12 Dec 2026): what they need, in one line; also emailed to him.
+                    $num = '+91 ' . substr((string) $q['from_number'], 0, 5) . ' ' . substr((string) $q['from_number'], 5);
+                    $enq[$num] ??= e($num) . ' (' . e(date('j M', strtotime((string) $q['created_at']))) . '): "'
+                        . e(mb_strimwidth(preg_replace('/\s+/u', ' ', (string) ($q['enquiry'] ?: $q['their_text'])), 0, 90, '…')) . '"'
+                        . ' <form method="post" action="/stranger-answers/' . (int) $q['id'] . '/followed" style="display:inline">' . csrf()
+                        . '<input type="hidden" name="back" value="day"><button class="btn ghost small" type="submit">Followed up</button></form>';
+                }
                 if ($enq) {
-                    $alerts[] = ['info', 'Enquiries on WhatsApp this week (they had the automatic reply; please follow up): '
+                    $alerts[] = ['info', 'Enquiries on WhatsApp this week (they had a reply; please follow up): '
                         . implode('; ', array_slice($enq, 0, 5)) . (count($enq) > 5 ? ' and ' . (count($enq) - 5) . ' more' : '') . '. <a href="/whatsapp#others">See them</a>.'];
                 }
             } catch (\PDOException) {

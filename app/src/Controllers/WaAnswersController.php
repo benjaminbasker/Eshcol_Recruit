@@ -8,6 +8,7 @@ use Eshcol\Ats\Auth;
 use Eshcol\Ats\Http;
 use Eshcol\Ats\Services\AutoAnswers;
 use Eshcol\Ats\Services\CandidateFaq;
+use Eshcol\Ats\Services\StrangerAnswers;
 
 /**
  * Settings › WhatsApp answers (12 Dec 2026): Claude's answers on or off, the daily ceiling, and the Candidate FAQ, each
@@ -22,6 +23,8 @@ final class WaAnswersController extends Controller
             'on' => $this->app->setting(AutoAnswers::SETTING, '1') === '1',
             'max' => (int) $this->app->setting('auto_answers_daily_max', (string) AutoAnswers::DAILY_MAX),
             'entries' => (new CandidateFaq($this->app))->entries('candidate', false),
+            'services' => (new CandidateFaq($this->app))->entries('services', false),
+            'strangers' => $this->app->setting(StrangerAnswers::SETTING, '1') === '1',
             'rated' => $this->db->one('SELECT SUM(rating = 1) AS up, SUM(rating = -1) AS down FROM auto_answers WHERE rating IS NOT NULL') ?: []]);
     }
 
@@ -29,7 +32,7 @@ final class WaAnswersController extends Controller
     {
         Auth::requireOwner();
         $max = max(0, min(1000, (int) ($_POST['daily_max'] ?? AutoAnswers::DAILY_MAX)));
-        foreach ([AutoAnswers::SETTING => empty($_POST['on']) ? '0' : '1', 'auto_answers_daily_max' => (string) $max] as $k => $v) {
+        foreach ([AutoAnswers::SETTING => empty($_POST['on']) ? '0' : '1', StrangerAnswers::SETTING => empty($_POST['strangers']) ? '0' : '1', 'auto_answers_daily_max' => (string) $max] as $k => $v) {
             $this->db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $v]);
         }
         Audit::log('wa_answers_settings', 'setting', null, ['on' => !empty($_POST['on']), 'max' => $max]);
@@ -46,7 +49,7 @@ final class WaAnswersController extends Controller
         }
         $saved = (new CandidateFaq($this->app))->save($id ?: null, $_POST, (int) $u['id']);
         Http::flash($saved ? 'ok' : 'error', $saved ? 'Saved. Recruit uses it from the next message.' : 'A title and an answer are needed.');
-        Http::redirect('/settings/whatsapp-answers#faq-' . ($saved ?: 'new'));
+        Http::redirect('/settings/whatsapp-answers#faq-' . ($saved ?: 'new-' . (($_POST['section'] ?? '') === 'services' ? 'services' : 'candidate')));
     }
 
     /** 👍 / 👎 on one of Claude's answers (Reports). Pressing the same thumb again takes it off. */
@@ -62,5 +65,29 @@ final class WaAnswersController extends Controller
         $this->db->run('UPDATE auto_answers SET rating = ?, rated_at = ? WHERE id = ?', [$new, $new === null ? null : date('Y-m-d H:i:s'), $id]);
         Audit::log('auto_answer_rated', null, null, ['id' => $id, 'rating' => $new]);
         Http::redirect('/reports#aa-' . $id);
+    }
+
+    /** 👍 / 👎 on an answer to a number not in Recruit (Stage 3). */
+    public function rateStranger(int $id): never
+    {
+        Auth::requireOwner();
+        $row = $this->db->one('SELECT id, rating FROM stranger_answers WHERE id = ?', [$id]);
+        if (!$row) {
+            Http::abort(404);
+        }
+        $v = ($_POST['v'] ?? '') === 'down' ? -1 : 1;
+        $new = (int) $row['rating'] === $v ? null : $v;
+        $this->db->run('UPDATE stranger_answers SET rating = ?, rated_at = ? WHERE id = ?', [$new, $new === null ? null : date('Y-m-d H:i:s'), $id]);
+        Audit::log('stranger_answer_rated', null, null, ['id' => $id, 'rating' => $new]);
+        Http::redirect('/reports#sa-' . $id);
+    }
+
+    /** A company enquiry he has followed up: off My day. */
+    public function followed(int $id): never
+    {
+        Auth::requireOwner();
+        $this->db->run('UPDATE stranger_answers SET followed_up_at = COALESCE(followed_up_at, NOW()) WHERE id = ?', [$id]);
+        Http::flash('ok', 'Marked as followed up.');
+        Http::redirect((string) ($_POST['back'] ?? '') === 'day' ? '/' : '/reports#sa-' . $id);
     }
 }

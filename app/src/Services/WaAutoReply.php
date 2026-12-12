@@ -30,6 +30,8 @@ final class WaAutoReply
     public const MAX_PER_DAY = 4;
     public const PAUSE_HOURS = 24;
     public const LINKEDIN = 'Follow us on LinkedIn: https://www.linkedin.com/company/eshcolglobal';
+    /** A stranger's message this long goes to Claude, not to a keyword inside it. */
+    public const LONG_WORDS = 5;
 
     /** Prospective clients: shown on My day. */
     public const CLIENT = ['HIRE', 'STAFFING', 'PAYROLL', 'HR', 'TRAINING', 'RETENTION', 'PRICE', 'PROPERTY', 'MANAGE', 'LEASE', 'BUYSELL'];
@@ -145,6 +147,12 @@ final class WaAutoReply
         };
     }
 
+    /** How many words a message has. Pure. */
+    public static function words(string $t): int
+    {
+        return count(preg_split('/\s+/u', trim((string) preg_replace("/[^\p{L}\p{N}\s'\x{2019}]+/u", ' ', $t)), -1, PREG_SPLIT_NO_EMPTY));
+    }
+
     /** Lower case, curly quotes straightened, spaces squeezed, outer punctuation off. Pure. */
     public static function norm(string $t): string
     {
@@ -239,7 +247,10 @@ final class WaAutoReply
         }
         $db = $this->app->db;
         $c = $candidateId ? $db->one('SELECT * FROM candidates WHERE id = ?', [$candidateId]) : null;
-        $key = self::match($body, $kind, $c !== null);
+        // A stranger's longer message (5 words or more) is read by Claude (StrangerAnswers, 12 Dec 2026), not matched on
+        // one word in it: "Payment link shared over your mail" is a supplier, not a FEE question. The welcome still goes
+        // on a first message. Without Claude, the keyword replies work as before.
+        $key = self::match($body, $kind, $c !== null || (self::words($body) >= self::LONG_WORDS && StrangerAnswers::enabled($this->app)));
         if (in_array($done, ['removal_link_sent', 'removal_asked'], true)) {
             return ''; // WaReplies already answered a removal request with their own link
         }
@@ -341,6 +352,7 @@ final class WaAutoReply
             $key === 'WELCOME' => 'Welcome message',
             $key === 'CLOSED' => 'Office closed note',
             str_starts_with($key, 'BUTTON:') => 'Button reply',
+            $key === 'CLAUDE' => "Claude's answer",
             default => $key,
         };
     }

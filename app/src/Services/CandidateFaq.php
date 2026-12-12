@@ -115,8 +115,8 @@ final class CandidateFaq
         if ($id) {
             $db->update('kb_entries', $row, $id);
         } else {
-            $row['section'] = 'candidate';
-            $row['sort'] = (int) $db->col("SELECT COALESCE(MAX(sort), 0) + 10 FROM kb_entries WHERE section = 'candidate'");
+            $row['section'] = ($in['section'] ?? '') === 'services' ? 'services' : 'candidate';
+            $row['sort'] = (int) $db->col('SELECT COALESCE(MAX(sort), 0) + 10 FROM kb_entries WHERE section = ?', [$row['section']]);
             $id = $db->insert('kb_entries', $row);
         }
         Audit::log('faq_saved', null, null, ['entry' => $id, 'by' => $userId]);
