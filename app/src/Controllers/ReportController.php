@@ -27,7 +27,8 @@ final class ReportController extends Controller
             'ckFeedback' => (new \Eshcol\Ats\Services\ScreeningChecklist($this->app))->feedbackSummary($from, $to),
             'autoReview' => (new \Eshcol\Ats\Services\AutoReview($this->app))->recent($from, $to), 'reversals' => (new \Eshcol\Ats\Services\AutoReview($this->app))->reversals($from, $to),
             'salaryRejections' => (new \Eshcol\Ats\Services\AutoReview($this->app))->salaryRejections(),
-            'autoChanges' => (new \Eshcol\Ats\Services\AutoChanges($this->app))->recent(100), 'autoAnswers' => (new \Eshcol\Ats\Services\AutoAnswers($this->app))->recent(50)]);
+            'autoChanges' => (new \Eshcol\Ats\Services\AutoChanges($this->app))->recent(100), 'autoAnswers' => (new \Eshcol\Ats\Services\AutoAnswers($this->app))->recent(50),
+            'waAuto' => (function () { try { return (new \Eshcol\Ats\Services\WaAutoReply($this->app))->recent(50); } catch (\PDOException) { return []; } })()]);
     }
 
     /**

@@ -62,7 +62,8 @@ foreach ($wa['templates'] as $t) {
   <p class="small">Thank-you, questionnaire and interview messages go with their emails. These go when you change a stage, or the evening before someone joins. "Ask for a call" and "We tried to call you" are on each position on the candidate's page.</p>
   <form method="post" action="/settings/whatsapp/auto"><?= csrf() ?>
     <label><input type="checkbox" name="selected" value="1"<?= $wa['auto']['selected'] ? ' checked' : '' ?>> "Selected" when you move someone to <b>Offer made</b></label><br>
-    <label><input type="checkbox" name="not_selected" value="1"<?= $wa['auto']['not_selected'] ? ' checked' : '' ?>> "Not selected" when you move someone to <b>Client rejected</b> (never to anyone red-listed)</label>
+    <label><input type="checkbox" name="not_selected" value="1"<?= $wa['auto']['not_selected'] ? ' checked' : '' ?>> "Not selected" when you move someone to <b>Client rejected</b> (never to anyone red-listed)</label><br>
+    <label><input type="checkbox" name="replies" value="1"<?= !empty($wa['auto']['replies']) ? ' checked' : '' ?>> Automatic replies when someone writes: the welcome message and the keyword replies you approved (JOBS, FEE, HIRE and the rest). <a href="/reports#whatsapp-auto-replies">What went</a></label><br>
     <div class="row" style="align-items:flex-end;margin-top:8px"><div class="field" style="flex:0 1 200px"><label for="wa-jt">Reporting time in the joining reminder <span class="hint">for clients without their own working hours</span></label><input type="time" id="wa-jt" name="joining_time" value="<?= e($wa['auto']['joining_time']) ?>"></div>
       <div class="field"><button class="btn small" type="submit">Save</button></div></div>
   </form>

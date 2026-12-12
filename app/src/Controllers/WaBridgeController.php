@@ -26,7 +26,7 @@ final class WaBridgeController extends Controller
         $this->view('settings/whatsapp', ['title' => 'WhatsApp', 'wa' => ['has_keys' => Secrets::has($this->app, 'wabridge_app_key') && Secrets::has($this->app, 'wabridge_auth_key'),
             'device' => (string) $this->app->setting('wa_device_id', ''), 'configured' => $W->configured(), 'live' => $this->app->setting('wa_live', '0') === '1',
             'templates' => $W->templates(), 'failed' => $W->failed(30),'summary' => $W->deliverySummary(30), 'synced' => $this->db->col('SELECT MAX(synced_at) FROM whatsapp_templates'),
-            'auto' => ['selected' => $this->app->setting('wa_auto_selected', '1') === '1', 'not_selected' => $this->app->setting('wa_auto_not_selected', '1') === '1',
+            'auto' => ['selected' => $this->app->setting('wa_auto_selected', '1') === '1', 'not_selected' => $this->app->setting('wa_auto_not_selected', '1') === '1', 'replies' => \Eshcol\Ats\Services\WaAutoReply::enabled($this->app),
                 'joining_time' => date('H:i', strtotime('2000-01-01 ' . $this->app->setting('joining_report_time', '9:00 AM')))],
             'queued' => (int) $this->db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE status = 'queued'"), 'held' => (int) $this->db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE status = 'held'"),
             'details' => $this->detailsBox(), 'webhook' => (new WaInbox($this->app))->webhookUrl(), 'last_reply' => (new WaInbox($this->app))->lastReply()]]);
@@ -64,7 +64,7 @@ final class WaBridgeController extends Controller
         Auth::requireOwner();
         $time = trim((string) ($_POST['joining_time'] ?? ''));
         $time = preg_match('/^\d{1,2}:\d{2}$/', $time) ? date('g:i A', strtotime("2000-01-01 $time")) : '9:00 AM';
-        foreach (['wa_auto_selected' => !empty($_POST['selected']) ? '1' : '0', 'wa_auto_not_selected' => !empty($_POST['not_selected']) ? '1' : '0', 'joining_report_time' => $time] as $k => $v) {
+        foreach (['wa_auto_selected' => !empty($_POST['selected']) ? '1' : '0', 'wa_auto_not_selected' => !empty($_POST['not_selected']) ? '1' : '0', \Eshcol\Ats\Services\WaAutoReply::SETTING => !empty($_POST['replies']) ? '1' : '0', 'joining_report_time' => $time] as $k => $v) {
             $this->db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $v]);
         }
         Audit::log('whatsapp_auto_saved', 'setting', null, ['selected' => !empty($_POST['selected']), 'not_selected' => !empty($_POST['not_selected'])]);

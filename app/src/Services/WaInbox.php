@@ -67,9 +67,11 @@ final class WaInbox
                 $db->run('UPDATE whatsapp_queue SET dlr_status = ?, dlr_at = NOW(), last_error = COALESCE(?, last_error) WHERE message_id IN (?, ?)',
                     [mb_substr(strtolower($body), 0, 20), !empty($it['error']) ? mb_substr((string) $it['error'], 0, 500) : null, (string) ($it['id'] ?? ''), (string) ($it['ref'] ?? '')]);
             }
+            $typed = in_array($it['kind'], ['text', 'button'], true) && $body !== null && $body !== '';
             if ($cand && in_array($it['kind'], ['text', 'button'], true) && in_array(strtolower(trim((string) $body, " .!\t\n")), self::STOP, true)) {
                 $db->run('UPDATE candidates SET whatsapp_off = 1 WHERE id = ?', [$cand]);
                 $db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $cand, 'body' => 'Replied STOP on WhatsApp: WhatsApp messages turned off.']);
+                !$seen && $this->autoReply((string) $from, (int) $cand, (string) $it['kind'], (string) $body, $rowId, '', true);
             } elseif ($cand && $it['kind'] === 'echo' && $body !== null && $body !== '' && !($it['id'] !== null && $db->col("SELECT 1 FROM whatsapp_inbox WHERE message_id = ? AND kind = 'echo' AND id <> ? LIMIT 1", [mb_substr((string) $it['id'], 0, 120), $rowId]))) {
                 // Your reply from the phone: into their conversation as yours, and their messages count as read.
                 $db->insert('candidate_messages', ['candidate_id' => (int) $cand, 'direction' => 'out', 'source' => 'whatsapp', 'body' => mb_substr($body, 0, 5000),
@@ -80,10 +82,27 @@ final class WaInbox
                 // What the reply does (30 Nov 2026): into their conversation, buttons acted on, "remove me" answered. WaReplies.
                 $done = (new WaReplies($this->app))->handle((int) $cand, (string) $it['kind'], $body, $from !== null ? '91' . $from : null);
                 $done !== '' && $db->run('UPDATE whatsapp_inbox SET handled = ? WHERE id = ?', [$done, $rowId]);
+                $this->autoReply((string) $from, (int) $cand, (string) $it['kind'], $body, $rowId, $done);
+            } elseif (!$cand && $from !== null && !$seen && $typed) {
+                // Someone not in Recruit yet (12 Dec 2026): the welcome message or a keyword reply (WaAutoReply).
+                $this->autoReply($from, null, (string) $it['kind'], $body, $rowId);
             }
         }
         $db->run('DELETE FROM whatsapp_inbox WHERE received_at < NOW() - INTERVAL 1 YEAR');
         return $n;
+    }
+
+    /** The approved welcome / keyword reply (12 Dec 2026). Never stops the webhook: a failure is only logged. */
+    private function autoReply(string $from, ?int $cand, string $kind, string $body, int $rowId, string $done = '', bool $stopped = false): void
+    {
+        if ($from === '') {
+            return;
+        }
+        try {
+            (new WaAutoReply($this->app))->handle($from, $cand, $kind, $body, $rowId, $done, $stopped);
+        } catch (\Throwable $e) {
+            App::logError('wa auto reply', $e);
+        }
     }
 
     /** @return list<array{kind: string, from: ?string, body: ?string, id: ?string}> */
@@ -191,6 +210,17 @@ final class WaInbox
                     }
                 }
             }
+        }
+        // What Recruit sent them by itself (12 Dec 2026): the welcome message or a keyword reply, between their messages.
+        try {
+            foreach ($out as $n => $x) {
+                foreach ($db->all("SELECT keyword, created_at FROM wa_auto_replies WHERE from_number = ? AND status = 'sent' AND created_at >= NOW() - INTERVAL " . max(1, $days) . ' DAY ORDER BY id DESC LIMIT 20', [$n]) as $a) {
+                    $out[$n]['messages'][] = ['body' => 'Recruit replied automatically: ' . WaAutoReply::label((string) $a['keyword']), 'at' => (string) $a['created_at'], 'auto' => true];
+                }
+                usort($out[$n]['messages'], fn ($a, $b) => strcmp($b['at'], $a['at']));
+            }
+        } catch (\PDOException) {
+            // before update 109
         }
         // Someone added since (a CV uploaded later): link to them.
         foreach ($out as $n => $x) {

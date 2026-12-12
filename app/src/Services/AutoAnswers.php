@@ -85,6 +85,15 @@ final class AutoAnswers
             $this->save($m, 'for_you', null, null, 'Do not contact, or asked to be removed.');
             return 'for_you';
         }
+        // They wrote TEAM on WhatsApp (12 Dec 2026): a person answers that chat for the next 24 hours, not Claude.
+        try {
+            if ($m['source'] === 'whatsapp' && !empty($c['phone_norm']) && (new WaAutoReply($this->app))->paused((string) $c['phone_norm'])) {
+                $this->save($m, 'for_you', null, null, 'They asked on WhatsApp to talk to a person (TEAM).');
+                return 'for_you';
+            }
+        } catch (\PDOException) {
+            // before update 109
+        }
         // All their unread lines together: people write in pieces.
         $lines = $db->all("SELECT body, received_at FROM candidate_messages WHERE candidate_id = ? AND direction = 'in' AND read_at IS NULL AND id <= ? AND source = ? ORDER BY id",
             [$m['candidate_id'], $m['id'], $m['source']]);

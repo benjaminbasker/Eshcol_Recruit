@@ -172,6 +172,26 @@ if ($salRej): ?>
   <?php endif; ?>
 </div>
 
+<?php // 12 Dec 2026: the approved WhatsApp welcome message and keyword replies, sent by Recruit itself. ?>
+<div class="card" id="whatsapp-auto-replies">
+  <h2>WhatsApp automatic replies</h2>
+  <p class="small muted" style="margin:0 0 8px">The welcome message and the keyword replies you approved (JOBS, FEE, HIRE and the rest), sent by Recruit when someone writes. At most one of each a day per person; nothing to anyone who turned WhatsApp off, is red-listed or marked do not contact; after TEAM, nothing automatic for 24 hours.</p>
+  <?php if (empty($waAuto)): ?>
+    <p class="small muted" style="margin:0">Nothing yet.</p>
+  <?php else: ?>
+  <div class="table-wrap"><table class="list compact">
+    <thead><tr><th>When</th><th>Who</th><th>Their message</th><th>Reply</th></tr></thead>
+    <tbody><?php foreach ($waAuto as $x): $num = '+91 ' . substr((string) $x['from_number'], 0, 5) . ' ' . substr((string) $x['from_number'], 5); ?>
+      <tr>
+        <td class="small nowrap"><?= e(date('j M, g:i a', strtotime((string) $x['created_at']))) ?></td>
+        <td class="small"><?php if ($x['candidate_id']): ?><a href="/candidates/<?= (int) $x['candidate_id'] ?>"><?= e((string) $x['full_name']) ?></a><?php else: ?><a href="/whatsapp#others"><?= e($num) ?></a><br><span class="muted">not in Recruit</span><?php endif; ?></td>
+        <td class="small"><?= e(mb_strimwidth(trim((string) $x['their_text']), 0, 160, '…')) ?></td>
+        <td class="small"><b><?= e(\Eshcol\Ats\Services\WaAutoReply::label((string) $x['keyword'])) ?></b><?= $x['status'] === 'failed' ? ': <span class="muted">not sent (' . e((string) $x['error']) . ')</span>' : '' ?></td>
+      </tr>
+    <?php endforeach; ?></tbody>
+  </table></div>
+  <?php endif; ?>
+</div>
 <?php // Learning from your thumbs (10 Dec 2026, plan 9.1): last month's most overruled rule, with a suggested change. ?>
 <div class="card" id="rule-lessons">
   <h2>Last month's lesson</h2>

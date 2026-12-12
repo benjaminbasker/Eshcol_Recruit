@@ -45,7 +45,7 @@ $when = function (string $dt): string {
     <h2 id="others-h">From numbers not in Recruit</h2>
     <p class="muted">The last 30 days, from numbers that aren't on any candidate: someone new, someone writing from another number, or your own tests. Reply from your phone. Once the person is in Recruit with this number, their next messages come into a conversation above.</p>
     <div class="card inbox">
-      <?php foreach ($others as $o): $last = $o['messages'][0] ?? ['body' => '', 'at' => $o['last_at']]; ?>
+      <?php foreach ($others as $o): $last = array_values(array_filter($o['messages'], fn ($m) => empty($m['auto'])))[0] ?? ['body' => '', 'at' => $o['last_at']]; ?>
         <details class="wa-other">
           <summary class="inbox-row">
             <span class="inbox-dot" aria-hidden="true"></span>
@@ -60,10 +60,10 @@ $when = function (string $dt): string {
             <?php endif; ?>
             <ul class="wa-other-list">
               <?php foreach (array_reverse($o['messages']) as $m): ?>
-                <li><span class="muted"><?= e(date('j M, g:i a', strtotime((string) $m['at']))) ?></span> <?= nl2br(e((string) $m['body'])) ?></li>
+                <li><span class="muted"><?= e(date('j M, g:i a', strtotime((string) $m['at']))) ?></span> <?= !empty($m['auto']) ? '<i class="muted">' . e((string) $m['body']) . '</i>' : nl2br(e((string) $m['body'])) ?></li>
               <?php endforeach; ?>
             </ul>
-            <?php if ($o['count'] > count($o['messages'])): ?><p class="muted">Only the last <?= count($o['messages']) ?> are shown here. Older ones are on your phone.</p><?php endif; ?>
+            <?php if ($o['count'] > count(array_filter($o['messages'], fn ($m) => empty($m['auto'])))): ?><p class="muted">Only the last <?= count($o['messages']) ?> are shown here. Older ones are on your phone.</p><?php endif; ?>
           </div>
         </details>
       <?php endforeach; ?>

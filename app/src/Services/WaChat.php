@@ -28,9 +28,20 @@ final class WaChat
     {
         $db = $this->app->db;
         $items = [];
+        // Recruit's own welcome / keyword replies (12 Dec 2026) are shown as such, not as yours.
+        $auto = [];
+        try {
+            foreach ($db->all('SELECT reply_message_id, keyword FROM wa_auto_replies WHERE candidate_id = ? AND reply_message_id IS NOT NULL', [$candidateId]) as $a) {
+                $auto[(int) $a['reply_message_id']] = WaAutoReply::label((string) $a['keyword']);
+            }
+        } catch (\PDOException) {
+            // before update 109
+        }
         foreach ($db->all("SELECT m.*, u.name AS by_name FROM candidate_messages m LEFT JOIN users u ON u.id = m.sent_by WHERE m.candidate_id = ? AND m.source = 'whatsapp' ORDER BY m.received_at, m.id", [$candidateId]) as $m) {
+            $isAuto = isset($auto[(int) $m['id']]);
             $items[] = ['when' => $m['received_at'], 'dir' => $m['direction'], 'text' => (string) $m['body'],
-                'kind' => $m['direction'] === 'out' ? ($m['sent_by'] ? 'message' : 'phone') : 'message', 'by' => $m['by_name'], 'status' => null];
+                'kind' => $m['direction'] === 'out' ? ($isAuto ? 'auto' : ($m['sent_by'] ? 'message' : 'phone')) : 'message',
+                'by' => $isAuto ? $auto[(int) $m['id']] : $m['by_name'], 'status' => null];
         }
         $bodies = [];
         foreach ($db->all('SELECT name, body FROM whatsapp_templates') as $t) {

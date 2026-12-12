@@ -80,6 +80,22 @@ final class DashboardController extends Controller
             } catch (\PDOException) {
                 // before update 107
             }
+            // Companies and property owners who wrote a client word on WhatsApp this week (12 Dec 2026): the reply went
+            // by itself; the enquiry is for him.
+            try {
+                $enq = [];
+                foreach ((new \Eshcol\Ats\Services\WaAutoReply($this->app))->clientEnquiries(7) as $q) {
+                    $num = '+91 ' . substr((string) $q['from_number'], 0, 5) . ' ' . substr((string) $q['from_number'], 5);
+                    $enq[$num] ??= e($num) . ' (' . e((string) $q['keyword']) . ', ' . e(date('j M', strtotime((string) $q['at']))) . '): "'
+                        . e(mb_strimwidth(preg_replace('/\s+/u', ' ', (string) $q['their_text']), 0, 80, '…')) . '"';
+                }
+                if ($enq) {
+                    $alerts[] = ['info', 'Enquiries on WhatsApp this week (they had the automatic reply; please follow up): '
+                        . implode('; ', array_slice($enq, 0, 5)) . (count($enq) > 5 ? ' and ' . (count($enq) - 5) . ' more' : '') . '. <a href="/whatsapp#others">See them</a>.'];
+                }
+            } catch (\PDOException) {
+                // before update 109
+            }
             // Declined in the batch is tried again at the full price by itself (audit B10); only a second refusal is shown.
             $declined = (int) $this->db->col("SELECT COUNT(*) FROM fit_assessments WHERE status = 'failed' AND error LIKE ?", [\Eshcol\Ats\Services\FitAssessor::DECLINED_AGAIN . '%']);
             if ($declined) {
