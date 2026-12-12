@@ -36,6 +36,11 @@ final class AutoAnswers
     private array $hidden = [];
     private array $openRoles = [];
 
+    /** The trial (Stage 4, 12 Dec 2026): read a past message as if it were new, send nothing, change nothing; the result is left here. */
+    public bool $trial = false;
+    public ?array $trialResult = null;
+    public ?string $trialQuestion = null;
+
     public function __construct(private readonly App $app, private readonly ?Client $client = null)
     {
     }
@@ -104,12 +109,17 @@ final class AutoAnswers
             // before update 109
         }
         // All their unread lines together: people write in pieces.
-        $lines = $db->all("SELECT body, received_at FROM candidate_messages WHERE candidate_id = ? AND direction = 'in' AND read_at IS NULL AND id <= ? AND source = ? ORDER BY id",
+        $lines = $this->trial
+            ? $db->all("SELECT body, received_at FROM candidate_messages WHERE candidate_id = ? AND direction = 'in' AND id <= ? AND source = ? AND received_at >= ? - INTERVAL 1 HOUR
+                AND id > COALESCE((SELECT MAX(o.id) FROM candidate_messages o WHERE o.candidate_id = ? AND o.direction = 'out' AND o.id < ?), 0) ORDER BY id",
+                [$m['candidate_id'], $m['id'], $m['source'], $m['received_at'], $m['candidate_id'], $m['id']])
+            : $db->all("SELECT body, received_at FROM candidate_messages WHERE candidate_id = ? AND direction = 'in' AND read_at IS NULL AND id <= ? AND source = ? ORDER BY id",
             [$m['candidate_id'], $m['id'], $m['source']]);
         $question = trim(implode("\n", array_map(fn ($l) => trim((string) $l['body']), $lines))) ?: (string) $m['body'];
+        $this->trialQuestion = $question;
         // "ok", "thank you", "done", an emoji, their phone's away message (12 Dec 2026): marked read, no Claude, no cost.
         if (CandidateFaq::isAcknowledgement($question)) {
-            $db->run("UPDATE candidate_messages SET read_at = COALESCE(read_at, NOW()) WHERE candidate_id = ? AND direction = 'in' AND id <= ? AND source = ?", [$c['id'], $m['id'], $m['source']]);
+            $this->trial || $db->run("UPDATE candidate_messages SET read_at = COALESCE(read_at, NOW()) WHERE candidate_id = ? AND direction = 'in' AND id <= ? AND source = ?", [$c['id'], $m['id'], $m['source']]);
             $this->save($m, 'no_reply', 'thanks', null, 'An acknowledgement: no reply needed (Recruit, no Claude).', 0.0);
             return 'no_reply';
         }
@@ -140,12 +150,12 @@ final class AutoAnswers
                 $r['why'] = 'Not sent (' . $stopped . '): ' . $r['why'];
             }
         }
-        if ($outcome === 'for_you' && trim($r['missing_fact']) !== '') {
+        if ($outcome === 'for_you' && trim($r['missing_fact']) !== '' && !$this->trial) {
             $this->gap($r['missing_fact'], $question);
         }
         $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
         $replyId = null;
-        if ($outcome === 'answered') {
+        if ($outcome === 'answered' && !$this->trial) {
             $reply = self::clean((string) $r['reply']);
             if ($m['source'] === 'whatsapp') {
                 $u = $db->one('SELECT name, title FROM users WHERE id = ?', [$owner]) ?: [];
@@ -164,13 +174,13 @@ final class AutoAnswers
                 $replyId = (int) $res['id'];
             }
         }
-        if ($outcome !== 'for_you') {
+        if ($outcome !== 'for_you' && !$this->trial) {
             $db->run("UPDATE candidate_messages SET read_at = COALESCE(read_at, NOW()) WHERE candidate_id = ? AND direction = 'in' AND id <= ? AND source = ?",
                 [$c['id'], $m['id'], $m['source']]);
         }
         $this->save($m, $outcome, $r['topic'], $outcome === 'answered' ? self::clean((string) $r['reply']) : ($stopped ? self::clean((string) $r['reply']) : null), mb_substr((string) $r['why'], 0, 300), $r['cost'], $replyId,
             implode(' | ', $r['facts_used']), $r['missing_fact'], $stopped, $kbUsed);
-        Audit::log('auto_answer', 'candidate', (int) $c['id'], ['outcome' => $outcome, 'topic' => $r['topic']]);
+        $this->trial || Audit::log('auto_answer', 'candidate', (int) $c['id'], ['outcome' => $outcome, 'topic' => $r['topic']]);
         return $outcome;
     }
 
@@ -328,6 +338,10 @@ TXT;
 
     private function save(array $m, string $outcome, ?string $topic, ?string $reply, ?string $why, ?float $cost = null, ?int $replyId = null, ?string $used = null, ?string $missing = null, ?string $stopped = null, ?string $kbUsed = null): void
     {
+        if ($this->trial) {
+            $this->trialResult = ['outcome' => $outcome, 'topic' => $topic, 'reply' => $reply, 'why' => $why, 'cost' => $cost, 'facts_used' => $used, 'missing' => $missing, 'stopped' => $stopped, 'kb_used' => $kbUsed];
+            return;
+        }
         try {
             $this->app->db->run('INSERT IGNORE INTO auto_answers (message_id, candidate_id, channel, outcome, topic, reply, why, facts_used, missing_fact, stopped_by, kb_used, reply_id, cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$m['id'], $m['candidate_id'], $m['source'], $outcome, $topic, $reply, $why, $used !== null && $used !== '' ? mb_substr($used, 0, 600) : null,

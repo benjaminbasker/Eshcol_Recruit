@@ -322,6 +322,9 @@ $router->get('/settings/whatsapp-answers', [\Eshcol\Ats\Controllers\WaAnswersCon
 $router->post('/settings/whatsapp-answers/settings', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'settings']);
 $router->post('/settings/whatsapp-answers/{id}', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'save']);
 $router->post('/auto-answers/{id}/rate', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'rate']);
+$router->get('/settings/whatsapp-answers/trial', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'trial']);
+$router->post('/settings/whatsapp-answers/trial', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'trialStart']);
+$router->post('/answer-trials/{id}/mark', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'trialMark']);
 $router->post('/stranger-answers/{id}/rate', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'rateStranger']);
 $router->post('/stranger-answers/{id}/followed', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'followed']);
 // Road distances by Google (10 Dec 2026).

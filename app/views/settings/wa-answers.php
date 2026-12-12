@@ -16,6 +16,7 @@
     <div class="field"><button class="btn small" type="submit">Save</button></div>
   </form>
   <p class="small muted" style="margin:6px 0 0">Every answer is on <a href="/reports#answered-by-claude">Reports › Answered by Claude</a> (numbers not in Recruit just below it), with 👍 / 👎<?= ($rated['up'] ?? 0) || ($rated['down'] ?? 0) ? ' (so far ' . (int) $rated['up'] . ' 👍, ' . (int) $rated['down'] . ' 👎)' : '' ?>. Position facts are on each position's Details tab.</p>
+  <p class="small" style="margin:6px 0 0"><a href="/settings/whatsapp-answers/trial"><b>Trial</b></a>: Claude reads the last 30 days of messages again, sends nothing, and you mark each result.</p>
 </section>
 
 <?php foreach (['candidate' => ['faq', 'Candidate FAQ', 'For job seekers. '], 'services' => ['services', 'Our services', 'For companies and property owners writing from numbers not in Recruit (taken from the keyword replies you approved on 4 Dec). Claude never quotes a price; the enquiry comes to you. ']] as $sec => [$anchor, $heading, $intro]): ?>

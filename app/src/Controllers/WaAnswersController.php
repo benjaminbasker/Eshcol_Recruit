@@ -6,6 +6,7 @@ namespace Eshcol\Ats\Controllers;
 use Eshcol\Ats\Audit;
 use Eshcol\Ats\Auth;
 use Eshcol\Ats\Http;
+use Eshcol\Ats\Services\AnswerTrial;
 use Eshcol\Ats\Services\AutoAnswers;
 use Eshcol\Ats\Services\CandidateFaq;
 use Eshcol\Ats\Services\StrangerAnswers;
@@ -89,5 +90,42 @@ final class WaAnswersController extends Controller
         $this->db->run('UPDATE stranger_answers SET followed_up_at = COALESCE(followed_up_at, NOW()) WHERE id = ?', [$id]);
         Http::flash('ok', 'Marked as followed up.');
         Http::redirect((string) ($_POST['back'] ?? '') === 'day' ? '/' : '/reports#sa-' . $id);
+    }
+
+    /** The trial (Stage 4): the last 30 days read again, nothing sent; he marks each result. */
+    public function trial(): never
+    {
+        Auth::requireOwner();
+        $t = new AnswerTrial($this->app);
+        $run = $t->latest();
+        $show = in_array($_GET['show'] ?? '', ['answered', 'left', 'unmarked', 'all'], true) ? $_GET['show'] : 'answered';
+        $this->view('settings/wa-trial', ['title' => 'WhatsApp answers trial', 'run' => $run, 'show' => $show,
+            'summary' => $run ? $t->summary((int) $run['id']) : null, 'items' => $run ? $t->items((int) $run['id'], $show) : []]);
+    }
+
+    public function trialStart(): never
+    {
+        $u = Auth::requireOwner();
+        $t = new AnswerTrial($this->app);
+        $run = $t->latest();
+        if ($run && $run['finished_at'] === null) {
+            Http::flash('error', 'A trial is still running.');
+            Http::redirect('/settings/whatsapp-answers/trial');
+        }
+        $id = $t->start((int) $u['id']);
+        $n = (int) $this->db->col('SELECT total FROM answer_trial_runs WHERE id = ?', [$id]);
+        Http::flash('ok', $n ? "Trial started: $n messages from the last 30 days. Claude reads " . AnswerTrial::BATCH . ' every few minutes; nothing is sent. Come back in about ' . max(5, (int) ceil($n / AnswerTrial::BATCH) * 3) . ' minutes.' : 'No messages in the last 30 days to try.');
+        Http::redirect('/settings/whatsapp-answers/trial');
+    }
+
+    public function trialMark(int $id): never
+    {
+        Auth::requireOwner();
+        $ok = (new AnswerTrial($this->app))->mark($id, (string) ($_POST['mark'] ?? ''), isset($_POST['note']) ? (string) $_POST['note'] : null);
+        if (!$ok) {
+            Http::abort(404);
+        }
+        $show = in_array($_POST['show'] ?? '', ['answered', 'left', 'unmarked', 'all'], true) ? $_POST['show'] : 'answered';
+        Http::redirect('/settings/whatsapp-answers/trial?show=' . $show . '#t-' . $id);
     }
 }

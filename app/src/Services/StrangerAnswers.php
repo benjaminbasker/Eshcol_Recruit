@@ -27,6 +27,9 @@ final class StrangerAnswers
     public const SENDERS = ['job_seeker', 'company', 'supplier', 'other'];
     /** @var null|bool for tests: on or off regardless of the key */
     public static ?bool $forceEnabled = null;
+    /** The trial (Stage 4): as AutoAnswers::$trial. */
+    public bool $trial = false;
+    public ?array $trialResult = null;
 
     public function __construct(private readonly App $app, private readonly ?Client $client = null)
     {
@@ -98,7 +101,10 @@ final class StrangerAnswers
         $db = $this->app->db;
         $number = (string) $w['from_number'];
         $after = (int) $db->col('SELECT COALESCE(MAX(inbox_id), 0) FROM stranger_answers WHERE from_number = ?', [$number]);
-        $lines = $db->all("SELECT body FROM whatsapp_inbox WHERE from_number = ? AND kind = 'text' AND id > ? AND id <= ? AND received_at > NOW() - INTERVAL " . AutoAnswers::MAX_AGE_HOURS . ' HOUR ORDER BY id',
+        $lines = $this->trial
+            ? $db->all("SELECT body FROM whatsapp_inbox WHERE from_number = ? AND kind = 'text' AND id <= ? AND received_at >= ? - INTERVAL 1 HOUR
+                AND id > COALESCE((SELECT MAX(e.id) FROM whatsapp_inbox e WHERE e.from_number = ? AND e.kind = 'echo' AND e.id < ?), 0) ORDER BY id", [$number, $w['id'], $w['received_at'], $number, $w['id']])
+            : $db->all("SELECT body FROM whatsapp_inbox WHERE from_number = ? AND kind = 'text' AND id > ? AND id <= ? AND received_at > NOW() - INTERVAL " . AutoAnswers::MAX_AGE_HOURS . ' HOUR ORDER BY id',
             [$number, $after, $w['id']]);
         $text = trim(implode("\n", array_map(fn ($l) => trim((string) $l['body']), $lines))) ?: (string) $w['body'];
         if ((new WaAutoReply($this->app))->paused($number)) {
@@ -146,7 +152,7 @@ final class StrangerAnswers
                 $r['why'] = "Not sent ($stopped): " . $r['why'];
             }
         }
-        if ($outcome === 'answered') {
+        if ($outcome === 'answered' && !$this->trial) {
             $err = $this->send($number, $reply . "\n\n" . AutoAnswers::waSignOff($this->owner()), $text, (int) $w['id']);
             if ($err !== null) {
                 $outcome = 'for_you';
@@ -155,6 +161,9 @@ final class StrangerAnswers
         }
         $id = $this->save($w, $r['sender'], $outcome, $text, $reply !== '' ? $reply : null, mb_substr($r['why'], 0, 300), implode(' | ', $r['facts_used']), $stopped, $kbUsed,
             $r['sender'] === 'company' ? mb_substr(trim($r['enquiry']) ?: $text, 0, 500) : null, $r['cost']);
+        if ($this->trial) {
+            return $outcome;
+        }
         if ($outcome !== 'for_you') {
             $db->run("UPDATE whatsapp_inbox SET handled = COALESCE(handled, ?) WHERE from_number = ? AND kind = 'text' AND id > ? AND id <= ?",
                 [$outcome === 'answered' ? 'claude_answer' : 'claude_no_reply', $number, $after, $w['id']]);
@@ -284,6 +293,11 @@ TXT;
     private function save(array $w, string $sender, string $outcome, string $text, ?string $reply, ?string $why, ?string $used = null, ?string $stopped = null,
         ?string $kbUsed = null, ?string $enquiry = null, ?float $cost = null): int
     {
+        if ($this->trial) {
+            $this->trialResult = ['sender' => $sender, 'outcome' => $outcome, 'reply' => $reply, 'why' => $why, 'cost' => $cost, 'facts_used' => $used, 'stopped' => $stopped,
+                'kb_used' => $kbUsed, 'enquiry' => $enquiry, 'text' => $text];
+            return 0;
+        }
         $this->app->db->run('INSERT IGNORE INTO stranger_answers (inbox_id, from_number, sender, outcome, their_text, reply, why, facts_used, stopped_by, kb_used, enquiry, cost_usd)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$w['id'], $w['from_number'], $sender, $outcome, mb_substr($text, 0, 1500), $reply, $why,
             $used !== null && $used !== '' ? mb_substr($used, 0, 600) : null, $stopped, $kbUsed !== '' ? $kbUsed : null, $enquiry, $cost]);

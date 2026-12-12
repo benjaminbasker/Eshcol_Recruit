@@ -194,6 +194,11 @@ $tasks = [
         $more = \Eshcol\Ats\Services\StrangerAnswers::enabled($app) ? (new \Eshcol\Ats\Services\StrangerAnswers($app))->run() : '';
         return trim($out . ($out !== '' && $more !== '' ? '; ' : '') . $more);
     }],
+    // Stage 4 (12 Dec 2026): the trial of Claude's answers on past messages, a batch every 3 minutes until done. Sends nothing.
+    'answer_trial' => [fn () => $dueEvery('answer_trial', 3) && !(new \Eshcol\Ats\Services\Migrator($app))->pending()
+            && ($r = (new \Eshcol\Ats\Services\AnswerTrial($app))->latest()) && $r['finished_at'] === null, function () use ($app) {
+        return (new \Eshcol\Ats\Services\AnswerTrial($app))->process();
+    }],
     // A4 (11 Dec 2026): Monday 6 am, small screening-rule changes your own decisions point to (3+ people on one
     // position in 30 days, a change of 20% at most), each with an Undo on Reports and a line on My day.
     'rule_changes' => [fn () => date('N') === '1' && $dueDaily('rule_changes', 6) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
