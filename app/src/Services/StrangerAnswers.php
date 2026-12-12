@@ -246,7 +246,7 @@ First, "sender": who wrote.
 - "other": anything else, or not clear.
 
 Then "action":
-- "answer" ONLY when the entries given below settle it. A job seeker: from the job-seeker entries (openings page, how to apply, no fee). They are not in our records, so never say anything about their application. A company: thank them, say briefly what we do from the matching service entry, and ask for their name, company, city and what they need; say our Director, Benjamin Basker, will get back to them.
+- "answer" ONLY when the entries given below settle it. A job seeker: from the job-seeker entries (openings page, how to apply, no fee). They are not in our records, so never say anything about their application. A company: thank them, say briefly what we do from the matching service entry, and ask only for whichever of their name, company, city and what they need (role, how many people, for how long) they have not already given; never ask again for something their message already says; say our Director, Benjamin Basker, will get back to them.
 - "no_reply": nothing needs saying.
 - "for_you": suppliers and "other" always; anything not settled by the entries; complaints; anything legal; any entry marked [LEAVE FOR THE DIRECTOR].
 

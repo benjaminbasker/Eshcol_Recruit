@@ -69,7 +69,18 @@ try {
     $asha = $person('Asha');
     $facts = (new A($app))->facts($db->one('SELECT * FROM candidates WHERE id = ?', [$asha]));
     $check('their position and the job description as advertised', str_contains($facts, "Zz Answers Trainee $tag in Chennai") && str_contains($facts, 'Rs 21,500 a month gross'));
-    $check('their stage in plain words', str_contains($facts, 'in progress, at the stage'));
+    $check('their stage in plain words, never the label in quotes', str_contains($facts, 'in progress (where it stands: ') && !str_contains($facts, 'at the stage "'), $facts);
+    $check('plain stage: with the client', A::plainStage('Submitted to client') === 'their profile is with the client now');
+    $check('plain stage: waiting for details', str_contains(A::plainStage('Waiting for their details'), 'waiting for their details'));
+    $check('plain stage: unknown label stays general', A::plainStage('Zz odd stage') === 'their application is being reviewed');
+    $noApp = $db->insert('candidates', ['full_name' => 'Zz Answers NoApp', 'first_name' => 'NoApp', 'email' => "zz.ans.noapp.$tag@example.test"]);
+    $ids[] = $noApp;
+    $f2 = (new A($app))->facts($db->one('SELECT * FROM candidates WHERE id = ?', [$noApp]));
+    $check('no position yet: their CV is on file (never "no application")', str_contains($f2, 'Their CV is on file with us') && !str_contains($f2, 'no application'), $f2);
+    $check('the rules say we never reject and never quote a stage', (function () use ($app) {
+        $sys = (new \ReflectionMethod(A::class, 'system'))->invoke(new A($app), 'whatsapp');
+        return str_contains($sys, 'no candidate is rejected by us') && str_contains($sys, 'Never quote a stage name') && str_contains($sys, 'we share the full address with the interview time');
+    })());
     $check('never the client\'s name or budget', !str_contains($facts, 'Zz Answers Client') && !str_contains($facts, '3.5'), $facts);
 
     echo "\nAnswered by email\n";
