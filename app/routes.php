@@ -318,6 +318,10 @@ $router->post('/joinings/hrms-link', [\Eshcol\Ats\Controllers\JoiningController:
 $router->post('/joinings/hrms-fetch', [\Eshcol\Ats\Controllers\JoiningController::class, 'fetchHrms']);
 // WhatsApp to candidates through WABridge (28 Nov 2026).
 $router->get('/settings/whatsapp', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'index']);
+$router->get('/settings/whatsapp-answers', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'index']);
+$router->post('/settings/whatsapp-answers/settings', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'settings']);
+$router->post('/settings/whatsapp-answers/{id}', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'save']);
+$router->post('/auto-answers/{id}/rate', [\Eshcol\Ats\Controllers\WaAnswersController::class, 'rate']);
 // Road distances by Google (10 Dec 2026).
 $router->get('/settings/road', [\Eshcol\Ats\Controllers\RoadController::class, 'index']);
 $router->post('/settings/road', [\Eshcol\Ats\Controllers\RoadController::class, 'save']);

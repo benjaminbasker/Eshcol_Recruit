@@ -159,13 +159,19 @@ if ($salRej): ?>
     <p class="small muted" style="margin:0">Nothing yet.</p>
   <?php else: $outcomes = ['answered' => 'Answered', 'no_reply' => 'No reply needed', 'for_you' => 'Left for you', 'failed' => 'Could not send: left for you']; ?>
   <div class="table-wrap"><table class="list compact">
-    <thead><tr><th>When</th><th>Who</th><th>Their message</th><th>What Claude did</th></tr></thead>
+    <thead><tr><th>When</th><th>Who</th><th>Their message</th><th>What Claude did</th><th><span class="sr-only">Your verdict</span></th></tr></thead>
     <tbody><?php foreach ($autoAnswers as $x): ?>
-      <tr>
+      <tr id="aa-<?= (int) $x['id'] ?>">
         <td class="small nowrap"><?= e(date('j M, g:i a', strtotime((string) $x['created_at']))) ?></td>
         <td class="small"><a href="/candidates/<?= (int) $x['candidate_id'] ?>"><?= e($x['full_name']) ?></a><br><span class="muted"><?= e($x['channel'] === 'whatsapp' ? 'WhatsApp' : 'Email') ?></span></td>
         <td class="small"><?= e(mb_strimwidth(trim(strip_tags((string) $x['question'])), 0, 160, '…')) ?></td>
         <td class="small"><b><?= e($outcomes[$x['outcome']] ?? $x['outcome']) ?></b><?php if ($x['reply'] && $x['outcome'] === 'answered'): ?>: <?= e(mb_strimwidth((string) $x['reply'], 0, 200, '…')) ?><?php elseif ($x['why']): ?>: <span class="muted"><?= e(mb_strimwidth((string) $x['why'], 0, 160, '…')) ?></span><?php endif; ?><?php if (!empty($x['facts_used'])): ?><br><span class="small muted">From: <?= e(mb_strimwidth((string) $x['facts_used'], 0, 200, '…')) ?></span><?php endif; ?><?php if (!empty($x['missing_fact'])): ?><br><span class="small muted">Missing fact: <?= e((string) $x['missing_fact']) ?></span><?php endif; ?></td>
+        <td class="nowrap"><?php if ($x['outcome'] === 'answered' || !empty($x['stopped_by'])): $rt = isset($x['rating']) ? (int) $x['rating'] : 0; ?>
+          <form method="post" action="/auto-answers/<?= (int) $x['id'] ?>/rate" style="display:inline"><?= csrf() ?>
+            <button class="btn link small" name="v" value="up" aria-pressed="<?= $rt === 1 ? 'true' : 'false' ?>" title="Right"<?= $rt === 1 ? ' style="font-weight:700"' : '' ?>>👍</button>
+            <button class="btn link small" name="v" value="down" aria-pressed="<?= $rt === -1 ? 'true' : 'false' ?>" title="Wrong: correct the fact on the position, or the entry in Settings › WhatsApp answers"<?= $rt === -1 ? ' style="font-weight:700"' : '' ?>>👎</button></form>
+          <?php if ($rt === -1): ?><br><a class="small" href="/settings/whatsapp-answers#faq">Fix the FAQ</a><?php endif; ?>
+        <?php endif; ?></td>
       </tr>
     <?php endforeach; ?></tbody>
   </table></div>

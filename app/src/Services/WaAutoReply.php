@@ -99,7 +99,7 @@ final class WaAutoReply
                 . "*Looking to hire, or need HR or property services?* Reply with one word:\n*HIRE* · *STAFFING* · *PAYROLL* · *HR* · *TRAINING* · *PROPERTY*\n\n"
                 . "Or reply *TEAM* to talk to a person.\n$L",
             'JOBS' => "All our current openings are on our website, each with its own page and a quick apply form:\nhttps://www.eshcolglobal.com/jobs/\n"
-                . "You can also email your CV to *resume@eshcolglobal.com* with the job title in the subject. We can't take CVs on WhatsApp.\n"
+                . "You can also send your CV here as a PDF or Word file, or email it to *resume@eshcolglobal.com* with the job title in the subject.\n"
                 . 'New jobs go on LinkedIn first: https://www.linkedin.com/company/eshcolglobal',
             'APPLIED' => "Thank you for applying. Here's what happens:\n1️⃣ You get a thank-you email as soon as your CV reaches us.\n"
                 . "2️⃣ If we need a few more details, the email has a short form. Please fill it in; it helps us match you.\n"

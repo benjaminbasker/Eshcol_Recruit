@@ -107,7 +107,22 @@ final class AutoAnswers
         $lines = $db->all("SELECT body, received_at FROM candidate_messages WHERE candidate_id = ? AND direction = 'in' AND read_at IS NULL AND id <= ? AND source = ? ORDER BY id",
             [$m['candidate_id'], $m['id'], $m['source']]);
         $question = trim(implode("\n", array_map(fn ($l) => trim((string) $l['body']), $lines))) ?: (string) $m['body'];
+        // "ok", "thank you", "done", an emoji, their phone's away message (12 Dec 2026): marked read, no Claude, no cost.
+        if (CandidateFaq::isAcknowledgement($question)) {
+            $db->run("UPDATE candidate_messages SET read_at = COALESCE(read_at, NOW()) WHERE candidate_id = ? AND direction = 'in' AND id <= ? AND source = ?", [$c['id'], $m['id'], $m['source']]);
+            $this->save($m, 'no_reply', 'thanks', null, 'An acknowledgement: no reply needed (Recruit, no Claude).', 0.0);
+            return 'no_reply';
+        }
         $facts = $this->facts($c);
+        // The Candidate FAQ entries that match their words (Recruit's own search, free): only these go to Claude.
+        $faq = (new CandidateFaq($this->app))->match($question);
+        if ($faq) {
+            $facts .= "\n\nESHCOL'S ANSWERS TO COMMON QUESTIONS (use one only if the message asks it):";
+            foreach ($faq as $e) {
+                $facts .= "\n- " . $e['title'] . ($e['action'] === 'for_you' ? ' [LEAVE FOR THE DIRECTOR]' : '') . ': ' . $e['answer'];
+            }
+        }
+        $kbUsed = implode(',', array_map(fn ($e) => (int) $e['id'], $faq));
         $r = $this->ask($question, $facts, (string) $m['source']);
         $outcome = match ($r['action']) {
             'answer' => 'answered',
@@ -154,7 +169,7 @@ final class AutoAnswers
                 [$c['id'], $m['id'], $m['source']]);
         }
         $this->save($m, $outcome, $r['topic'], $outcome === 'answered' ? self::clean((string) $r['reply']) : ($stopped ? self::clean((string) $r['reply']) : null), mb_substr((string) $r['why'], 0, 300), $r['cost'], $replyId,
-            implode(' | ', $r['facts_used']), $r['missing_fact'], $stopped);
+            implode(' | ', $r['facts_used']), $r['missing_fact'], $stopped, $kbUsed);
         Audit::log('auto_answer', 'candidate', (int) $c['id'], ['outcome' => $outcome, 'topic' => $r['topic']]);
         return $outcome;
     }
@@ -255,7 +270,8 @@ Decide one action:
 
 Rules for an answer:
 - Use only the facts given. Never invent a salary, date, time, address, company name, number of openings or a promise. Never say they are selected or will be selected.
-- "Facts for candidates about this position" are the most specific facts: prefer them to the job description, and the job description to anything general.
+- "Facts for candidates about this position" are the most specific facts: prefer them to the job description, and the job description to "Eshcol's answers to common questions".
+- An answer to a common question marked [LEAVE FOR THE DIRECTOR] means: choose "for_you" for that kind of question.
 - Never name an employer that the facts do not name, even if they guess it.
 - If they are not taken forward, say so kindly only if they ask about their status, and that their CV stays with us for other roles.
 - Reply in {$how}. No em dashes. No markdown.
@@ -310,12 +326,12 @@ TXT;
             'missing_fact' => (string) ($r['missing_fact'] ?? ''), 'why' => (string) ($r['why'] ?? ''), 'cost' => $cost];
     }
 
-    private function save(array $m, string $outcome, ?string $topic, ?string $reply, ?string $why, ?float $cost = null, ?int $replyId = null, ?string $used = null, ?string $missing = null, ?string $stopped = null): void
+    private function save(array $m, string $outcome, ?string $topic, ?string $reply, ?string $why, ?float $cost = null, ?int $replyId = null, ?string $used = null, ?string $missing = null, ?string $stopped = null, ?string $kbUsed = null): void
     {
         try {
-            $this->app->db->run('INSERT IGNORE INTO auto_answers (message_id, candidate_id, channel, outcome, topic, reply, why, facts_used, missing_fact, stopped_by, reply_id, cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            $this->app->db->run('INSERT IGNORE INTO auto_answers (message_id, candidate_id, channel, outcome, topic, reply, why, facts_used, missing_fact, stopped_by, kb_used, reply_id, cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$m['id'], $m['candidate_id'], $m['source'], $outcome, $topic, $reply, $why, $used !== null && $used !== '' ? mb_substr($used, 0, 600) : null,
-                    $missing !== null && trim($missing) !== '' ? mb_substr(trim($missing), 0, 300) : null, $stopped, $replyId, $cost]);
+                    $missing !== null && trim($missing) !== '' ? mb_substr(trim($missing), 0, 300) : null, $stopped, $kbUsed !== '' ? $kbUsed : null, $replyId, $cost]);
         } catch (\PDOException) {
             // before update 110
             $this->app->db->run('INSERT IGNORE INTO auto_answers (message_id, candidate_id, channel, outcome, topic, reply, why, reply_id, cost_usd) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
