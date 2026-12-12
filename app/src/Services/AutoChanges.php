@@ -12,13 +12,14 @@ use Eshcol\Ats\Audit;
  *  - new_word:      a job title or software 3+ CVs use, added to the dictionary (A1);
  *  - wording:       Claude's other wordings for a position's must-have, added to the dictionary (A2);
  *  - cv_correction: a candidate's details corrected from Claude's re-reading of their CV (A3);
- *  - rule_change:   a small screening-rule change your own decisions pointed to (A4).
+ *  - rule_change:   a small screening-rule change your own decisions pointed to (A4);
+ *  - facts:         facts for candidates filled from a position's job description (12 Dec 2026).
  * Undo puts back what was there, unless that detail was changed again since (then it says so and leaves it).
  */
 final class AutoChanges
 {
     public const KINDS = [
-        'new_word' => 'New word', 'wording' => 'Other wording', 'cv_correction' => 'CV detail corrected', 'rule_change' => 'Screening rule changed',
+        'new_word' => 'New word', 'wording' => 'Other wording', 'cv_correction' => 'CV detail corrected', 'rule_change' => 'Screening rule changed', 'facts' => 'Facts from a job description',
     ];
 
     public function __construct(private readonly App $app)
@@ -67,6 +68,7 @@ final class AutoChanges
             'new_word', 'wording' => $this->undoWords($u),
             'cv_correction' => $this->undoColumns('candidates', (int) ($u['candidate_id'] ?? 0), $u),
             'rule_change' => $this->undoColumns('roles', (int) ($u['role_id'] ?? 0), $u),
+            'facts' => $this->undoFacts($u),
             default => 'Nothing to undo.',
         };
         $db->run('UPDATE auto_changes SET undone_at = NOW(), undone_by = ? WHERE id = ?', [$userId, $id]);
@@ -88,6 +90,17 @@ final class AutoChanges
             $db->run("UPDATE dictionary_suggestions SET status = 'ignored', updated_at = NOW() WHERE id IN (" . implode(',', $ids) . ')');
         }
         return "Undone: $n word(s) taken out of the dictionary; they won't be added again by themselves.";
+    }
+
+    /** Facts filled from a job description: taken out again, and the ones they replaced put back. */
+    private function undoFacts(array $u): string
+    {
+        $db = $this->app->db;
+        $new = array_values(array_filter(array_map('intval', (array) ($u['fact_ids'] ?? []))));
+        $old = array_values(array_filter(array_map('intval', (array) ($u['restore_ids'] ?? []))));
+        $n = $new ? $db->run('UPDATE fact_items SET active = 0 WHERE active = 1 AND id IN (' . implode(',', $new) . ')')->rowCount() : 0;
+        $b = $old ? $db->run('UPDATE fact_items SET active = 1 WHERE active = 0 AND id IN (' . implode(',', $old) . ')')->rowCount() : 0;
+        return "Undone: $n fact(s) taken out" . ($b ? ", $b earlier one(s) put back" : '') . '.';
     }
 
     /** $u: ['before' => [col => value], 'after' => [col => value]]. A column changed again since is left as it is. */

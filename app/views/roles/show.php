@@ -499,6 +499,7 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
     <?php if ($by['qualification'] ?? []): ?><p class="small" style="margin:0"><b>Qualification:</b> <?= e(implode(' or ', $by['qualification'])) ?></p><?php endif; ?>
   </div>
   <?php endif; ?>
+  <?php if (!empty($facts)) { include __DIR__ . '/../partials/facts.php'; } ?>
   <?php if (!$isPool): $ownerType = 'role'; $ownerId = (int) $role['id']; $kinds = ['jd', 'other']; include __DIR__ . '/../partials/documents.php'; endif; ?>
   <?php if ($role['jd_text']): ?>
     <div class="card"><h2>Job description</h2><pre class="cvtext"><?= e($role['jd_text']) ?></pre></div>

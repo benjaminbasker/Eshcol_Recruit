@@ -33,6 +33,7 @@
         <?php endforeach; ?></tbody>
       </table></div>
     <?php endif; ?>
+    <?php if (!empty($facts)): ?><div style="margin-top:22px"><?php include __DIR__ . '/../partials/facts.php'; ?></div><?php endif; ?>
   </section>
   <aside>
     <?php if ($agreements !== null): $history = $agreements; $inForce = array_values(array_filter($agreements, fn ($h) => in_array($h['status'], ['accepted', 'signed'], true)))[0] ?? null; ?>

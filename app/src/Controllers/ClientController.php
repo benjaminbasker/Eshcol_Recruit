@@ -50,8 +50,22 @@ final class ClientController extends Controller
         $placements = (Auth::user()['role'] ?? '') === 'owner' ? $this->db->all('SELECT p.*, r.title, r.code FROM placements p JOIN roles r ON r.id = p.role_id WHERE p.client_id = ? ORDER BY FIELD(p.status, "offer", "joined", "left", "withdrew"), COALESCE(p.joined_on, p.expected_join, p.offer_date) DESC', [$id]) : [];
         $this->view('clients/show', ['title' => $client['name'], 'client' => $client, 'contacts' => $contacts, 'roles' => $roles, 'placements' => $placements,
             'docs' => (new \Eshcol\Ats\Services\Documents($this->app))->for('client', $id),
+            'facts' => $this->facts($id, $client),
             // The client agreement (5 Dec 2026), the owner's only.
             'agreements' => (Auth::user()['role'] ?? '') === 'owner' ? (new \Eshcol\Ats\Services\ClientAgreements($this->app))->forClient($id) : null]);
+    }
+
+    /** Facts for candidates on all this client's positions (12 Dec 2026). Not for Eshcol itself; empty before update 110. */
+    private function facts(int $id, array $client): ?array
+    {
+        if (!empty($client['is_self'])) {
+            return null;
+        }
+        try {
+            return ['scope' => 'client', 'id' => $id, 'own' => (new \Eshcol\Ats\Services\CandidateFacts($this->app))->list('client', $id)];
+        } catch (\PDOException) {
+            return null;
+        }
     }
 
     public function edit(int $id): never

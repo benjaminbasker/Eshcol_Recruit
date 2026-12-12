@@ -74,7 +74,7 @@ try {
 
     echo "\nAnswered by email\n";
     $m = $msg($asha, 'What is the salary for this job?');
-    $out = (new A($app, $mock([['action' => 'answer', 'topic' => 'salary', 'reply' => "Dear Asha,\n\nThe pay is Rs 21,500 a month gross.", 'why' => 'in the JD']], $hist)))->handle($m);
+    $out = (new A($app, $mock([['action' => 'answer', 'topic' => 'salary', 'reply' => "Dear Asha,\n\nThe pay is Rs 21,500 a month gross.", 'facts_used' => ['Pay: Rs 21,500 a month gross. Day shift 8 am to 5 pm'], 'missing_fact' => '', 'why' => 'in the JD']], $hist)))->handle($m);
     $row = $aa((int) $m['id']);
     $check('answered', $out === 'answered' && $row['outcome'] === 'answered' && $row['topic'] === 'salary');
     $sent = $db->one("SELECT * FROM candidate_messages WHERE candidate_id = ? AND direction = 'out' ORDER BY id DESC LIMIT 1", [$asha]);
@@ -88,7 +88,7 @@ try {
     echo "\nAnswered on WhatsApp\n";
     $gita = $person('Gita');
     $mw = $msg($gita, 'What are the working hours?', 'whatsapp');
-    $out = (new A($app, $mock([['action' => 'answer', 'topic' => 'timings', 'reply' => 'Gita, it is a day shift, 8 am to 5 pm, six days a week.', 'why' => 'in the JD']])))->handle($mw);
+    $out = (new A($app, $mock([['action' => 'answer', 'topic' => 'timings', 'reply' => 'Gita, it is a day shift, 8 am to 5 pm, six days a week.', 'facts_used' => ['Pay: Rs 21,500 a month gross. Day shift 8 am to 5 pm'], 'missing_fact' => '', 'why' => 'in the JD']])))->handle($mw);
     $wa = $db->one("SELECT * FROM candidate_messages WHERE candidate_id = ? AND direction = 'out' AND source = 'whatsapp' ORDER BY id DESC LIMIT 1", [$gita]);
     // Locally WhatsApp sending is off: the answer can't go, so it stays for you, unread, with the reason.
     $check('a WhatsApp question is answered on WhatsApp, or left for you when it can\'t go', $out === 'for_you' && !$wa

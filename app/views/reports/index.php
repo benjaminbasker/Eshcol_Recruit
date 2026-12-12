@@ -165,7 +165,7 @@ if ($salRej): ?>
         <td class="small nowrap"><?= e(date('j M, g:i a', strtotime((string) $x['created_at']))) ?></td>
         <td class="small"><a href="/candidates/<?= (int) $x['candidate_id'] ?>"><?= e($x['full_name']) ?></a><br><span class="muted"><?= e($x['channel'] === 'whatsapp' ? 'WhatsApp' : 'Email') ?></span></td>
         <td class="small"><?= e(mb_strimwidth(trim(strip_tags((string) $x['question'])), 0, 160, '…')) ?></td>
-        <td class="small"><b><?= e($outcomes[$x['outcome']] ?? $x['outcome']) ?></b><?php if ($x['reply'] && $x['outcome'] === 'answered'): ?>: <?= e(mb_strimwidth((string) $x['reply'], 0, 200, '…')) ?><?php elseif ($x['why']): ?>: <span class="muted"><?= e(mb_strimwidth((string) $x['why'], 0, 160, '…')) ?></span><?php endif; ?></td>
+        <td class="small"><b><?= e($outcomes[$x['outcome']] ?? $x['outcome']) ?></b><?php if ($x['reply'] && $x['outcome'] === 'answered'): ?>: <?= e(mb_strimwidth((string) $x['reply'], 0, 200, '…')) ?><?php elseif ($x['why']): ?>: <span class="muted"><?= e(mb_strimwidth((string) $x['why'], 0, 160, '…')) ?></span><?php endif; ?><?php if (!empty($x['facts_used'])): ?><br><span class="small muted">From: <?= e(mb_strimwidth((string) $x['facts_used'], 0, 200, '…')) ?></span><?php endif; ?><?php if (!empty($x['missing_fact'])): ?><br><span class="small muted">Missing fact: <?= e((string) $x['missing_fact']) ?></span><?php endif; ?></td>
       </tr>
     <?php endforeach; ?></tbody>
   </table></div>

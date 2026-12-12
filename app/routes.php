@@ -55,6 +55,11 @@ $router->get('/roles/{id}/edit', [RoleController::class, 'edit']);
 $router->post('/roles/{id}', [RoleController::class, 'update']);
 $router->post('/roles/{id}/rescore', [RoleController::class, 'rescore']);
 $router->post('/roles/{id}/words', [RoleController::class, 'words']);
+$router->post('/roles/{id}/facts', [\Eshcol\Ats\Controllers\FactsController::class, 'addRole']);
+$router->post('/roles/{id}/facts/fill', [\Eshcol\Ats\Controllers\FactsController::class, 'fillRole']);
+$router->post('/clients/{id}/facts', [\Eshcol\Ats\Controllers\FactsController::class, 'addClient']);
+$router->post('/facts/{id}/remove', [\Eshcol\Ats\Controllers\FactsController::class, 'remove']);
+$router->post('/facts/gaps/{id}/done', [\Eshcol\Ats\Controllers\FactsController::class, 'gapDone']);
 // Recruit's shortlist for you (audit C2, 5 Dec 2026): the ones you agree with move to Shortlisted.
 $router->post('/roles/{id}/recruit-picks', [RoleController::class, 'recruitPicks']);
 $router->get('/roles/{id}/matches', [RoleController::class, 'matches']);

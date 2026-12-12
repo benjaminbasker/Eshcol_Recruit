@@ -124,6 +124,11 @@ $tasks = [
     'requirement_words' => [fn () => \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\RequirementTerms($app))->runMissing(3);
     }],
+    // Facts for candidates (12 Dec 2026): Claude reads each open position's job description once (again when it
+    // changes) and fills what a candidate may be told; each fill on Reports › Changed by Recruit with an Undo.
+    'candidate_facts' => [fn () => $dueEvery('candidate_facts', 15) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\CandidateFacts($app))->runMissing(3);
+    }],
     // The scoring rules of 7 Dec 2026, then 9 Dec 2026 (matching words alone count "partly"; no critical weighting):
     // every stored Claude assessment scored again once, free, with no Claude call.
     // Positions already filled before 9 Dec 2026: the people left on them move on once (another open position that

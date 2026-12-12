@@ -213,6 +213,7 @@ final class RoleController extends Controller
             }
         }
         $this->view('roles/show', ['title' => $role['title'], 'role' => $role, 'criteria' => $criteria, 'stages' => $stages, 'fit' => $fit,
+            'facts' => $this->facts($role),
             'reqWords' => $reqWords, 'reqCoverage' => \Eshcol\Ats\Services\RequirementTerms::lastCoverage($this->app, (int) $role['id']),
             'found' => $found, 'catMode' => $catMode, 'roleFields' => (new Categoriser($this->app))->roleFunctions($role), 'fieldsSet' => (bool) $role['function_codes'],
             // Who this client has already been sent (any position), for a badge on the pipeline (audit UI 7.1).
@@ -711,6 +712,22 @@ final class RoleController extends Controller
         }
         Http::flash('ok', 'Back to live, opened again today. Everyone already on it is still here; check the number of openings on Edit.');
         Http::redirect("/roles/$id");
+    }
+
+    /** Facts for candidates (12 Dec 2026), for the Details tab. Empty before update 110. */
+    private function facts(array $role): ?array
+    {
+        if (!empty($role['is_pool'])) {
+            return null;
+        }
+        try {
+            $cf = new \Eshcol\Ats\Services\CandidateFacts($this->app);
+            return ['scope' => 'role', 'id' => (int) $role['id'], 'own' => $cf->list('role', (int) $role['id']), 'all' => $cf->forRole((int) $role['id']),
+                'gaps' => $this->db->all('SELECT * FROM answer_gaps WHERE role_id = ? AND resolved_at IS NULL ORDER BY times DESC, id DESC LIMIT 10', [$role['id']]),
+                'filled_at' => $role['facts_filled_at'] ?? null, 'has_jd' => trim((string) $role['jd_text']) !== ''];
+        } catch (\PDOException) {
+            return null;
+        }
     }
 
     private function role(int $id): array
