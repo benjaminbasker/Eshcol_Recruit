@@ -89,7 +89,14 @@ $check('money: to invoice', $svc->moneyStatus($p) === 'to_invoice');
 
 echo "\nInvoices (raised in Zoho Books)\n";
 $today = '2026-11-22';
-$check('a few days after joining with no invoice: a reminder', (bool) array_filter($svc->reminders(), fn ($x) => str_contains($x[1], 'Invoice not raised') && str_contains($x[1], 'Asha Placed')));
+$check('a few days after joining with no invoice: no reminder yet (invoices are raised end of February)', !array_filter($svc->reminders(), fn ($x) => str_contains($x[1], 'Invoice not raised') && str_contains($x[1], 'Asha Placed')));
+$check('the reminder starts on the first 20 Feb after joining', Placements::invoiceRemindFrom('2026-11-18') === '2027-02-20' && Placements::invoiceRemindFrom('2027-01-05') === '2027-02-20'
+    && Placements::invoiceRemindFrom('2027-02-20') === '2027-02-20' && Placements::invoiceRemindFrom('2027-03-01') === '2028-02-20');
+$today = '2027-02-19';
+$check('19 Feb: still quiet', !array_filter($svc->reminders(), fn ($x) => str_contains($x[1], 'Invoice not raised') && str_contains($x[1], 'Asha Placed')));
+$today = '2027-02-20';
+$check('20 Feb with no invoice: a reminder on My day', (bool) array_filter($svc->reminders(), fn ($x) => str_contains($x[1], 'Invoice not raised') && str_contains($x[1], 'Asha Placed')));
+$today = '2026-11-22';
 $svc->save($pid, ['offer_date' => '2026-11-16', 'offer_ctc_lpa' => '6', 'expected_join' => '2026-11-18', 'joined_on' => '2026-11-18',
     'fee_amount' => '49980', 'fee_auto' => '49980', 'invoice_no' => "EG/26-27/0$tag", 'invoiced_on' => '2026-11-22']);
 $p = $P($pid);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Eshcol\Ats\Services;
 
 use Eshcol\Ats\App;
+use Eshcol\Ats\Db;
 
 /**
  * The localities of India with their map points (11 Dec 2026, Benjamin: "OpenStreetMap as the prime and PIN as a
@@ -46,6 +47,30 @@ final class Localities
         $s = preg_replace('/[^a-z]/', '', $s) ?? '';
         $s = strtr($s, ['th' => 't', 'dh' => 'd', 'zh' => 'l', 'ph' => 'f', 'oo' => 'u', 'ee' => 'i', 'iy' => 'y', 'aa' => 'a', 'w' => 'v']);
         return (string) preg_replace('/(.)\1+/', '$1', $s);
+    }
+
+    /**
+     * One letter off, near their town (13 Dec 2026: "madhavram" typed for Madhavaram showed "locality not known").
+     * Only places within about 50 km of their town, starting with the same three letters, at most one letter
+     * added, dropped or changed, and only for names of 6 letters or more, so short names are never confused.
+     */
+    private static function nearSpelling(Db $db, array $keys, array $near): array
+    {
+        $out = [];
+        foreach ($keys as $k) {
+            if (strlen($k) < 6) {
+                continue;
+            }
+            $rows = $db->all('SELECT name, rnk, pin, lat, lng, src, nkey FROM localities WHERE nkey LIKE ? AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ? LIMIT 2000',
+                [substr($k, 0, 3) . '%', $near['lat'] - 0.45, $near['lat'] + 0.45, $near['lng'] - 0.45, $near['lng'] + 0.45]);
+            foreach ($rows as $r) {
+                if (abs(strlen((string) $r['nkey']) - strlen($k)) <= 1 && levenshtein($k, (string) $r['nkey']) <= 1) {
+                    unset($r['nkey']);
+                    $out[] = $r;
+                }
+            }
+        }
+        return $out;
     }
 
     /** The key without the words that split one area in parts (East, West, Cantonment…). Pure. */
@@ -99,6 +124,9 @@ final class Localities
             if (!$rows) {
                 $bases = array_values(array_unique(array_filter(array_map([self::class, 'baseKey'], $names), fn ($k) => strlen($k) >= 3)));
                 $rows = $bases ? $db->all('SELECT name, rnk, pin, lat, lng, src FROM localities WHERE bkey IN (' . implode(',', array_fill(0, count($bases), '?')) . ')', $bases) : [];
+            }
+            if (!$rows && $near) {
+                $rows = self::nearSpelling($db, $keys, $near);
             }
             $pinPoints = $pin ? $db->all("SELECT lat, lng FROM localities WHERE pin = ? AND src = 'post'", [$pin]) : [];
         } catch (\Throwable $e) {

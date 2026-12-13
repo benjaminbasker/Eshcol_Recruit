@@ -17,7 +17,8 @@ use Eshcol\Ats\Audit;
  */
 final class Placements
 {
-    public const INVOICE_NUDGE_DAYS = 3;
+    /** Invoices are raised towards the end of February (his rule, 13 Dec 2026): the reminder starts on this day (MM-DD), the first one on or after joining. */
+    public const INVOICE_FROM = '02-20';
     public const CALL_BEFORE_JOIN_DAYS = 3;
 
     /** @var callable|null fixes "today" in tests: fn(): string (Y-m-d) */
@@ -244,6 +245,14 @@ final class Placements
         return $t;
     }
 
+    /** The day the "Invoice not raised" reminder starts for someone who joined on $joinedOn: the first 20 February on or after it. */
+    public static function invoiceRemindFrom(string $joinedOn): string
+    {
+        $y = (int) substr($joinedOn, 0, 4);
+        $d = $y . '-' . self::INVOICE_FROM;
+        return $d >= $joinedOn ? $d : ($y + 1) . '-' . self::INVOICE_FROM;
+    }
+
     /** What My day should say: calls before joining, invoices to raise, payments overdue, check-ins, guarantees ending. */
     public function reminders(): array
     {
@@ -260,7 +269,7 @@ final class Placements
                 }
             }
             if ($p['status'] === 'joined' || $p['status'] === 'left') {
-                if ($p['money'] === 'to_invoice' && $p['joined_on'] && $p['joined_on'] <= date('Y-m-d', strtotime($today . ' -' . self::INVOICE_NUDGE_DAYS . ' days'))) {
+                if ($p['money'] === 'to_invoice' && $p['joined_on'] && self::invoiceRemindFrom($p['joined_on']) <= $today) {
                     $out[] = ['info', "Invoice not raised in Zoho Books yet for $who, joined " . e(nice_date($p['joined_on'])) . '.'];
                 }
                 if ($p['money'] === 'overdue') {

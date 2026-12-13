@@ -111,6 +111,10 @@ $kmTk = $fr->kmToOffice($engRow, $at('Tenkasi', 'Chennai'));
 $check("town Tenkasi with the area \"Chennai\" (where they work) goes by the town ($kmTk km)", $kmTk !== null && $kmTk > 400);
 $kmGu = $fr->kmToOffice($engRow, $at('Chennai', 'Guindy'));
 $check("an area in their own town still counts (Guindy, Chennai: $kmGu km)", $kmGu !== null && $kmGu <= 10);
+// 13 Dec 2026 (Jerom, "madhavram"): an area not found is measured from the middle of their town, and says so.
+$dGu = $fr->distanceToOffice($engRow, $at('Chennai', 'Guindy'));
+$dXx = $fr->distanceToOffice($engRow, $at('Chennai', 'Zzqqnowhere'));
+$check('area found: a real distance; area not found: marked as the town only', $dGu && empty($dGu['town_only']) && $dXx && !empty($dXx['town_only']));
 [$rT] = $fr->decide($at('Trichy'), $catE, $engRow);
 $check('Tiruchirappalli (about 300 km, "Trichy") is judged by its distance too', in_array($rT, ['pipeline', 'other_city'], true) && $fr->kmToOffice($engRow, $at('Trichy')) > 250);
 [$rM, $wM] = $fr->decide($at('Madurai'), $catE, $engRow);

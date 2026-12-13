@@ -77,6 +77,11 @@ try {
         $check('the same name in two places, nothing else known: no point', L::find(['Xqkolam']) === null);
         $check('…with their PIN, the one at that post office', ($h = L::find(['Xqkolam'], null, '999001')) && abs($h['lat'] - 1.9) < 0.01, json_encode($h ?? null));
         $check('…with their town, the one in it', ($h = L::find(['Xqkolam'], ['lat' => 1.51, 'lng' => 2.61])) && abs($h['lat'] - 1.5) < 0.01);
+        // One letter off, near their town (13 Dec 2026: "madhavram" for Madhavaram).
+        $check('one letter off, near their town: found', ($h = L::find(['Zqvlur'], ['lat' => 1.35, 'lng' => 2.45])) && abs($h['lat'] - 1.3) < 0.02, json_encode($h ?? null));
+        L::forget();
+        $check('…but not without their town, nor far from it, nor two letters off', L::find(['Zqvlur']) === null && L::find(['Zqvlur'], ['lat' => 5.0, 'lng' => 5.0]) === null
+            && L::find(['Zqvlr'], ['lat' => 1.35, 'lng' => 2.45]) === null);
         $s = L::suggest('xqko', ['lat' => 1.9, 'lng' => 2.9]);
         $check('suggestions: one per place, the nearest first, with its PIN', count($s) === 2 && $s[0]['district'] === 'Far District' && $s[0]['pin'] === '999001' && $s[1]['pin'] === null, json_encode($s));
         $check('…nothing for one letter', L::suggest('x') === []);

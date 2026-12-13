@@ -87,7 +87,10 @@ final class ScreeningChecklist
         }
         $km = $fr->kmToOffice($role, $cand);
         $dist = $km !== null ? $fr->distanceToOffice($role, $cand) : null;
-        $kmText = $dist ? ', ' . Commute::text($dist) . ' from the office' : ''; // by road when known (10 Dec 2026)
+        // By road when known (10 Dec 2026). Not when their area was not found: the middle of their town is not where they live (13 Dec 2026).
+        // From another town the town's km is still a fair guide; within the same town it is not.
+        $townGuess = $dist && !empty($dist['town_only']) && (int) $dist['km'] < 60;
+        $kmText = $dist && !$townGuess ? ', ' . Commute::text($dist) . ' from the office' : ($townGuess ? ' (area not known, so no distance)' : '');
         if (Regions::tiersOf($role) !== null) {
             [$tier, $region] = $fr->tierOf($role, $cand);
             if ($tier === null) {

@@ -622,10 +622,11 @@ final class FunctionRouting
     public function distanceToOffice(array $role, array $cand): ?array
     {
         $p = $this->pointsToOffice($role, $cand);
-        return $p ? Commute::distance($p[0], $p[1]) : null;
+        // town_only: their area was not found, so this is from the middle of their town (13 Dec 2026).
+        return $p ? Commute::distance($p[0], $p[1]) + ($p[2] ? [] : ['town_only' => true]) : null;
     }
 
-    /** The candidate's map point and the office's. @return array{0: array, 1: array}|null */
+    /** The candidate's map point, the office's, and whether their area (not just their town) was found. @return array{0: array, 1: array, 2: bool}|null */
     private function pointsToOffice(array $role, array $cand): ?array
     {
         $skills = $this->skills();
@@ -656,7 +657,7 @@ final class FunctionRouting
             $areaPoint = null;
         }
         $candPoint = $areaPoint ?? $townPoint;
-        return $officePoint && $candPoint ? [$candPoint, $officePoint] : null;
+        return $officePoint && $candPoint ? [$candPoint, $officePoint, $areaPoint !== null] : null;
     }
 
     /** The position's city and the other places listed on it, as the dictionary names them (lower case). */

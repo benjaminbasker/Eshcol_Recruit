@@ -206,11 +206,13 @@ $hasMsgs = !empty($messages) || $canWrite || !empty($waChat['items']);
 $unreadMsgs = count(array_filter($messages ?? [], fn ($mm) => $mm['direction'] === 'in' && empty($mm['read_at'])));
 $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], 'positions' => ['Positions', 'briefcase'], 'messages' => [$hasMsgs ? 'Messages' : null, 'chat'],
     'history' => ['History & details', 'clipboard'], 'cv' => ['CV', 'file']], fn ($t) => $t[0] !== null);
+// The tab counts positions only: a talent pool is not a job (13 Dec 2026, Jerom showed 3 with two pools).
+$realApps = count(array_filter($apps ?? [], fn ($x) => empty($x['is_pool'])));
 ?>
 <div class="split">
   <div>
 <nav class="tabs" data-tabs data-default="<?= $report ? 'overview' : 'positions' ?>" aria-label="Candidate sections">
-  <?php foreach ($tabs as $k => [$label, $ic]): ?><a href="#tab-<?= $k ?>" data-tab="<?= $k ?>"><?= icon($ic, 'sm') ?><?= e($label) ?><?= $k === 'positions' && $apps ? ' <span class="n">' . count($apps) . '</span>' : ($k === 'messages' && $unreadMsgs ? ' <span class="n">' . $unreadMsgs . ' new</span>' : '') ?></a><?php endforeach; ?>
+  <?php foreach ($tabs as $k => [$label, $ic]): ?><a href="#tab-<?= $k ?>" data-tab="<?= $k ?>"><?= icon($ic, 'sm') ?><?= e($label) ?><?= $k === 'positions' && $realApps ? ' <span class="n">' . $realApps . '</span>' : ($k === 'messages' && $unreadMsgs ? ' <span class="n">' . $unreadMsgs . ' new</span>' : '') ?></a><?php endforeach; ?>
 </nav>
 <?php if ($hasMsgs) { include __DIR__ . '/messages.php'; } // Email and WhatsApp apart (4 Dec 2026) ?>
 <?php if ($report): $fitTone = ['strong' => 'yes', 'possible' => 'sand', 'weak' => '']; ?>
@@ -398,8 +400,12 @@ $tabs = array_filter(['overview' => [$report ? 'Overview' : null, 'sparkles'], '
     <?php // One position on the page (9 Dec 2026): the main one (the controller puts it first), the rest folded away below it.
     $mainApp = $apps[0] ?? null;
     foreach ($apps as $appIdx => $a): $bd = json_decode($a['score_breakdown'] ?? 'null', true);
-      if ($appIdx === 1): $others = array_slice($apps, 1); ?>
-      <details class="card" id="other-positions" style="padding:10px 14px"><summary class="small"><b>Also on <?= count($others) ?> other <?= count($others) === 1 ? 'position' : 'positions' ?></b>
+      if ($appIdx === 1): $others = array_slice($apps, 1);
+        $oPos = count(array_filter($others, fn ($x) => empty($x['is_pool'])));
+        $oPool = count($others) - $oPos; ?>
+      <details class="card" id="other-positions" style="padding:10px 14px"><summary class="small"><b><?= e(implode(' and ', array_filter([
+          $oPos ? 'Also on ' . $oPos . ' other ' . ($oPos === 1 ? 'position' : 'positions') : null,
+          $oPool ? ($oPos ? 'in ' : 'Also in ') . $oPool . ' talent ' . ($oPool === 1 ? 'pool' : 'pools') . ' (kept for future openings)' : null]))) ?></b>
         <span class="muted"> · <?= e(implode(' · ', array_map(fn ($o) => $o['title'] . ' (' . $o['stage'] . ')', $others))) ?></span></summary>
       <?php endif;
       $sq = $screening[(int) $a['id']] ?? null;
