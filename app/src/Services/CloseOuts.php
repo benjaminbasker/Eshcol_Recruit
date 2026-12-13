@@ -26,8 +26,16 @@ final class CloseOuts
     public const DELAY_DAYS = 3;
     public const GAP_DAYS = 30;
 
+    public const SETTING = 'closeouts';
+
     public function __construct(private readonly App $app)
     {
+    }
+
+    /** Benjamin put close-out emails on hold on 13 Dec 2026 (update 115 sets this off). */
+    public static function enabled(App $app): bool
+    {
+        return $app->setting(self::SETTING, '1') === '1';
     }
 
     /** Records a close-out to go in 3 days for application $a (taken off by a rule, not put anywhere else). */
@@ -43,6 +51,11 @@ final class CloseOuts
         $db = $this->app->db;
         $sent = 0;
         $skipped = 0;
+        if (!self::enabled($this->app)) {
+            // On hold (13 Dec 2026): close-outs that fall due are set aside, so none pile up to go at once later.
+            $n = $db->run("UPDATE closeouts SET status = 'skipped', skip_reason = 'Close-out emails on hold', done_at = NOW() WHERE status = 'waiting' AND due_at <= NOW()")->rowCount();
+            return $n ? "on hold: $n set aside" : 'on hold';
+        }
         foreach ($db->all("SELECT * FROM closeouts WHERE status = 'waiting' AND due_at <= NOW() ORDER BY due_at LIMIT " . max(1, $max)) as $row) {
             $why = $this->leaveOut($row);
             if ($why !== null) {

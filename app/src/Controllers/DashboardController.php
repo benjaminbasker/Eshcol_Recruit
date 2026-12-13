@@ -65,11 +65,11 @@ final class DashboardController extends Controller
                 $ac = new \Eshcol\Ats\Services\AutoChanges($this->app);
                 $wk = $ac->counts(7);
                 if ($wk) {
-                    $names = ['new_word' => 'new word', 'wording' => 'set of other wordings', 'cv_correction' => 'CV correction', 'rule_change' => 'screening-rule change'];
+                    $names = ['new_word' => 'new word', 'wording' => ['set of other wordings', 'sets of other wordings'], 'cv_correction' => 'CV correction', 'rule_change' => 'screening-rule change'];
                     $parts = [];
                     foreach ($names as $k => $n) {
                         if (!empty($wk[$k])) {
-                            $parts[] = $wk[$k] . ' ' . $n . ($wk[$k] > 1 ? 's' : '');
+                            $parts[] = $wk[$k] . ' ' . (is_array($n) ? $n[$wk[$k] > 1 ? 1 : 0] : $n . ($wk[$k] > 1 ? 's' : ''));
                         }
                     }
                     $rules = array_filter($ac->recent(5, 'rule_change'), fn ($r) => !$r['undone_at'] && strtotime((string) $r['created_at']) > time() - 7 * 86400);

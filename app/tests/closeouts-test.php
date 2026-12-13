@@ -30,6 +30,8 @@ $tag = strtr(bin2hex(random_bytes(3)), '0123456789', 'ghijklmnop');
 $uid = (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
 $routingWas = $db->col("SELECT v FROM settings WHERE k = 'routing_enabled'");
 $db->run("INSERT INTO settings (k, v) VALUES ('routing_enabled', '0') ON DUPLICATE KEY UPDATE v = '0'");
+$holdWas = $db->col("SELECT v FROM settings WHERE k = 'closeouts'");
+$db->run("INSERT INTO settings (k, v) VALUES ('closeouts', '1') ON DUPLICATE KEY UPDATE v = '1'");
 $maxEmail = (int) $db->col('SELECT COALESCE(MAX(id), 0) FROM email_queue');
 $ids = [];
 $client = $db->insert('clients', ['name' => "Zz Closeout Client $tag"]);
@@ -55,6 +57,17 @@ try {
     $check('due in 3 days', $r && abs(strtotime((string) $r['due_at']) - (time() + 3 * 86400)) < 120);
     $C->sendDue();
     $check('nothing goes before the 3 days', $row((int) $a['id'])['status'] === 'waiting');
+
+    echo "\nOn hold (13 Dec): a due one is set aside, never sent later\n";
+    $h = $person('Hold');
+    $F->takeOff($h, 'By Recruit: salary', $uid, false);
+    $due((int) $h['id']);
+    $db->run("UPDATE settings SET v = '0' WHERE k = 'closeouts'");
+    $hl = $C->sendDue();
+    $hr = $row((int) $h['id']);
+    $check('on hold: set aside, no email', str_starts_with($hl, 'on hold') && $hr['status'] === 'skipped' && $hr['skip_reason'] === 'Close-out emails on hold' && !$hr['email_id'], $hl);
+    $check('Asha (not yet due) still waits', $row((int) $a['id'])['status'] === 'waiting');
+    $db->run("UPDATE settings SET v = '1' WHERE k = 'closeouts'");
 
     echo "\nSent when due\n";
     $due((int) $a['id']);
@@ -134,6 +147,7 @@ try {
     $db->run('DELETE FROM email_queue WHERE id > ?', [$maxEmail]);
     $db->run('DELETE FROM roles WHERE client_id = ?', [$client]);
     $db->run('DELETE FROM clients WHERE id = ?', [$client]);
+    $db->run("UPDATE settings SET v = ? WHERE k = 'closeouts'", [$holdWas === false || $holdWas === null ? '0' : $holdWas]);
     $routingWas === false || $routingWas === null ? $db->run("DELETE FROM settings WHERE k = 'routing_enabled'")
         : $db->run("UPDATE settings SET v = ? WHERE k = 'routing_enabled'", [$routingWas]);
 }
