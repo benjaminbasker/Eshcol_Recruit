@@ -222,11 +222,11 @@ final class RoleRouter
             return [0.7 + 0.3 * ($years - $min) / ($max - $min), 'in band'];
         }
         if ($min !== null && $years < $min) {
+            // One smooth line below the band (Benjamin, 13 Dec 2026): 70% × years ÷ minimum, so the points rise
+            // steadily with the years and meet the band's 70% at the minimum (1.7 of 3 yrs = 40%).
             $lo = $min - (float) ($role['exp_allow_below'] ?? 1);
-            if ($lo < $min && $years >= $lo) {
-                return [0.3 + 0.2 * ($years - $lo) / ($min - $lo), 'below band, within allowance'];
-            }
-            return [$lo > 0 ? max(0.0, 0.3 * $years / $lo) : 0.0, 'below the allowance'];
+            $frac = $min > 0 ? max(0.0, 0.7 * $years / $min) : 0.0;
+            return [$frac, $lo < $min && $years >= $lo ? 'below band, within allowance' : 'below the allowance'];
         }
         // More experience than asked never costs points (Benjamin, 7 Dec 2026): full marks, and the note says so.
         return self::inWindow($role, $years) ? [1.0, 'above band, within allowance'] : [1.0, 'well above band (more experience than asked)'];

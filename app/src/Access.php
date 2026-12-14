@@ -41,7 +41,7 @@ final class Access
         'CandidateController::unreliable' => 'candidate', 'CandidateController::redList' => 'candidate', 'CandidateController::redListPermanent' => 'candidate', 'CandidateController::liftClientRejection' => 'candidate', 'CandidateController::addToRole' => 'candidate', 'CandidateController::destroy' => 'candidate',
         'CandidateController::route' => 'candidate', 'CandidateController::detailsReviewed' => 'candidate', 'CandidateController::deleteView' => 'none', 'CandidateController::bulkDelete' => 'none',
         'CandidateController::downloadCv' => 'cv', 'CandidateController::saveCvText' => 'cv',
-        'CandidateController::stage' => 'application', 'CandidateController::override' => 'application', 'CandidateController::reason' => 'application',
+        'CandidateController::stage' => 'application', 'CandidateController::mustConfirm' => 'application', 'CandidateController::override' => 'application', 'CandidateController::reason' => 'application',
         'CandidateController::review' => 'application', 'CandidateController::permission' => 'application', 'CandidateController::why' => 'application',
         'DecisionController::feedback' => 'application', 'DecisionController::reference' => 'application',
         'DecisionController::offer' => 'application', 'DecisionController::joining' => 'application',

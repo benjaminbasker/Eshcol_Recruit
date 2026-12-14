@@ -127,4 +127,4 @@ $check('from the candidate\'s page: back there, at that position', CandidateCont
 $check('an address off this app is never followed', CandidateController::backToRow('//evil.example/x', 55, '/roles/1') === '/roles/1#app-55' && CandidateController::backToRow('https://evil.example', 55, '/roles/1') === '/roles/1#app-55');
 $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/app.js');
 $check('when the row has left the list, the page returns to where you were (scroll kept for a minute)', str_contains($js, "sessionStorage.setItem('ats-return'") && str_contains($js, 'window.scrollTo(0, r.y || 0)'));
-$check('the candidate page\'s position blocks carry the row anchor', str_contains((string) file_get_contents(dirname(__DIR__) . '/views/candidates/show.php'), '<div id="app-<?= (int) $a[\'id\'] ?>" class="card'));
+$check('the candidate page\'s position blocks carry the row anchor', str_contains((string) file_get_contents(dirname(__DIR__) . '/views/candidates/_position.php'), 'id="app-<?= $pid ?>"'));

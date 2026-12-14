@@ -129,7 +129,7 @@ $crit = [
 ];
 $cand = $f + ['qualifications' => 'B.Com'];
 $s = $scorer->score($role, $crit, $cand, $cv1);
-check('strong candidate scores 80 (3 of 4 must-haves 37.5; 4.5 yrs in a 3-6 band 85% = 12.75; B.Com meets the requirement 5 of 10; the rest full)', $s['score'], 80);
+check('strong candidate scores 85 (3 of 4 must-haves 37.5; 4.5 yrs in a 3-6 band 85% = 12.75; B.Com meets the requirement 10 of 10 since 13 Dec 2026; the rest full)', $s['score'], 85);
 check('Payroll listed as missing', $s['breakdown']['parts']['must']['missing'], ['Payroll']);
 check('Excel counted as a nice-to-have', $s['breakdown']['nice'], ['Excel']);
 check('evidence snippet marks the matched word', str_contains($s['breakdown']['parts']['must']['matched'][0]['snippet'], '<mark>'), true);
@@ -138,6 +138,11 @@ $weak = $scorer->score($role, $crit, ['exp_months' => 24, 'location' => 'Pune', 
 check('weak candidate scores low', $weak['score'] < 40, true);
 $unknown = $scorer->score($role, $crit, [], $cv1);
 check('unknown details are listed, not punished to zero', $unknown['breakdown']['unknown'], ['experience', 'location', 'notice period', 'expected CTC']);
+// 13 Dec 2026: a position at "T. Nagar, Chennai" gave everyone in Chennai 0 of 10 for location.
+$tn = $scorer->score(['location' => 'T. Nagar, Chennai'] + $role, $crit, $cand, $cv1);
+check('a position placed as "T. Nagar, Chennai": Chennai gets full location points', $tn['breakdown']['parts']['location']['points'] ?? null, 10.0);
+$tnF = $scorer->score(['location' => 'T. Nagar, Chennai'] + $role, $crit, ['location' => 'Pune'] + $cand, $cv1);
+check('…and Pune still none', $tnF['breakdown']['parts']['location']['points'] ?? null, 0.0);
 
 echo "\nExperience grows with time\n";
 $twoYearsAgo = date('Y-m-d', strtotime('-2 years'));
@@ -154,9 +159,12 @@ echo "\nExperience against the band (10 Nov 2026: one rule for both scores)\n";
 $band = ['exp_min' => 5, 'exp_max' => 10, 'exp_allow_below' => 1, 'exp_allow_above' => 5];
 $fit = fn (float $y) => round(Eshcol\Ats\Services\RoleRouter::expFit($band, $y)[0], 2);
 check('5–10 band: 5 yrs 70%, 7.5 yrs 85%, 10 yrs 100% (rises through the band)', [$fit(5), $fit(7.5), $fit(10)], [0.7, 0.85, 1.0]);
-check('below the band, inside the −1 allowance: 4.5 yrs 40%, 4 yrs 30% (Deepa Rani was 90%)', [$fit(4.5), $fit(4)], [0.4, 0.3]);
+check('below the band one smooth line, 70% × years ÷ 5: 4.5 yrs 63%, 4 yrs 56%, 2 yrs 28%, 0 none (13 Dec 2026)', [$fit(4.5), $fit(4), $fit(2), $fit(0)], [0.63, 0.56, 0.28, 0.0]);
 check('above the band: 100% inside the allowance and beyond it (Benjamin, 7 Dec 2026)', [$fit(12), $fit(15), $fit(16)], [1.0, 1.0, 1.0]);
-check('below the allowance falls towards 0', $fit(2) < 0.3 && $fit(0) === 0.0, true);
+$band35 = ['exp_min' => 3, 'exp_max' => 5, 'exp_allow_below' => 1, 'exp_allow_above' => 5];
+check('a 3-5 role: 1 yr 3.5 of 15, 1.7 yrs 6.0, 2.5 yrs 8.75 (Jerom, 13 Dec 2026)',
+    array_map(fn ($y) => round(15 * Eshcol\Ats\Services\RoleRouter::expFit($band35, $y)[0], 2), [1, 1.7, 2.5]), [3.5, 5.95, 8.75]);
+check('the place notes stay as they were', [Eshcol\Ats\Services\RoleRouter::expFit($band35, 2.5)[1], Eshcol\Ats\Services\RoleRouter::expFit($band35, 1)[1]], ['below band, within allowance', 'below the allowance']);
 
 echo "\nBlind assessment (10 Nov 2026)\n";
 $cvB = "DEEPA RANI\nEmail: deepa.r@gmail.com | +91 72558 52762 | linkedin.com/in/deepa-rani-1\nDate of Birth: 12/03/1999\nGender - Female\nMarital Status: Single\nFather's Name: Ram Prasad\nReligion: Hindu\n"
@@ -171,10 +179,29 @@ check('the work stays: employer, years, salary, skills, languages; "Agency work"
 echo "\nQualification ladder in the free score\n";
 $ladder = Eshcol\Ats\Services\FitAssessor::ladderFor(['qual_ladder' => null], ['B.Com']);
 $q = fn (string $quals) => $scorer->qualificationFit($ladder, $quals, '')[0];
-check('B.Com meets the requirement: 5 of 10', $q('B.Com (Hons.)'), 0.5);
-check('M.Com or an MBA on top of a B.Com: 7 of 10', [$q('B.Com, M.Com'), $q('B.Com, MBA (Finance)')], [0.7, 0.7]);
-check('CA Inter cleared, CMA Inter or a qualified CA: 10 of 10', [$q('B.Com, CA Inter Group 1 cleared'), $q('CMA Inter, B.Com'), $q('Chartered Accountant (CA), B.Com')], [1.0, 1.0, 1.0]);
-check('CA Inter only appeared for, or aspiring CA: one step lower (7)', [$q('B.Com, CA Inter (Appeared)'), $q('Aspiring CA; B.Com')], [0.7, 0.7]);
+check('B.Com, what the role needs: 10 of 10 (13 Dec 2026)', $q('B.Com (Hons.)'), 1.0);
+check('M.Com or an MBA on top of a B.Com: reward, 15', [$q('B.Com, M.Com'), $q('B.Com, MBA (Finance)')], [1.5, 1.5]);
+check('CA Inter cleared, CMA Inter or a qualified CA: reward, 20', [$q('B.Com, CA Inter Group 1 cleared'), $q('CMA Inter, B.Com'), $q('Chartered Accountant (CA), B.Com')], [2.0, 2.0, 2.0]);
+check('CA Inter only appeared for, or aspiring CA: one step lower (15)', [$q('B.Com, CA Inter (Appeared)'), $q('Aspiring CA; B.Com')], [1.5, 1.5]);
+check('a qualified CA with no B.Com named: full 10, no reward', $q('Chartered Accountant (CA)'), 1.0);
+$rich = $scorer->score(['exp_min' => null, 'exp_max' => null, 'location' => null, 'notice_max_days' => null, 'ctc_max_lpa' => null, 'weights' => null, 'qual_ladder' => null],
+    [['kind' => 'qualification', 'value' => 'B.Com']], ['qualifications' => 'B.Com, CA Inter Group 1 cleared'], '');
+check('the reward lifts the score past 100 (110), qualification 20 of 10', [$rich['score'], $rich['breakdown']['parts']['qualification']['points']], [110, 20.0]);
+
+echo "\nConfirmed on the call, and his own points per part (14 Dec 2026)\n";
+$noBand = ['exp_min' => null, 'exp_max' => null, 'location' => null, 'notice_max_days' => null, 'ctc_max_lpa' => null, 'weights' => null, 'qual_ladder' => null];
+$mustCrit = [['kind' => 'must', 'value' => 'Tally'], ['kind' => 'must', 'value' => 'GST returns'], ['kind' => 'must', 'value' => 'Petty cash']];
+$plain = $scorer->score($noBand, $mustCrit, [], 'Accounts in Tally Prime.');
+check('the CV shows 1 of 3 must-haves', $plain['breakdown']['parts']['must']['note'], '1 of 3');
+$said = $scorer->score($noBand, $mustCrit, [], 'Accounts in Tally Prime.', ['GST returns' => 1, 'Petty cash' => 0]);
+check('confirmed "has it" counts, "doesn\'t" stays missing: 2 of 3', [$said['breakdown']['parts']['must']['note'], $said['breakdown']['parts']['must']['missing']], ['2 of 3', ['Petty cash']]);
+check('the confirmation is kept on the breakdown', $said['breakdown']['parts']['must']['confirmed'], ['GST returns' => true, 'Petty cash' => false]);
+$partsOf = ['must' => ['max' => 50, 'points' => 25], 'experience' => ['max' => 15, 'points' => 6], 'qualification' => ['max' => 10, 'points' => 10],
+    'location' => ['max' => 10, 'points' => 10], 'notice' => ['max' => 10, 'points' => 10], 'ctc' => ['max' => 5, 'points' => 5]];
+check('own points: experience 12 instead of 6 lifts 66 to 72', \Eshcol\Ats\Services\Scorer::withOwnPoints($partsOf, ['experience' => 12]), 72);
+check('own points are capped at what the part can earn (experience 40 counts as 15; qualification up to 20)',
+    [\Eshcol\Ats\Services\Scorer::withOwnPoints($partsOf, ['experience' => 40]), \Eshcol\Ats\Services\Scorer::withOwnPoints($partsOf, ['qualification' => 30])], [75, 76]);
+check('no own points: Recruit\'s score', \Eshcol\Ats\Services\Scorer::withOwnPoints($partsOf, []), 66);
 check('an MBA after a BBM is not a B.Com: below the requirement (EG-10059)', $q('BBM, MBA (Finance)'), 0.0);
 check('a B.Com still being studied: below the requirement', $q('B.Com (pursuing)'), 0.0);
 check('a role asking one level only (no higher, no professional): meeting it is 10 of 10',

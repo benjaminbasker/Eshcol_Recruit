@@ -131,6 +131,7 @@ $router->get('/cv/{id}', [CandidateController::class, 'downloadCv']);
 $router->post('/cv/{id}/text', [CandidateController::class, 'saveCvText']);
 $router->post('/applications/{id}/stage', [CandidateController::class, 'stage']);
 $router->post('/applications/{id}/override', [CandidateController::class, 'override']);
+$router->post('/applications/{id}/must-confirm', [CandidateController::class, 'mustConfirm']);
 
 // Screening questionnaire: the candidate's personal link (public), and your side
 $router->get('/q/{token}', [\Eshcol\Ats\Controllers\QuestionnaireController::class, 'show'], public: true);

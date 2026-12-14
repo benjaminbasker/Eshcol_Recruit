@@ -17,6 +17,10 @@ namespace Eshcol\Ats\Services;
 final class Scorer
 {
     public const DEFAULT_WEIGHTS = ['must' => 50, 'experience' => 15, 'qualification' => 10, 'location' => 10, 'notice' => 10, 'ctc' => 5];
+    /** Qualification can earn up to double its points (13 Dec 2026), so a score can pass 100. */
+    public const MAX_SCORE = 120;
+    /** Where each rung of the ladder sits, as a share of the qualification points. */
+    public const QUAL_TIERS = ['top' => 2.0, 'higher' => 1.5, 'base' => 1.0];
 
     public function __construct(private readonly Skills $skills)
     {
@@ -28,7 +32,8 @@ final class Scorer
      * @param array $cand      candidates row
      * @return array{score:int, breakdown:array}
      */
-    public function score(array $role, array $criteria, array $cand, string $cvText): array
+    /** @param array<string,int|bool> $confirmed must-haves confirmed after a call: value => has it (13 Dec 2026) */
+    public function score(array $role, array $criteria, array $cand, string $cvText, array $confirmed = []): array
     {
         $w = self::DEFAULT_WEIGHTS;
         if (!empty($role['weights'])) {
@@ -45,7 +50,18 @@ final class Scorer
         // Must-haves, with the sentence each one was found in.
         $matched = [];
         $missing = [];
+        $said = [];
         foreach ($by['must'] as $v) {
+            // Confirmed on the call counts over what the CV shows.
+            if (array_key_exists($v, $confirmed)) {
+                $said[$v] = (bool) $confirmed[$v];
+                if ($said[$v]) {
+                    $matched[] = ['value' => $v, 'snippet' => 'Confirmed on the call', 'confirmed' => true];
+                } else {
+                    $missing[] = $v;
+                }
+                continue;
+            }
             $hit = $this->skills->locate($cvText, $v);
             if ($hit) {
                 $matched[] = ['value' => $v, 'snippet' => Skills::snippet($cvText, $hit['offset'], strlen($hit['term']))];
@@ -60,6 +76,7 @@ final class Scorer
             'note' => $by['must'] ? count($matched) . ' of ' . count($by['must']) : 'none set',
             'matched' => $matched,
             'missing' => $missing,
+            'confirmed' => $said,
         ];
 
         // Experience against the role's band.
@@ -81,11 +98,12 @@ final class Scorer
             $b['experience'] = $this->part('Experience', $w['experience'], $frac, round($yrs, 1) . " yrs$grown, $where ($band)");
         }
 
-        // Qualification: the role's ladder, as in Claude's score (Benjamin, 10 Nov 2026): the requirement
-        // 50%, higher 70%, professional 100%, below 0. A role with one level only: meeting it is 100%.
+        // Qualification: the role's ladder (Benjamin, 13 Dec 2026): what the role needs is full marks; more study
+        // is a reward on top (a level higher +50%, professional +100%: B.Com 10, M.Com 15, CA Inter 20), so a very
+        // strong candidate can pass 100. Below the requirement 0.
         $ladder = FitAssessor::ladderFor($role, $by['qualification']);
         [$frac, $note] = $this->qualificationFit($ladder, (string) ($cand['qualifications'] ?? ''), $cvText);
-        $b['qualification'] = $this->part('Qualification', $w['qualification'], $frac, $note);
+        $b['qualification'] = $this->part('Qualification', $w['qualification'], $frac, $note, self::QUAL_TIERS['top']);
 
         // Location: the role's own location plus any extra accepted locations.
         $places = $by['location'];
@@ -95,9 +113,11 @@ final class Scorer
         if (!$places) {
             $b['location'] = $this->part('Location', $w['location'], 1.0, 'not set');
         } else {
-            $canonPlaces = array_map(fn ($p) => mb_strtolower($this->skills->canonical($p)), $places);
+            // Each part counts (13 Dec 2026: "T. Nagar, Chennai" never matched "Chennai", so everyone got 0 of 10).
+            $canonPlaces = self::placeParts($places, fn ($p) => mb_strtolower($this->skills->canonical($p)));
             $candLoc = $cand['location'] ?? null;
-            if ($candLoc && in_array(mb_strtolower($this->skills->canonical($candLoc)), $canonPlaces, true)) {
+            $candParts = $candLoc ? self::placeParts([$candLoc], fn ($p) => mb_strtolower($this->skills->canonical($p))) : [];
+            if ($candLoc && array_intersect($candParts, $canonPlaces)) {
                 $b['location'] = $this->part('Location', $w['location'], 1.0, $candLoc);
             } elseif (preg_match('/relocat/i', $cvText)) {
                 $b['location'] = $this->part('Location', $w['location'], 0.6, ($candLoc ?: 'elsewhere') . ', open to relocating');
@@ -154,11 +174,44 @@ final class Scorer
         }
         $score = $maxTotal > 0 ? (int) round($total * 100 / $maxTotal) : 0;
 
-        return ['score' => max(0, min(100, $score)), 'breakdown' => [
+        return ['score' => max(0, min(self::MAX_SCORE, $score)), 'breakdown' => [
             'parts' => array_map(fn ($p) => ['points' => round($p['points'], 1)] + $p, $b),
             'nice' => $nice,
             'unknown' => $unknown,
         ]];
+    }
+
+    /**
+     * The score with his own points on some parts (14 Dec 2026): each part he set replaces Recruit's, up to
+     * what that part can earn (qualification up to double); the rest stay. Pure.
+     * @param array<string,array{max:int|float,points:int|float}> $parts
+     * @param array<string,int|float> $own
+     */
+    public static function withOwnPoints(array $parts, array $own): int
+    {
+        $total = 0.0;
+        $max = 0.0;
+        foreach ($parts as $k => $p) {
+            $cap = (float) $p['max'] * ($k === 'qualification' ? self::QUAL_TIERS['top'] : 1.0);
+            $total += array_key_exists($k, $own) ? max(0.0, min($cap, (float) $own[$k])) : (float) $p['points'];
+            $max += (float) $p['max'];
+        }
+        return $max > 0 ? max(0, min(self::MAX_SCORE, (int) round($total * 100 / $max))) : 0;
+    }
+
+    /** "T. Nagar, Chennai" as its parts, each as the dictionary names it (lower case), plus the whole. Pure but for $canon. */
+    public static function placeParts(array $places, callable $canon): array
+    {
+        $out = [];
+        foreach ($places as $p) {
+            $out[] = $canon(trim((string) $p));
+            foreach (preg_split('/\s*[,\/;]\s*/', (string) $p) as $part) {
+                if (($part = trim($part)) !== '') {
+                    $out[] = $canon($part);
+                }
+            }
+        }
+        return array_values(array_unique($out));
     }
 
     /**
@@ -169,7 +222,7 @@ final class Scorer
      */
     public function qualificationFit(array $ladder, string $quals, string $cvText): array
     {
-        $tiers = ['top' => 1.0, 'higher' => 0.7, 'base' => 0.5];
+        $tiers = self::QUAL_TIERS;
         $hasTiers = trim($ladder['higher'] ?? '') !== '' || trim($ladder['top'] ?? '') !== '';
         if (trim($ladder['base'] ?? '') === '' && !$hasTiers) {
             return [1.0, 'not set'];
@@ -191,16 +244,19 @@ final class Scorer
             }
         }
         $hasBase = trim($ladder['base'] ?? '') === '' || !empty($found['base'][1]);
-        if (!empty($found['top'][1])) {
-            return [1.0, $found['top'][0] . ' (professional)'];
+        if (!empty($found['top'][1]) && $hasBase) {
+            return [$tiers['top'], $found['top'][0] . ' (professional, reward +' . self::pct($tiers['top']) . ')'];
         }
         // A higher degree counts only on top of the requirement (an MBA after a BBM is not a B.Com).
         $higher = !empty($found['higher'][1]) ? $found['higher'][0] : (isset($found['top']) ? $found['top'][0] . ' (not completed)' : null);
         if ($higher !== null && $hasBase) {
-            return [$tiers['higher'], $higher . ' (higher)'];
+            return [$tiers['higher'], $higher . ' (higher, reward +' . self::pct($tiers['higher']) . ')'];
         }
         if (!empty($found['base'][1])) {
-            return [$hasTiers ? $tiers['base'] : 1.0, $found['base'][0] . ($hasTiers ? ' (meets the requirement)' : '')];
+            return [1.0, $found['base'][0] . ($hasTiers ? ' (meets the requirement)' : '')];
+        }
+        if (!empty($found['top'][1])) {
+            return [1.0, $found['top'][0] . ' (professional)']; // a CA without the base degree named: full, no reward
         }
         return [0.0, 'below the requirement' . (isset($found['base']) ? ' (' . $found['base'][0] . ' not completed)' : '')];
     }
@@ -221,8 +277,14 @@ final class Scorer
         return array_values(array_filter(array_map('trim', preg_split('/,|\/|\bor\b|\band\b/i', (string) $tier)), fn ($x) => mb_strlen($x) >= 2));
     }
 
-    private function part(string $label, int $max, float $fraction, string $note): array
+    private static function pct(float $tier): string
     {
-        return ['label' => $label, 'max' => $max, 'points' => $max * max(0, min(1, $fraction)), 'note' => $note];
+        return round(($tier - 1) * 100) . '%';
+    }
+
+    /** $cap above 1 lets a part earn a reward on top (qualification). */
+    private function part(string $label, int $max, float $fraction, string $note, float $cap = 1.0): array
+    {
+        return ['label' => $label, 'max' => $max, 'points' => $max * max(0, min($cap, $fraction)), 'note' => $note];
     }
 }

@@ -634,3 +634,27 @@ document.addEventListener('keydown', function (ev) {
     if (ev.target.matches && ev.target.matches('.ck-note')) { saveNote(ev.target); }
   });
 })();
+
+// Candidate page score sliders (14 Dec 2026): each part can be moved to your own points; the total and the ring follow.
+// Saving posts the parts; parts left at Recruit's points stay Recruit's.
+document.querySelectorAll('[data-score-form]').forEach(function (form) {
+  var max = parseFloat(form.getAttribute('data-max')) || 100;
+  var ring = document.getElementById(form.getAttribute('data-ring'));
+  function fmt(v) { return (Math.round(v * 10) / 10).toString(); }
+  function total() {
+    var t = 0, own = false;
+    form.querySelectorAll('input[type=range]').forEach(function (r) {
+      var v = parseFloat(r.value), calc = parseFloat(r.getAttribute('data-calc'));
+      t += v;
+      var box = r.closest('.cp-sl');
+      box.querySelector('output').textContent = fmt(v);
+      var yours = box.querySelector('.cp-yours');
+      if (Math.abs(v - calc) > 0.01) { own = true; yours.textContent = '· yours (Recruit: ' + fmt(calc) + ')'; } else { yours.textContent = ''; }
+    });
+    var s = Math.round(t * 100 / max);
+    form.querySelector('[data-total]').textContent = s;
+    form.querySelector('[data-total-note]').textContent = own ? 'Includes your own points' : 'Worked out by Recruit';
+    if (ring) { ring.style.setProperty('--v', Math.min(s, 100) + '%'); ring.querySelector('b').textContent = s; }
+  }
+  form.addEventListener('input', function (e) { if (e.target.matches('input[type=range]')) { total(); } });
+});

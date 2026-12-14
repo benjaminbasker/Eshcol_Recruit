@@ -944,7 +944,7 @@ final class FitAssessor
             'note' => "$met of " . count($reqs) . ' proven'];
         // Relevant experience against the band (Benjamin, 10 Nov 2026): rises from 70% at the bottom of the
         // band to 100% at the top; above it 100% (7 Dec 2026: more experience never costs points, the note says so);
-        // below it 50% down to 30% at the allowance limit, less beyond. The same rule as the free score (RoleRouter::expFit).
+        // below it one smooth line, 70% × years ÷ minimum (13 Dec 2026). The same rule as the free score (RoleRouter::expFit).
         $months = max(0, (int) ($res['relevant_experience_months'] ?? 0));
         [$f, $n] = RoleRouter::expFit($role, $months / 12);
         $parts['experience'] = ['label' => 'Relevant experience', 'max' => $W['experience'], 'points' => $W['experience'] * $f,
@@ -953,14 +953,16 @@ final class FitAssessor
         // More senior than the role costs nothing (Benjamin, 7 Dec 2026); the note says so, for the call.
         $parts['seniority'] = ['label' => 'Seniority', 'max' => $W['seniority'], 'points' => $W['seniority'] * (['right' => 1.0, 'above' => 1.0, 'below' => 0.4][$sen] ?? 0.0),
             'note' => ['right' => 'right level', 'above' => 'more senior than the role (no points off; check salary and fit)', 'below' => 'more junior than the role'][$sen] ?? 'unclear'];
-        // Qualification ladder: base 5, higher 7, top 10, below 0; a role asking for one level only gives it 10.
+        // Qualification ladder (13 Dec 2026, as the free score): what the role needs is full marks, more study a reward
+        // on top (higher +50%, professional +100%), below 0. A score can pass 100.
         $lvl = (string) ($res['qualification_level'] ?? '');
         $tiers = trim($ladder['higher'] ?? '') !== '' || trim($ladder['top'] ?? '') !== '';
+        $qw = (float) $W['qualification'];
         $q = match (true) {
-            trim($ladder['base'] ?? '') === '' && !$tiers, $lvl === 'not_required' => 10,
-            $lvl === 'top' => 10,
-            $lvl === 'higher' => 7,
-            $lvl === 'base' => $tiers ? 5 : 10,
+            trim($ladder['base'] ?? '') === '' && !$tiers, $lvl === 'not_required' => $qw,
+            $lvl === 'top' => $qw * Scorer::QUAL_TIERS['top'],
+            $lvl === 'higher' => $qw * Scorer::QUAL_TIERS['higher'],
+            $lvl === 'base' => $qw,
             default => 0,
         };
         $parts['qualification'] = ['label' => 'Qualification', 'max' => $W['qualification'], 'points' => (float) $q,
@@ -978,7 +980,7 @@ final class FitAssessor
             $p['points'] = round($p['points'], 1);
         }
         unset($p);
-        return ['score' => max(0, min(100, $score)), 'band' => $band, 'parts' => $parts, 'knockout' => $knock];
+        return ['score' => max(0, min(Scorer::MAX_SCORE, $score)), 'band' => $band, 'parts' => $parts, 'knockout' => $knock];
     }
 
 

@@ -938,9 +938,64 @@ final class CandidateController extends Controller
         return strtok($path, '#') . '#app-' . $appId;
     }
 
+    /**
+     * After the call (14 Dec 2026): a must-have the CV did not show is confirmed, "Has it" or "Doesn't", or cleared
+     * back to what the CV shows. The application is scored again and the change noted on the candidate.
+     */
+    public function mustConfirm(int $appId): never
+    {
+        $a = $this->findOr404('applications', $appId);
+        $value = trim((string) ($_POST['value'] ?? ''));
+        $has = (string) ($_POST['has'] ?? '');
+        $musts = array_column($this->db->all("SELECT value FROM role_criteria WHERE role_id = ? AND kind = 'must'", [$a['role_id']]), 'value');
+        if (!in_array($value, $musts, true) || !in_array($has, ['1', '0', 'clear'], true)) {
+            Http::flash('error', 'That must-have is no longer on the position.');
+            Http::redirect('/candidates/' . (int) $a['candidate_id'] . '#app-' . $appId);
+        }
+        $conf = json_decode((string) ($a['must_confirmed'] ?? ''), true) ?: [];
+        if ($has === 'clear') {
+            unset($conf[$value]);
+        } else {
+            $conf[$value] = (int) $has;
+        }
+        $this->db->update('applications', ['must_confirmed' => $conf ? json_encode($conf, JSON_UNESCAPED_UNICODE) : null], $appId);
+        (new CandidateImporter($this->app))->scoreApplication($appId);
+        if ($has !== 'clear') {
+            $this->db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $a['candidate_id'], 'user_id' => Auth::user()['id'],
+                'body' => ($has === '1' ? 'Confirmed on the call: has ' : 'Confirmed on the call: does not have ') . $value . '.']);
+        }
+        Audit::log('must_confirmed', 'candidate', (int) $a['candidate_id'], ['application' => $appId, 'value' => $value, 'has' => $has]);
+        Http::flash('ok', $has === 'clear' ? 'Back to what the CV shows for ' . $value . '.' : 'Recorded for ' . $value . '. The score is updated.');
+        Http::redirect('/candidates/' . (int) $a['candidate_id'] . '#app-' . $appId);
+    }
+
     public function override(int $appId): never
     {
         $a = $this->findOr404('applications', $appId);
+        // His own points part by part (14 Dec 2026, the sliders): only the parts moved off Recruit's points are kept.
+        if (!empty($_POST['reset'])) {
+            $_POST['parts'] = [];
+        }
+        if (isset($_POST['parts']) && is_array($_POST['parts'])) {
+            $bd = json_decode((string) ($a['score_breakdown'] ?? ''), true) ?: [];
+            $own = [];
+            foreach ($bd['parts'] ?? [] as $k => $p) {
+                if (isset($_POST['parts'][$k]) && is_numeric($_POST['parts'][$k]) && abs((float) $_POST['parts'][$k] - (float) $p['points']) > 0.01) {
+                    $own[$k] = round((float) $_POST['parts'][$k], 1);
+                }
+            }
+            $reason = $this->str('override_reason', 255);
+            if ($own && !$reason) {
+                Http::flash('error', 'Add a short reason when you set your own points, so the team knows why.');
+                Http::redirect('/candidates/' . (int) $a['candidate_id'] . '#app-' . $appId);
+            }
+            $total = $own ? \Eshcol\Ats\Services\Scorer::withOwnPoints($bd['parts'], $own) : null;
+            $this->db->update('applications', ['override_parts' => $own ? json_encode($own) : null, 'override_score' => $total,
+                'override_by' => $own ? Auth::user()['id'] : null, 'override_reason' => $own ? $reason : null], $appId);
+            Audit::log('score_override', 'candidate', (int) $a['candidate_id'], ['role' => $a['role_id'], 'score' => $total, 'parts' => $own, 'reason' => $reason]);
+            Http::flash('ok', $own ? "Your score is saved: $total." : 'Back to Recruit\'s score.');
+            Http::redirect('/candidates/' . (int) $a['candidate_id'] . '#app-' . $appId);
+        }
         $score = $this->num('override_score');
         $reason = $this->str('override_reason', 255);
         if ($score !== null && !$reason) {
@@ -948,7 +1003,8 @@ final class CandidateController extends Controller
             Http::redirect('/candidates/' . $a['candidate_id']);
         }
         $this->db->update('applications', [
-            'override_score' => $score === null ? null : max(0, min(100, (int) $score)),
+            'override_score' => $score === null ? null : max(0, min(\Eshcol\Ats\Services\Scorer::MAX_SCORE, (int) $score)),
+            'override_parts' => null,
             'override_by' => $score === null ? null : Auth::user()['id'],
             'override_reason' => $score === null ? null : $reason,
         ], $appId);

@@ -27,7 +27,7 @@ $whereFields = function (array $v) use ($client): string {
 };
 ?>
 <div class="iv-box">
-  <p class="small" style="margin:0 0 6px"><b>Interviews</b></p>
+  <?php if (empty($ivNoHead)): ?><p class="small" style="margin:0 0 6px"><b>Interviews</b></p><?php endif; ?>
   <?php foreach ($list as $i): $roundOpen = $i['status'] === 'booked' ? count($ivSvc->openSlots((int) $a['role_id'], (int) $i['round'])) : 0; ?>
     <div class="iv-row" id="iv-<?= (int) $i['id'] ?>">
       <span class="iv-when"><?= $i['starts_at'] ? '<b>' . date('D j M', strtotime($i['starts_at'])) . '</b><br>' . date('g:i A', strtotime($i['starts_at'])) : '<span class="muted">—</span>' ?></span>

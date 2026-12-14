@@ -138,8 +138,8 @@ $check('blind: the CV Claude assesses has no name, email or phone', !str_contain
     && str_contains(json_encode($body['system']), 'removed from the CV on purpose'));
 $check('tells Claude never to use age, gender, religion, caste…', str_contains(json_encode($body['system']), 'religion, caste'));
 $f = $db->one('SELECT * FROM fit_assessments WHERE id = ?', [$id]);
-// Must: (1 + 1 + 0.5) / 3 * 40 = 33.33; experience 4.58 yrs in 2-5 rises to 95.8% = 28.75; seniority 10; qualification base with tiers = 5; stability 5 + fit 2.5 = 7.5. Total 84.58 -> 85.
-$check('scored with the fixed weights: 33.3 + 28.75 + 10 + 5 + 7.5 = 85 [' . $f['score'] . ']', (int) $f['score'] === 85 && $f['band'] === 'Strong' && $f['status'] === 'done');
+// Must: (1 + 1 + 0.5) / 3 * 40 = 33.33; experience 4.58 yrs in 2-5 rises to 95.8% = 28.75; seniority 10; qualification: what the role needs = 10 (14 Dec 2026, was 5); stability 5 + fit 2.5 = 7.5. Total 89.58 -> 90.
+$check('scored with the fixed weights: 33.3 + 28.75 + 10 + 10 + 7.5 = 90 [' . $f['score'] . ']', (int) $f['score'] === 90 && $f['band'] === 'Strong' && $f['status'] === 'done');
 $check('cost recorded and counted for the month', (float) $f['cost_usd'] > 0 && (int) $app->setting("fit_count_$ym") >= 1);
 // Cost with the prompt cache: 1,000 input + 3,000 read (×0.05) + 1,000 written (×1.25) at $2, 1,500 output at $10.
 $cached = (object) ['inputTokens' => 1000, 'cacheReadInputTokens' => 3000, 'cacheCreationInputTokens' => 1000, 'outputTokens' => 1500];
@@ -155,7 +155,7 @@ $check('the page sees it as up to date', $fd['outdated'] === false && $fd['resul
 $db->run("UPDATE fit_assessments SET score = 1, band = 'Weak' WHERE id = ?", [$id]);
 $h0 = count($h);
 [$rn, $rch] = $fa->rescoreAll();
-$check("re-scoring works it out again from Claude's stored answers, without asking Claude [$rn, $rch changed]", (int) $db->col('SELECT score FROM fit_assessments WHERE id = ?', [$id]) === 85
+$check("re-scoring works it out again from Claude's stored answers, without asking Claude [$rn, $rch changed]", (int) $db->col('SELECT score FROM fit_assessments WHERE id = ?', [$id]) === 90
     && $db->col('SELECT band FROM fit_assessments WHERE id = ?', [$id]) === 'Strong' && count($h) === $h0 && $rch >= 1);
 
 echo "\nScoring rules\n";
@@ -165,13 +165,13 @@ $check('a must-have not shown costs its points only: no knock-out (one list, 7 D
 $olderReqs = $reply['requirements'];
 $olderReqs[1]['recency'] = 'older';
 $check('when a requirement was met is shown, not scored: an older job still earns full points (33.3 of 40)', $sc(['requirements' => $olderReqs])['parts']['must']['points'] == 33.3);
-$check('ladder: higher 7, top 10, below 0', $sc(['qualification_level' => 'higher'])['parts']['qualification']['points'] == 7
-    && $sc(['qualification_level' => 'top'])['parts']['qualification']['points'] == 10 && $sc(['qualification_level' => 'below'])['parts']['qualification']['points'] == 0);
+$check('ladder (14 Dec 2026): higher 15, top 20 (a reward on top of 10), below 0', $sc(['qualification_level' => 'higher'])['parts']['qualification']['points'] == 15
+    && $sc(['qualification_level' => 'top'])['parts']['qualification']['points'] == 20 && $sc(['qualification_level' => 'below'])['parts']['qualification']['points'] == 0);
 $check('a role asking for one level only: meeting it gives 10', FitAssessor::score($reply, $reqs, $role, ['base' => 'B.E.', 'higher' => '', 'top' => ''])['parts']['qualification']['points'] == 10);
 $check('in the band it rises: 2 yrs (bottom of 2–5) 70% = 21, 5 yrs 100% = 30', $sc(['relevant_experience_months' => 24])['parts']['experience']['points'] == 21
     && $sc(['relevant_experience_months' => 60])['parts']['experience']['points'] == 30);
-$check('below the band: 1.5 yrs 40% = 12, 1 yr (the allowance limit) 30% = 9', $sc(['relevant_experience_months' => 18])['parts']['experience']['points'] == 12
-    && $sc(['relevant_experience_months' => 12])['parts']['experience']['points'] == 9);
+$check('below the band one smooth line (14 Dec 2026): 1.5 yrs 70% x 1.5 / 2 = 15.7 (rounded), 1 yr 10.5', $sc(['relevant_experience_months' => 18])['parts']['experience']['points'] == 15.7
+    && $sc(['relevant_experience_months' => 12])['parts']['experience']['points'] == 10.5);
 $check('above the band: 100% within the allowance and beyond it, the note says so (7 Dec 2026)', $sc(['relevant_experience_months' => 84])['parts']['experience']['points'] == 30
     && $sc(['relevant_experience_months' => 132])['parts']['experience']['points'] == 30 && str_contains($sc(['relevant_experience_months' => 132])['parts']['experience']['note'], 'more experience than asked'));
 $check('seniority: above 10 (no points off, 7 Dec 2026), below 4', $sc(['seniority' => 'above'])['parts']['seniority']['points'] == 10 && $sc(['seniority' => 'below'])['parts']['seniority']['points'] == 4 && str_contains($sc(['seniority' => 'above'])['parts']['seniority']['note'], 'no points off'));

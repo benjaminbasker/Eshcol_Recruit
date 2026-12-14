@@ -339,12 +339,19 @@ final class CandidateImporter
         $criteria = $db->all('SELECT kind, value FROM role_criteria WHERE role_id = ? ORDER BY sort, id', [$a['role_id']]);
         $cand = $db->one('SELECT * FROM candidates WHERE id = ?', [$a['candidate_id']]);
         $text = (string) $db->col("SELECT text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1", [$a['candidate_id']]);
-        $r = $this->scorer->score($role, $criteria, $cand, $text);
-        $db->update('applications', [
+        $confirmed = json_decode((string) ($a['must_confirmed'] ?? ''), true) ?: [];
+        $r = $this->scorer->score($role, $criteria, $cand, $text, $confirmed);
+        $set = [
             'score' => $r['score'],
             'score_breakdown' => json_encode($r['breakdown'], JSON_UNESCAPED_UNICODE),
             'scored_at' => date('Y-m-d H:i:s'),
-        ], $applicationId);
+        ];
+        // His own points on some parts (14 Dec 2026): the rest follow Recruit, and his total is worked out again.
+        $own = json_decode((string) ($a['override_parts'] ?? ''), true) ?: [];
+        if ($own) {
+            $set['override_score'] = Scorer::withOwnPoints($r['breakdown']['parts'], $own);
+        }
+        $db->update('applications', $set, $applicationId);
         return $r['score'];
     }
 

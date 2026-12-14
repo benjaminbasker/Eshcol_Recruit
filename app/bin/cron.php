@@ -300,6 +300,20 @@ $tasks = [
         \Eshcol\Ats\Audit::log('rescored', null, null, ['claude' => $c, 'claude_changed' => $ch, 'why' => 'recency']);
         return "$c Claude assessment(s) worked out again for recency ($ch changed)";
     }],
+    // Once, after update 116 (14 Dec 2026): what the role needs is full qualification marks, more study a reward on top,
+    // and experience below the band on one smooth line. Every score worked out again. Free: Claude's stored answers are re-added.
+    'rescore_20261214' => [fn () => $app->setting('rescored_20261214') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('rescored_20261214', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $imp = new \Eshcol\Ats\Services\CandidateImporter($app);
+        $n = 0;
+        foreach ($app->db->all('SELECT id FROM applications') as $a) {
+            $imp->scoreApplication((int) $a['id']);
+            $n++;
+        }
+        [$c, $ch] = (new \Eshcol\Ats\Services\FitAssessor($app))->rescoreAll();
+        \Eshcol\Ats\Audit::log('rescored', null, null, ['free' => $n, 'claude' => $c, 'claude_changed' => $ch, 'why' => 'qualification reward, smooth experience']);
+        return "$n free score(s) and $c Claude assessment(s) worked out again ($ch changed)";
+    }],
     // A1 + A2 (11 Dec 2026): new words used by 3+ CVs join the dictionary by themselves; each open position gets Claude's
     // other wordings for its must-haves, added by themselves (one position an hour, about ₹1 each). Undo on Reports.
     'auto_words' => [fn () => $dueEvery('auto_words', 60) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
