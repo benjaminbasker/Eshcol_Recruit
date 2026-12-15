@@ -290,8 +290,15 @@ final class KeyFacts
             return '';
         }
         // Split on commas or semicolons outside brackets.
-        $parts = preg_split('/[;,](?![^(]*\))/u', $q) ?: [$q];
-        return trim((string) $parts[0]);
+        $parts = array_values(array_filter(array_map('trim', preg_split('/[;,](?![^(]*\))/u', $q) ?: [$q]), fn ($p) => $p !== ''));
+        // A finished qualification comes before one still being studied (15 Dec 2026, Benjamin): "MBA (pursuing),
+        // BE Mechanical" shows the B.E., which is what an engineering position counts.
+        foreach ($parts as $p) {
+            if (!preg_match('/pursuing|ongoing|appearing|in progress|currently studying/i', $p)) {
+                return $p;
+            }
+        }
+        return $parts[0] ?? '';
     }
 
     /** The CV button: opens the CV full screen (cv-viewer.js). '' when there's no CV the app can show. */

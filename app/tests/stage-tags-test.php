@@ -129,5 +129,8 @@ $db->run('DELETE FROM applications WHERE candidate_id = ?', [$c]);
 $db->run('DELETE FROM candidates WHERE id = ?', [$c]);
 $db->run('DELETE FROM roles WHERE client_id = ?', [$cl]);
 $db->run('DELETE FROM clients WHERE id = ?', [$cl]);
+// 15 Dec 2026: a finished qualification shows before one still being studied.
+$check('qualification shown: "MBA (pursuing), BE Mechanical" shows the B.E.', KF::topQualification('MBA Human Resource Management (pursuing), BE Mechanical Engineering') === 'BE Mechanical Engineering');
+$check('…the first finished one otherwise, and a lone pursuing one still shows', KF::topQualification('M.E. VLSI, BE ECE') === 'M.E. VLSI' && KF::topQualification('BE EEE (pursuing)') === 'BE EEE (pursuing)' && KF::topQualification('') === '');
 echo "\n$ok passed, $bad failed\n";
 exit($bad ? 1 : 0);

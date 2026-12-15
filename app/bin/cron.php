@@ -256,6 +256,16 @@ $tasks = [
         }
         return 'HINE re-check: ' . (implode('; ', $out) ?: 'no HINE client');
     }],
+    // Once (15 Dec 2026, Benjamin): EG-1682 is a B.E. Mechanical; Claude assesses him again for HIN-0270 (half price, next batch).
+    'reassess_1682_20261215' => [fn () => $app->setting('reassess_1682_20261215') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('reassess_1682_20261215', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $aid = (int) $app->db->col('SELECT id FROM applications WHERE candidate_id = 1682 AND role_id = 270');
+        if (!$aid) {
+            return 'EG-1682 is not on HIN-0270: nothing to assess';
+        }
+        $why = (new \Eshcol\Ats\Services\FitAssessor($app))->queue($aid, true);
+        return $why === '' ? 'EG-1682 queued for Claude on HIN-0270' : "EG-1682 not queued: $why";
+    }],
     'retention' => [fn () => $dueDaily('retention', 3), function () use ($app) {
         $n = (new Retention($app))->dueCount();
         $app->db->run('INSERT INTO settings (k, v) VALUES (\'retention_due\', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [(string) $n]);
