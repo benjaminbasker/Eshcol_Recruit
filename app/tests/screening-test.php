@@ -225,6 +225,12 @@ $check('…salary and notice not known yet: kept, saying so', $ob([])[0] === tru
 $check('…within budget: no above-budget flag', $ob(['ctc_expected_lpa' => 4, 'notice_days' => 30])[1] === 'Over-experienced: 12.4 yrs against 3 to 5');
 $check('…below or inside the range is not this rule', $ob(['ctc_expected_lpa' => 3], 1.0)[0] === false && $ob(['ctc_expected_lpa' => 3], 4.0)[0] === false);
 $check('…the checklist shows it amber, for you to decide', $S::experienceLine(['exp_months' => 149, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 4.8, 'notice_days' => 7], $acc)['state'] === 'check');
+// 15 Dec 2026: the checklist measures each qualification by its own window, as the score does.
+$fresh = ['exp_min' => 0, 'exp_max' => 5, 'exp_by_qual' => json_encode(['degree' => [0, 2], 'diploma' => [3, 5]]), 'eng_branches' => 'eee,mechanical'];
+$dipl = $S::experienceLine(['exp_months' => 36, 'exp_as_of' => date('Y-m-d'), 'qualifications' => 'Diploma Electrical & Electronics (EEE)'], $fresh);
+$check('checklist: a Diploma with 3 years reads "Diploma 3 to 5 years", not 0 to 5 [' . $dipl['text'] . ']', $dipl['state'] === 'ok' && str_contains($dipl['text'], 'Diploma 3 to 5 years') && !str_contains($dipl['text'], '0 to 5'));
+$deg = $S::experienceLine(['exp_months' => 48, 'exp_as_of' => date('Y-m-d'), 'qualifications' => 'B.E. Mechanical Engineering'], $fresh);
+$check('…a B.E. with 4 years is measured against B.E. 0 to 2, not 0 to 5 [' . $deg['text'] . ']', $deg['state'] !== 'ok' && str_contains($deg['text'], '0 to 2 years'));
 $check('salary: 4.80 L against 4.20 L is amber (within 20%); 5.10 L is red', $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.2)['state'] === 'check' && $S::salaryLine(['ctc_expected_lpa' => 5.1], 4.2)['state'] === 'miss');
 // decide() puts him on the position (no field set on this test position: experience is the only rule here).
 $fr = new FunctionRouting($app);

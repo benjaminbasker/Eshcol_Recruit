@@ -67,7 +67,7 @@ final class ScreeningChecklist
         }
 
         // 7. The requirements, from Claude's assessment.
-        if ($r = $this->requirementsLine($applicationId)) {
+        if ($r = $this->requirementsLine($applicationId, $role)) {
             $lines[] = $r;
         }
         $states = array_count_values(array_column($lines, 'state'));
@@ -139,11 +139,28 @@ final class ScreeningChecklist
     /** Pure: tested directly. */
     public static function experienceLine(array $cand, array $role): array
     {
+        // Each qualification is measured by its own window (15 Dec 2026): a Diploma on the freshers' position is 3 to 5 years, not 0 to 5.
+        $qualText = null;
+        if (FunctionRouting::byQual($role)) {
+            $level = FunctionRouting::branchVerdict($role, $cand)[2] ?? null;
+            $win = FunctionRouting::windowFor($role, $level);
+            if (is_array($win) && $level !== null) {
+                $role = FunctionRouting::withWindow($role, $level);
+                $qualText = (EngineeringBranches::LEVELS[$level] ?? ucfirst($level)) . ' ';
+            } elseif ($level === null) {
+                $qualText = '';
+            }
+        }
         $min = $role['exp_min'] !== null && $role['exp_min'] !== '' ? (float) $role['exp_min'] : null;
         $max = $role['exp_max'] !== null && $role['exp_max'] !== '' ? (float) $role['exp_max'] : null;
         $m = exp_now($cand);
         $f = fn (float $v) => rtrim(rtrim(number_format($v, 1), '0'), '.');
         $band = ($min !== null ? $f($min) : '0') . ($max !== null ? ' to ' . $f($max) : '+') . ' years';
+        if ($qualText === '') {
+            $band = FunctionRouting::windowsText($role);
+        } elseif ($qualText !== null) {
+            $band = $qualText . $band;
+        }
         if ($min === null && $max === null) {
             return self::line('exp', 'Experience', $m === null ? self::UNKNOWN : self::OK, $m === null ? 'Not known.' : $f($m / 12) . ' years.');
         }
@@ -219,7 +236,7 @@ final class ScreeningChecklist
         return self::line('notice', 'Notice period', $state, ($n === 0 ? 'Can join straight away' : "$n days") . "; the client needs someone within $maxDays days.");
     }
 
-    private function requirementsLine(int $applicationId): ?array
+    private function requirementsLine(int $applicationId, array $role = []): ?array
     {
         $f = (new FitAssessor($this->app))->forApplication($applicationId);
         if (!$f || $f['status'] !== 'done' || !$f['requirements']) {
@@ -241,6 +258,10 @@ final class ScreeningChecklist
         }
         $n = count($f['requirements']);
         // No critical knock-out since 7 Dec 2026: requirements are amber at worst, never a miss.
+        // "Any one is enough" on the position (15 Dec 2026): one shown meets it, as in the score.
+        if (!empty($role['must_any']) && $shown > 0) {
+            return self::line('reqs', 'Requirements', self::OK, "$shown of $n shown in the CV; any one is enough.");
+        }
         return self::line('reqs', 'Requirements', $shown === $n ? self::OK : self::CHECK, "$shown of $n shown in the CV.");
     }
 
