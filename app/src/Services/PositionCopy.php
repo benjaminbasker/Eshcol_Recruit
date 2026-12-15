@@ -1,0 +1,90 @@
+<?php
+declare(strict_types=1);
+
+namespace Eshcol\Ats\Services;
+
+use Eshcol\Ats\App;
+use Eshcol\Ats\Audit;
+
+/**
+ * A new position made as a copy of an open one: its details, requirements and screening questions, with some fields
+ * changed. Used once on 15 Dec 2026 for HINE's "Trainee Technicians (Experienced)" (B.E. 2+ years, Diploma 5+ years),
+ * beside "Trainee Technicians (Freshers)" (B.E. 0 to 2 years, Diploma 3 to 5 years).
+ */
+final class PositionCopy
+{
+    /** Columns never copied: the new position gets its own. */
+    private const SKIP = ['id', 'code', 'created_at', 'updated_at', 'closed_at', 'filled_at'];
+
+    public function __construct(private readonly App $app)
+    {
+    }
+
+    /** The new position's id. $set overrides copied fields. */
+    public function copy(int $fromId, array $set): int
+    {
+        $db = $this->app->db;
+        $from = $db->one('SELECT * FROM roles WHERE id = ?', [$fromId]);
+        if (!$from) {
+            throw new \RuntimeException("No position $fromId to copy.");
+        }
+        return $db->tx(function () use ($db, $from, $set, $fromId) {
+            $row = array_diff_key($from, array_flip(self::SKIP));
+            $row = array_merge($row, $set);
+            $id = $db->insert('roles', $row);
+            $client = (string) $db->col('SELECT name FROM clients WHERE id = ?', [$row['client_id']]);
+            $prefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $client), 0, 3)) ?: 'ROL';
+            $db->update('roles', ['code' => sprintf('%s-%04d', $prefix, $id)], $id);
+            foreach ($db->all('SELECT kind, value, sort FROM role_criteria WHERE role_id = ? ORDER BY sort, id', [$fromId]) as $c) {
+                $db->insert('role_criteria', $c + ['role_id' => $id]);
+            }
+            foreach ($db->all('SELECT sort, kind, prompt, options, flag_answers FROM role_questions WHERE role_id = ? ORDER BY sort, id', [$fromId]) as $q) {
+                $db->insert('role_questions', $q + ['role_id' => $id]);
+            }
+            Audit::log('role_created', 'role', $id, ['copied_from' => $fromId]);
+            return $id;
+        });
+    }
+
+    /**
+     * Once (15 Dec 2026): HINE's experienced trainee position, beside the freshers' one. Returns the new id, or null when
+     * it already exists or the freshers' position isn't open. The candidates on the freshers' position are then checked
+     * against it, so those with the experience are added.
+     */
+    public function hineExperienced(): ?int
+    {
+        $db = $this->app->db;
+        $fresh = $db->one("SELECT r.* FROM roles r JOIN clients c ON c.id = r.client_id
+            WHERE c.name LIKE 'HINE%' AND r.is_pool = 0 AND r.status = 'open' AND r.title LIKE 'Trainee Technicians%Freshers%' ORDER BY r.id LIMIT 1");
+        if (!$fresh || $db->col("SELECT 1 FROM settings WHERE k = 'hine_experienced_20261215'")) {
+            return null;
+        }
+        $db->run("INSERT INTO settings (k, v) VALUES ('hine_experienced_20261215', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $who = 'Who can apply: B.E. / B.Tech with 2 years of experience or more; Diploma with 5 years of experience or more.';
+        $measures = ['exp_min' => 2, 'exp_max' => 30, 'exp_by_qual' => json_encode(['degree' => [2, 30], 'diploma' => [5, 30]]), 'must_any' => 1];
+        $old = $db->one("SELECT * FROM roles WHERE client_id = ? AND is_pool = 0 AND title LIKE '%(Experienced)%' AND status IN ('open','draft','on_hold') ORDER BY id LIMIT 1", [$fresh['client_id']]);
+        if ($old) {
+            // Already there (HIN-0270, a draft): opened with the new measures rather than made twice.
+            $jd = (string) $old['jd_text'];
+            $jd = preg_replace('/Who can apply:.*?years\./su', $who, $jd, 1) ?? $jd;
+            $id = (int) $old['id'];
+            $db->update('roles', $measures + ['jd_text' => $jd, 'status' => 'open', 'opened_at' => $old['opened_at'] ?: date('Y-m-d')], $id);
+            Audit::log('role_updated', 'role', $id, ['why' => 'experienced windows 15 Dec 2026', 'status_was' => $old['status']]);
+        } else {
+            $jd = (string) $fresh['jd_text'];
+            $jd = preg_replace('/Fresh Engineering Graduates/u', 'Experienced Engineers and Diploma Holders', $jd, 1) ?? $jd;
+            $jd = preg_replace('/Who can apply:.*?years\./su', $who, $jd, 1) ?? $jd;
+            $id = $this->copy((int) $fresh['id'], $measures + [
+                'title' => 'Trainee Technicians (Experienced)', 'jd_text' => $jd, 'status' => 'open', 'positions' => 1, 'opened_at' => date('Y-m-d'),
+            ]);
+        }
+        $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
+        if ($owner) {
+            $router = new RoleRouter($this->app);
+            foreach ($db->all('SELECT DISTINCT candidate_id FROM applications WHERE role_id = ?', [(int) $fresh['id']]) as $a) {
+                $router->route((int) $a['candidate_id'], null, $owner);
+            }
+        }
+        return $id;
+    }
+}

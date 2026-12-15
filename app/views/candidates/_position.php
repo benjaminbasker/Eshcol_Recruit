@@ -12,6 +12,8 @@ $must = $parts['must'] ?? ['matched' => [], 'missing' => [], 'confirmed' => []];
 $saidMap = $must['confirmed'] ?? [];
 $mustTotal = count($must['matched'] ?? []) + count($must['missing'] ?? []);
 $mustMet = count($must['matched'] ?? []);
+// "Any one is enough" and freshers (15 Dec 2026): the count reads as the rule, not "1 of 1".
+$mustRule = !empty($must['any']) ? 'any one is enough' : (!empty($must['fresher']) ? 'a fresher: not expected' : null);
 $appDb = \Eshcol\Ats\App::get()->db;
 $sq = $screening[(int) $a['id']] ?? null;
 $sqFlags = $sq ? (json_decode((string) $sq['flags'], true) ?: []) : [];
@@ -36,7 +38,7 @@ $pid = (int) $a['id'];
     <?= $appShort ? ' <span class="chip shorted" style="text-decoration:none">✓ ' . e($a['stage'] ?? 'Shortlisted') . '</span>' : '' ?></div>
   <?= $ring($eff === null ? '–' : (string) $eff, $eff ?? 0, '#5b2a9a', 'Score', $isOwn ? 'includes your own points' : 'Recruit\'s ranking', 'score-ring-' . $pid) ?>
   <?php if ($ck): ?><?= $ring($ckOk . '/' . count($ck['lines']), count($ck['lines']) ? $ckOk / count($ck['lines']) * 100 : 0, '#006400', 'Checklist', 'points met') ?><?php endif; ?>
-  <?php if ($mustTotal): ?><?= $ring($mustMet . '/' . $mustTotal, $mustMet / $mustTotal * 100, '#c2410c', 'Must-haves', 'found or confirmed') ?><?php endif; ?>
+  <?php if ($mustRule): ?><?= $ring('✓', 100, '#c2410c', 'Must-haves', e($mustRule)) ?><?php elseif ($mustTotal): ?><?= $ring($mustMet . '/' . $mustTotal, $mustMet / $mustTotal * 100, '#c2410c', 'Must-haves', 'found or confirmed') ?><?php endif; ?>
   <?php if ($f && $f['status'] === 'done'): ?><?= $ring((string) (int) $f['score'], (int) $f['score'], '#8a5cc6', 'Claude', e($f['band']) . ($f['outdated'] ? ' · role changed' : '')) ?><?php endif; ?>
 </section>
 
@@ -141,7 +143,7 @@ $pid = (int) $a['id'];
 <div>
   <?php if ($mustTotal): ?>
   <section class="card cpc">
-    <h2 class="cph"><?= icon('clipboard') ?>Must-have skills <span class="n"><?= $mustMet ?> of <?= $mustTotal ?></span></h2>
+    <h2 class="cph"><?= icon('clipboard') ?>Must-have skills <span class="n"><?= $mustRule ? e($mustRule) : $mustMet . ' of ' . $mustTotal ?></span></h2>
     <div class="cpb">
       <table class="cp-must"><thead><tr><th style="width:40%">Must-have</th><th style="width:26%">In the CV</th><th>Result</th></tr></thead><tbody>
       <?php foreach ($must['matched'] ?? [] as $m): $conf = !empty($m['confirmed']); ?>

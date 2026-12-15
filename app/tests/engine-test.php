@@ -202,6 +202,50 @@ check('own points: experience 12 instead of 6 lifts 66 to 72', \Eshcol\Ats\Servi
 check('own points are capped at what the part can earn (experience 40 counts as 15; qualification up to 20)',
     [\Eshcol\Ats\Services\Scorer::withOwnPoints($partsOf, ['experience' => 40]), \Eshcol\Ats\Services\Scorer::withOwnPoints($partsOf, ['qualification' => 30])], [75, 76]);
 check('no own points: Recruit\'s score', \Eshcol\Ats\Services\Scorer::withOwnPoints($partsOf, []), 66);
+
+echo "\nEach position by its own measures (15 Dec 2026, HINE trainees)\n";
+$hine = ['exp_min' => 0, 'exp_max' => 5, 'location' => 'Tiruvallur', 'notice_max_days' => 30, 'ctc_max_lpa' => 3.05, 'weights' => null, 'qual_ladder' => null,
+    'eng_branches' => 'eee,mechanical', 'exp_by_qual' => json_encode(['degree' => [0, 2], 'diploma' => [3, 5]]), 'must_any' => 1];
+$hineCrit = array_map(fn ($v) => ['kind' => 'must', 'value' => $v], ['Assembly', 'Quality', 'Testing', 'Warehouse']);
+$dip = ['exp_months' => 40, 'exp_as_of' => date('Y-m-d'), 'qualifications' => 'Diploma EEE', 'location' => 'Chennai', 'notice_days' => 15, 'ctc_expected_lpa' => 3.0];
+$ctxOf = fn (array $c, array $extra = []) => $extra + ['branch' => \Eshcol\Ats\Services\FunctionRouting::branchVerdict($hine, $c), 'region_wide' => true, 'tier' => 1];
+$s = $scorer->score($hine, $hineCrit, $dip, 'Quality inspection, AQL, visual inspection.', [], $ctxOf($dip, ['km' => 15]));
+$pp = $s['breakdown']['parts'];
+check('Diploma EEE, 3.3 yrs, quality work, 15 km: must 50, experience 15, qualification 10, location 10', [$pp['must']['points'], $pp['experience']['points'], $pp['qualification']['points'], $pp['location']['points']], [50.0, 15.0, 10.0, 10.0]);
+check('one of the four areas is enough, and the others are not asked on the call', [$pp['must']['missing'], str_contains($pp['must']['note'], 'any one of 4')], [[], true]);
+check('the whole score is 100', $s['score'], 100);
+$be = ['exp_months' => 0, 'exp_as_of' => date('Y-m-d'), 'qualifications' => 'B.E. Mechanical', 'location' => 'Chennai', 'notice_days' => 0];
+$s = $scorer->score($hine, $hineCrit, $be, 'Final year project on a gearbox.', [], $ctxOf($be, ['km' => 30]));
+check('a B.E. fresher with no experience: must-haves 40 of 50, experience in the window (15)', [$s['breakdown']['parts']['must']['points'], $s['breakdown']['parts']['experience']['points'], $s['breakdown']['parts']['must']['note']], [40.0, 15.0, 'a fresher: no experience yet']);
+$be2 = ['exp_months' => 2] + $be;
+$s = $scorer->score($hine, $hineCrit, $be2, 'Final year project.', [], $ctxOf($be2, ['km' => 30]));
+check('a B.E. with two months of experience: must-haves 50 of 50', $s['breakdown']['parts']['must']['points'], 50.0);
+$dip2 = ['exp_months' => 24] + $dip;
+$s = $scorer->score($hine, $hineCrit, $dip2, 'Quality checking.', [], $ctxOf($dip2, ['km' => 15]));
+check('a Diploma with 2 yrs is below its 3-year window: experience 7 (70% x 2/3)', $s['breakdown']['parts']['experience']['points'], 7.0);
+$beOld = ['exp_months' => 60, 'qualifications' => 'B.E. EEE'] + $dip;
+$s = $scorer->score($hine, $hineCrit, $beOld, 'Quality.', [], $ctxOf($beOld, ['km' => 15]));
+check('a B.E. with 5 yrs is above its 0-2 window: kept at full marks, noted (more experience is never marked down)', [$s['breakdown']['parts']['experience']['points'], str_contains($s['breakdown']['parts']['experience']['note'], 'above')], [15.0, true]);
+$far = fn ($rel) => $scorer->score($hine, $hineCrit, $dip, 'Quality.', [], $ctxOf($dip, ['km' => 140, 'relocate' => $rel]))['breakdown']['parts']['location'];
+check('140 km: not asked yet 5, will move closer 10, won\'t move 0', [$far(null)['points'], $far('Yes')['points'], $far('No')['points']], [5.0, 10.0, 0.0]);
+check('140 km, not asked: the note says to ask', $far(null)['note'], 'about 140 km: ask if they would move closer');
+$s = $scorer->score($hine, $hineCrit, $dip, 'Quality.', [], $ctxOf($dip, ['tier' => 0, 'km' => 400]));
+check('outside the districts, not asked yet: half (5)', $s['breakdown']['parts']['location']['points'], 5.0);
+check('outside the districts, will move closer: full (10)', $scorer->score($hine, $hineCrit, $dip, 'Quality.', [], $ctxOf($dip, ['tier' => 0, 'km' => 400, 'relocate' => 'Yes']))['breakdown']['parts']['location']['points'], 10.0);
+$itiC = ['qualifications' => 'ITI Fitter'] + $dip;
+$s = $scorer->score($hine, $hineCrit, $itiC, 'Quality.', [], $ctxOf($itiC, ['km' => 15]));
+check('not an engineering degree or diploma: qualification 0', $s['breakdown']['parts']['qualification']['points'], 0.0);
+$plainAny = ['must_any' => 0] + $hine;
+check('without "any one is enough", 1 of 4 is 12.5', $scorer->score($plainAny, $hineCrit, $dip, 'Quality.', [], $ctxOf($dip, ['km' => 15]))['breakdown']['parts']['must']['points'], 12.5);
+
+echo "\nExperience from the work history when every job has dates (15 Dec 2026)\n";
+$jobsFull = [['start' => '2023-08', 'end' => '2025-12'], ['start' => '2026-01', 'end' => 'Present']];
+$jobsGap = [['start' => '2023-08', 'end' => '2025-12'], ['start' => '', 'end' => 'Present']];
+check('complete history: every job dated', [\Eshcol\Ats\Services\CvReader::jobsComplete($jobsFull), \Eshcol\Ats\Services\CvReader::jobsComplete($jobsGap)], [true, false]);
+$fx = \Eshcol\Ats\Services\CvReader::toFields(['stated_total_experience_years' => '2', 'jobs' => $jobsFull], '2026-12-15');
+check('stated 2 yrs, dates 3 yrs 5 mos: the dates win (41 months)', $fx['exp_months'], 41);
+$fx = \Eshcol\Ats\Services\CvReader::toFields(['stated_total_experience_years' => '2', 'jobs' => $jobsGap], '2026-12-15');
+check('a job without dates: the stated 2 yrs (24 months)', $fx['exp_months'], 24);
 check('an MBA after a BBM is not a B.Com: below the requirement (EG-10059)', $q('BBM, MBA (Finance)'), 0.0);
 check('a B.Com still being studied: below the requirement', $q('B.Com (pursuing)'), 0.0);
 check('a role asking one level only (no higher, no professional): meeting it is 10 of 10',

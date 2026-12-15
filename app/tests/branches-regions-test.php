@@ -128,7 +128,7 @@ $cand = fn (array $c) => $c + ['id' => 0, 'exp_months' => 0, 'exp_as_of' => date
 [$res, $why] = $fr->screenFail($cand(['qualifications' => 'B.E. Civil Engineering']), $cat, $pos) ?? ['none', ''];
 $check("Civil is screened out ($why)", $res === 'not_qualified');
 [$res, $why] = $fr->screenFail($cand(['qualifications' => 'B.E. Mechanical', 'location' => 'Pune']), $cat, $pos) ?? ['none', ''];
-$check("Pune is screened out ($why)", $res === 'other_city');
+$check("Pune is kept, to be asked about moving closer (15 Dec 2026) [$res: $why]", $res === 'none');
 $check('Mechanical from Chennai passes the screen', $fr->screenFail($cand(['qualifications' => 'B.E. Mechanical']), $cat, $pos) === null);
 $check('Branch not shown passes the screen (the form asks)', $fr->screenFail($cand(['qualifications' => 'B.E.']), $cat, $pos) === null);
 
@@ -155,7 +155,7 @@ if (R::ready($app)) {
     $check('no district question before update 076', !isset($keys['district']));
 }
 $check('asks for the branch, required', isset($keys['qualifications']) && $keys['qualifications']['required'] && str_contains($keys['qualifications']['prompt'], 'branch'));
-$check('the relocation question mentions relocating', str_contains((string) ($keys['relocate']['prompt'] ?? ''), 'relocating to Tiruvallur'));
+$check('the moving-closer question is the standard one (60 km, travel daily)', str_contains((string) ($keys['relocate']['prompt'] ?? ''), 'The plant is in Tiruvallur. If you live more than 60 km'));
 
 echo "\n$ok passed, $bad failed\n";
 exit($bad ? 1 : 0);

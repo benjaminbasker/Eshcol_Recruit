@@ -105,7 +105,7 @@ $check('employer, city and locality filled in', $c['current_company'] === 'Sunda
 $check('the free reader\'s salary guess is cleared (not in the CV)', $c['ctc_current_lpa'] === null && !isset($src['ctc_current_lpa']));
 $check('the email the CV came from is kept', $c['email'] === "sender.$tag@candidates.test");
 $check('only the first of two phone numbers', !str_contains((string) $c['phone'], '/') && $c['phone_norm'] !== null);
-$check('experience: the stated 6 years, cross-checked against dates without the articleship', (int) $c['exp_months'] === 72 && (int) $c['exp_stated_months'] === 72
+$check('experience: every job dated, so the work history (without the articleship) is used; the stated 6 years kept for the cross-check', (int) $c['exp_months'] === (int) $c['exp_dates_months'] && (int) $c['exp_stated_months'] === 72
     && (int) $c['exp_dates_months'] >= 89 && (int) $c['cv_has_current_job'] === 1);
 $check('qualification without "Expected 2027"', $c['qualifications'] === 'M.Com, B.Com');
 $check('the reading is saved and marked applied', (bool) $db->col('SELECT applied_at FROM cv_ai_reads WHERE id = ?', [$id]));

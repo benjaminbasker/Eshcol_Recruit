@@ -300,6 +300,22 @@ $tasks = [
         \Eshcol\Ats\Audit::log('rescored', null, null, ['claude' => $c, 'claude_changed' => $ch, 'why' => 'recency']);
         return "$c Claude assessment(s) worked out again for recency ($ch changed)";
     }],
+    // Once, after update 117 (15 Dec 2026): experience from the work history where every job has dates, then every
+    // score worked out again with each position's own measures (qualification windows, any-one must-haves, region-wide location).
+    'rescore_20261215' => [fn () => $app->setting('rescored_20261215') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('rescored_20261215', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $x = (new \Eshcol\Ats\Services\AiReading($app))->experienceFromHistory();
+        // HINE's experienced trainee position beside the freshers' one (Benjamin, 15 Dec 2026).
+        $hineExp = (new \Eshcol\Ats\Services\PositionCopy($app))->hineExperienced();
+        $imp = new \Eshcol\Ats\Services\CandidateImporter($app);
+        $n = 0;
+        foreach ($app->db->all('SELECT id FROM applications') as $a) {
+            $imp->scoreApplication((int) $a['id']);
+            $n++;
+        }
+        \Eshcol\Ats\Audit::log('rescored', null, null, ['free' => $n, 'experience_changed' => $x, 'hine_experienced' => $hineExp, 'why' => 'position measures 15 Dec']);
+        return "$x experience figure(s) taken from the work history; " . ($hineExp ? "Trainee Technicians (Experienced) opened (#$hineExp); " : '') . "$n score(s) worked out again";
+    }],
     // Once, after update 116 (14 Dec 2026): what the role needs is full qualification marks, more study a reward on top,
     // and experience below the band on one smooth line. Every score worked out again. Free: Claude's stored answers are re-added.
     'rescore_20261214' => [fn () => $app->setting('rescored_20261214') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

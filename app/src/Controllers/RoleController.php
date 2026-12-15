@@ -543,6 +543,7 @@ final class RoleController extends Controller
             'weights' => $weights === Scorer::DEFAULT_WEIGHTS ? null : json_encode($weights),
             'score_threshold' => max(0, min(100, (int) ($this->num('score_threshold') ?? 50))),
             'accepts_routed' => isset($_POST['accepts_routed']) ? 1 : 0,
+            'must_any' => isset($_POST['must_any']) ? 1 : 0, // any one must-have is enough (15 Dec 2026)
             'opened_at' => $this->str('opened_at', 10),
             'target_date' => $this->str('target_date', 10),
         ];

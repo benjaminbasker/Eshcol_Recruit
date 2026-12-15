@@ -105,6 +105,16 @@ final class FunctionRouting
      * @param array|null $cat the current categorisation (candidate_categories row), or null
      * @return array{0: string, 1: string} [one of RESULTS, the reason in plain words]
      */
+    /** Their latest answered details request for this position said "No" to working there / moving closer. */
+    private function saidNoToMoving(array $cand, array $role): bool
+    {
+        if (empty($cand['id']) || empty($role['id'])) {
+            return false;
+        }
+        return $this->app->db->col("SELECT qa.answer FROM questionnaires q JOIN questionnaire_answers qa ON qa.questionnaire_id = q.id AND qa.qkey = 'relocate'
+            WHERE q.candidate_id = ? AND q.role_id = ? AND q.status = 'answered' ORDER BY q.id DESC LIMIT 1", [(int) $cand['id'], (int) $role['id']]) === 'No';
+    }
+
     public function decide(array $cand, ?array $cat, array $role): array
     {
         // The client turned them down before (20 Nov 2026): never sent to that client again, on any position.
@@ -162,8 +172,13 @@ final class FunctionRouting
         // By region, in tiers (21 Nov 2026): placed outside every tier is Not suitable; an unknown district keeps no one out.
         if (($tiers = Regions::tiersOf($role)) !== null) {
             [$tier, $region] = $this->tierOf($role, $cand);
+            // Outside every tier (15 Dec 2026, Benjamin: candidates from other districts come too): kept, to be asked
+            // whether they will move closer; only a "No" to moving keeps them out.
             if ($tier === 0) {
-                return ['other_city', 'lives in ' . self::regionText($region) . '; this position takes candidates from ' . Regions::covered($tiers) . ' only'];
+                if ($this->saidNoToMoving($cand, $role)) {
+                    return ['other_city', 'lives in ' . self::regionText($region) . ' and will not move closer; this position takes candidates from ' . Regions::covered($tiers)];
+                }
+                return ['pipeline', implode('; ', array_filter(['lives in ' . self::regionText($region) . ', outside ' . Regions::covered($tiers) . ': ask if they would move closer', $qualNote]))];
             }
             $km = $tier !== null && !empty($role['id']) ? $this->kmToOffice($role, $cand) : null;
             return ['pipeline', implode('; ', array_filter([Regions::label($tier, $region) . ($km !== null ? ', about ' . $km . ' km' : ''), $qualNote]))];
@@ -309,8 +324,9 @@ final class FunctionRouting
         }
         if (($tiers = Regions::tiersOf($role)) !== null) {
             [$tier, $region] = $this->tierOf($role, $cand);
-            if ($tier === 0) {
-                return ['other_city', 'Lives in ' . self::regionText($region) . '; this position takes candidates from ' . Regions::covered($tiers) . ' only'];
+            // Other districts are kept to be asked about moving closer (15 Dec 2026); only a "No" screens them out.
+            if ($tier === 0 && $this->saidNoToMoving($cand, $role)) {
+                return ['other_city', 'Lives in ' . self::regionText($region) . ' and will not move closer; this position takes candidates from ' . Regions::covered($tiers)];
             }
         }
         if (QualificationGate::requiresBcom($this->qualCriteria((int) $role['id']))) {
@@ -398,8 +414,8 @@ final class FunctionRouting
     {
         if ($withTiers && ($tiers = Regions::tiersOf($role)) !== null) {
             [$tier, $region] = $this->tierOf($role, $cand);
-            if ($tier === 0) {
-                return ['other_city', 'Lives in ' . self::regionText($region) . '; this position takes candidates from ' . Regions::covered($tiers) . ' only'];
+            if ($tier === 0 && $this->saidNoToMoving($cand, $role)) { // other districts kept unless they won't move (15 Dec 2026)
+                return ['other_city', 'Lives in ' . self::regionText($region) . ' and will not move closer; this position takes candidates from ' . Regions::covered($tiers)];
             }
         }
         if (self::scopeOf($role) === 'local') {

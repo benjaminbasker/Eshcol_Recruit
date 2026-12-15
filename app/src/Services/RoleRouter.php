@@ -175,7 +175,7 @@ final class RoleRouter
         if (!$musts) {
             return false; // a role with no must-haves would match everyone
         }
-        $s = $importer->scorer()->score($role, $criteria, $cand, $text);
+        $s = $importer->scorer()->score($role, $criteria, $cand, $text, [], $importer->scoreContext($role, $cand));
         return self::sameField(count($s['breakdown']['parts']['must']['matched']), count($musts)) && $s['score'] >= (int) $role['score_threshold'];
     }
 
@@ -187,7 +187,7 @@ final class RoleRouter
         if (!$musts) {
             return [0, 0];
         }
-        $s = $importer->scorer()->score($role, $criteria, $cand, $text);
+        $s = $importer->scorer()->score($role, $criteria, $cand, $text, [], $importer->scoreContext($role, $cand));
         return [count($s['breakdown']['parts']['must']['matched']), count($musts)];
     }
 

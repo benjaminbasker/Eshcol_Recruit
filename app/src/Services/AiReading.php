@@ -339,6 +339,45 @@ final class AiReading
         return $id ? (int) $id : null;
     }
 
+    /**
+     * Once, after the rule of 15 Dec 2026 (experience from the work history when every job has its dates): candidates
+     * whose experience came from a CV reading get it worked out again from that reading's jobs. A figure the candidate
+     * gave or you confirmed is never touched. Free. Returns the number changed.
+     */
+    public function experienceFromHistory(): int
+    {
+        $db = $this->app->db;
+        $n = 0;
+        $rows = $db->all("SELECT r.candidate_id, r.raw, COALESCE(r.applied_at, r.updated_at, r.created_at) AS read_at
+            FROM cv_ai_reads r WHERE r.status = 'done' AND r.raw IS NOT NULL
+              AND r.id = (SELECT MAX(r2.id) FROM cv_ai_reads r2 WHERE r2.candidate_id = r.candidate_id AND r2.status = 'done')");
+        foreach ($rows as $r) {
+            $jobs = (array) ((json_decode((string) $r['raw'], true) ?: [])['jobs'] ?? []);
+            if (!CvReader::jobsComplete($jobs)) {
+                continue;
+            }
+            $day = substr((string) $r['read_at'], 0, 10);
+            $months = CvReader::monthsFromJobs($jobs, $day);
+            $c = $db->one('SELECT id, exp_months, field_sources FROM candidates WHERE id = ?', [$r['candidate_id']]);
+            if ($months === null || !$c) {
+                continue;
+            }
+            $src = (json_decode((string) ($c['field_sources'] ?? '{}'), true) ?: [])['exp_months'] ?? '';
+            if (in_array($src, ['you', 'candidate'], true) || (int) $c['exp_months'] === $months) {
+                continue;
+            }
+            $db->update('candidates', ['exp_months' => $months, 'exp_as_of' => $day, 'exp_dates_months' => $months], (int) $c['id']);
+            Audit::log('experience_from_history', 'candidate', (int) $c['id'], ['from' => $c['exp_months'] === null ? null : (int) $c['exp_months'], 'to' => $months]);
+            // The new figure may fit an open position the old one didn't (Sarpudin S on HINE, 15 Dec 2026).
+            $owner ??= (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
+            if ($owner) {
+                (new RoleRouter($this->app))->route((int) $c['id'], null, $owner);
+            }
+            $n++;
+        }
+        return $n;
+    }
+
     private function applyLocked(int $readId, ?array $fields): array
     {
         $db = $this->app->db;
@@ -392,8 +431,10 @@ final class AiReading
         // a job since last year being called an old CV (see ExperienceCheck).
         $set['cv_not_before'] = self::currentJobStart($raw);
         if (array_key_exists('exp_months', $set)) {
-            // A stated total dates from when the CV was written; a total from the dates is as of today.
-            $set['exp_as_of'] = $set['exp_months'] === null ? null : (isset($new['exp_stated_months']) && $c['cv_dated'] ? $c['cv_dated'] : date('Y-m-d'));
+            // A stated total dates from when the CV was written; a total from the dates is as of today (15 Dec 2026: the
+            // dates are used whenever every job has them, so the stated figure decides only when they don't).
+            $fromDates = isset($new['exp_dates_months']) && (int) $set['exp_months'] === (int) $new['exp_dates_months'];
+            $set['exp_as_of'] = $set['exp_months'] === null ? null : (!$fromDates && isset($new['exp_stated_months']) && $c['cv_dated'] ? $c['cv_dated'] : date('Y-m-d'));
         }
         // The cross-check follows Claude's reading of the latest CV (stated total, dates without internships).
         $set['exp_stated_months'] = $new['exp_stated_months'] ?? null;

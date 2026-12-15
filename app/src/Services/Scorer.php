@@ -19,6 +19,10 @@ final class Scorer
     public const DEFAULT_WEIGHTS = ['must' => 50, 'experience' => 15, 'qualification' => 10, 'location' => 10, 'notice' => 10, 'ctc' => 5];
     /** Qualification can earn up to double its points (13 Dec 2026), so a score can pass 100. */
     public const MAX_SCORE = 120;
+    /** Beyond this many km from a region-wide position's site, the candidate is asked whether they will move closer (15 Dec 2026). */
+    public const RELOCATE_KM = 60;
+    /** A fresher with no experience yet earns this share of the must-have points (15 Dec 2026: 40 of 50). */
+    public const FRESHER_MUST = 0.8;
     /** Where each rung of the ladder sits, as a share of the qualification points. */
     public const QUAL_TIERS = ['top' => 2.0, 'higher' => 1.5, 'base' => 1.0];
 
@@ -33,8 +37,18 @@ final class Scorer
      * @return array{score:int, breakdown:array}
      */
     /** @param array<string,int|bool> $confirmed must-haves confirmed after a call: value => has it (13 Dec 2026) */
-    public function score(array $role, array $criteria, array $cand, string $cvText, array $confirmed = []): array
+    /**
+     * $ctx (15 Dec 2026, Benjamin: each position measured by its own criteria), worked out by CandidateImporter:
+     * 'branch' => [verdict, why, level] from the position's engineering branches; 'km' road (else straight) km to the
+     * office; 'tier' the region tier (0 outside); 'region_wide' a position by region; 'relocate' their Yes / No.
+     */
+    public function score(array $role, array $criteria, array $cand, string $cvText, array $confirmed = [], array $ctx = []): array
     {
+        $byQual = FunctionRouting::byQual($role);
+        [$bv, $bwhy, $level] = $ctx['branch'] ?? [null, '', null];
+        $window = $byQual ? FunctionRouting::windowFor($role, $level) : null;
+        // A fresher on a position that takes freshers at their level: experience is not expected of them.
+        $fresher = is_array($window) && $window[0] <= 0 && ($m0 = exp_now($cand)) !== null && $m0 < 12;
         $w = self::DEFAULT_WEIGHTS;
         if (!empty($role['weights'])) {
             $w = array_merge($w, array_map('intval', (array) json_decode($role['weights'], true)));
@@ -78,6 +92,20 @@ final class Scorer
             'missing' => $missing,
             'confirmed' => $said,
         ];
+        // "Any one of these is enough" (15 Dec 2026, HINE: Assembly, Quality, Testing or Warehouse): one earns full marks.
+        if ($by['must'] && !empty($role['must_any']) && $matched) {
+            $b['must']['points'] = $w['must'];
+            $b['must']['note'] = implode(', ', array_column($matched, 'value')) . ' (any one of ' . count($by['must']) . ' is enough)';
+            $b['must']['missing'] = [];
+            $b['must']['any'] = true;
+        } elseif ($by['must'] && $fresher) {
+            // Benjamin, 15 Dec 2026: a fresher with no experience yet gets 40 of 50; a month or two of experience, 50.
+            $mNow = (int) exp_now($cand);
+            $b['must']['points'] = $w['must'] * ($mNow >= 1 ? 1.0 : self::FRESHER_MUST);
+            $b['must']['note'] = $mNow >= 1 ? 'a fresher with ' . experience($mNow) . ' of experience' : 'a fresher: no experience yet';
+            $b['must']['missing'] = [];
+            $b['must']['fresher'] = true;
+        }
 
         // Experience against the role's band.
         $min = $role['exp_min'] !== null ? (float) $role['exp_min'] : null;
@@ -90,6 +118,19 @@ final class Scorer
         } elseif ($months === null) {
             $b['experience'] = $this->part('Experience', $w['experience'], 0.5, 'unknown');
             $unknown[] = 'experience';
+        } elseif ($window === false) {
+            $b['experience'] = $this->part('Experience', $w['experience'], 0.0, EngineeringBranches::LEVELS[$level === 'diploma' ? 'diploma' : 'degree'] . ': this position takes ' . FunctionRouting::windowsText($role));
+        } elseif (is_array($window)) {
+            // Experience by qualification (15 Dec 2026): inside the window for their qualification is full marks.
+            $yrs = $months / 12;
+            $f = fn ($v) => rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
+            $wText = ($level ? EngineeringBranches::LEVELS[$level === 'diploma' ? 'diploma' : 'degree'] . ' ' : '') . $f($window[0]) . '–' . $f($window[1]) . ' yrs';
+            if ($yrs >= $window[0] && $yrs <= $window[1]) {
+                $b['experience'] = $this->part('Experience', $w['experience'], 1.0, round($yrs, 1) . " yrs$grown, in the window ($wText)");
+            } else {
+                [$frac, $where] = RoleRouter::expFit(FunctionRouting::withWindow($role, $level), $yrs);
+                $b['experience'] = $this->part('Experience', $w['experience'], $frac, round($yrs, 1) . " yrs$grown, $where ($wText)");
+            }
         } else {
             $yrs = $months / 12;
             $band = trim(($min !== null ? rtrim(rtrim(number_format($min, 1), '0'), '.') : '0') . '–' . ($max !== null ? rtrim(rtrim(number_format($max, 1), '0'), '.') : '+') . ' yrs');
@@ -102,7 +143,20 @@ final class Scorer
         // is a reward on top (a level higher +50%, professional +100%: B.Com 10, M.Com 15, CA Inter 20), so a very
         // strong candidate can pass 100. Below the requirement 0.
         $ladder = FitAssessor::ladderFor($role, $by['qualification']);
-        [$frac, $note] = $this->qualificationFit($ladder, (string) ($cand['qualifications'] ?? ''), $cvText);
+        if (EngineeringBranches::fromRole($role)) {
+            // Engineering positions (15 Dec 2026): a degree or diploma in a branch the position takes, at a level it takes, is full marks.
+            [$frac, $note] = match (true) {
+                $bv === 'fail' => [0.0, $bwhy],
+                $window === false => [0.0, $bwhy . ': this position takes ' . FunctionRouting::windowsText($role)],
+                $bv === 'pass' => [1.0, $bwhy . ', accepted'],
+                default => [0.5, $bwhy ?: 'not known'],
+            };
+            if ($bv !== 'pass' && $bv !== 'fail') {
+                $unknown[] = 'qualification';
+            }
+        } else {
+            [$frac, $note] = $this->qualificationFit($ladder, (string) ($cand['qualifications'] ?? ''), $cvText);
+        }
         $b['qualification'] = $this->part('Qualification', $w['qualification'], $frac, $note, self::QUAL_TIERS['top']);
 
         // Location: the role's own location plus any extra accepted locations.
@@ -110,7 +164,25 @@ final class Scorer
         if (!empty($role['location'])) {
             $places[] = $role['location'];
         }
-        if (!$places) {
+        if (!empty($ctx['region_wide'])) {
+            // Positions by region (15 Dec 2026, HINE): broad, not a city distance. Within 60 km is full marks; further
+            // away, willing to move closer to the plant is full marks too. Outside the position's districts is 0.
+            $km = $ctx['km'] ?? null;
+            $rel = $ctx['relocate'] ?? null;
+            $kmTxt = $km !== null ? "about $km km" : 'distance not known';
+            // Outside the position's districts too: willing to move is full marks (Benjamin, 15 Dec 2026).
+            $outside = ($ctx['tier'] ?? null) === 0 ? 'outside the districts this position takes, ' : '';
+            [$frac, $note] = match (true) {
+                $outside === '' && $km !== null && $km <= self::RELOCATE_KM => [1.0, $kmTxt],
+                $rel === 'Yes' => [1.0, "$outside$kmTxt, will move closer"],
+                $rel === 'No' => [0.0, "$outside$kmTxt, won't move closer"],
+                default => [0.5, "$outside$kmTxt: ask if they would move closer"],
+            };
+            if ($frac === 0.5) {
+                $unknown[] = 'location';
+            }
+            $b['location'] = $this->part('Location', $w['location'], $frac, $note);
+        } elseif (!$places) {
             $b['location'] = $this->part('Location', $w['location'], 1.0, 'not set');
         } else {
             // Each part counts (13 Dec 2026: "T. Nagar, Chennai" never matched "Chennai", so everyone got 0 of 10).

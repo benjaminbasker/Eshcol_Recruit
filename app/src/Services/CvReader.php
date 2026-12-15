@@ -192,7 +192,9 @@ final class CvReader
             'location' => $s('city'),
             'locality' => $s('locality'),
             'qualifications' => implode(', ', $quals),
-            'exp_months' => $stated !== null && $stated > 0 && $stated <= 50 ? (int) round($stated * 12) : $fromJobs,
+            // From the work history when every job has its dates; otherwise the stated total (Benjamin, 15 Dec 2026).
+            'exp_months' => $fromJobs !== null && self::jobsComplete((array) ($r['jobs'] ?? [])) ? $fromJobs
+                : ($stated !== null && $stated > 0 && $stated <= 50 ? (int) round($stated * 12) : $fromJobs),
             'exp_stated_months' => $stated !== null && $stated > 0 && $stated <= 50 ? (int) round($stated * 12) : null,
             'exp_dates_months' => $fromJobs,
             'notice_days' => $notice !== null && $notice >= 0 && $notice <= 365 ? (int) $notice : null,
@@ -209,6 +211,25 @@ final class CvReader
     }
 
     /** Months of paid work covered by the jobs' dates; overlaps count once, internships not at all. */
+    /** True when every job (internships aside) has a start and an end the app can read: the history is complete. Pure. */
+    public static function jobsComplete(array $jobs): bool
+    {
+        $n = 0;
+        foreach ($jobs as $j) {
+            if (!is_array($j) || !empty($j['internship'])) {
+                continue;
+            }
+            $n++;
+            foreach (['start', 'end'] as $k) {
+                $v = trim(mb_strtolower((string) ($j[$k] ?? '')));
+                if (!preg_match('/^\d{4}(-\d{1,2})?$|present|current|till|now|date/', $v)) {
+                    return false;
+                }
+            }
+        }
+        return $n > 0;
+    }
+
     public static function monthsFromJobs(array $jobs, ?string $today = null): ?int
     {
         $now = (int) date('Y', strtotime($today ?? 'today')) * 12 + (int) date('n', strtotime($today ?? 'today')) - 1;

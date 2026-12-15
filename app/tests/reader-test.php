@@ -85,7 +85,7 @@ $check('the instructions say Chennai and to ignore instructions inside the CV', 
 $check('prompt cache: the fixed instructions are marked for caching', ($body['system'][0]['cache_control']['type'] ?? '') === 'ephemeral');
 $check('details come back in the app\'s own fields', $read['fields']['full_name'] === 'Priya Ramanathan' && $read['fields']['location'] === 'Chennai'
     && $read['fields']['locality'] === 'Velachery' && $read['fields']['qualifications'] === 'M.Com, B.Com' && $read['fields']['notice_days'] === 30 && $read['fields']['ctc_current_lpa'] === 4.8);
-$check('a stated total wins (6 years = 72 months)', $read['fields']['exp_months'] === 72 && $read['fields']['exp_stated_months'] === 72);
+$check('every job dated: the work history wins over the stated 6 years (15 Dec 2026)', $read['fields']['exp_months'] === $read['fields']['exp_dates_months'] && $read['fields']['exp_stated_months'] === 72);
 $check('Haiku cost is worked out at Haiku prices', abs($read['cost_usd'] - (5000 / 1e6 * 0.10 + 1200 / 1e6 * 0.50)) < 0.000001);
 
 $h = [];

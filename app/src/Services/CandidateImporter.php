@@ -340,7 +340,7 @@ final class CandidateImporter
         $cand = $db->one('SELECT * FROM candidates WHERE id = ?', [$a['candidate_id']]);
         $text = (string) $db->col("SELECT text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1", [$a['candidate_id']]);
         $confirmed = json_decode((string) ($a['must_confirmed'] ?? ''), true) ?: [];
-        $r = $this->scorer->score($role, $criteria, $cand, $text, $confirmed);
+        $r = $this->scorer->score($role, $criteria, $cand, $text, $confirmed, $this->scoreContext($role, $cand, $applicationId));
         $set = [
             'score' => $r['score'],
             'score_breakdown' => json_encode($r['breakdown'], JSON_UNESCAPED_UNICODE),
@@ -353,6 +353,34 @@ final class CandidateImporter
         }
         $db->update('applications', $set, $applicationId);
         return $r['score'];
+    }
+
+    /**
+     * The position's own measures for this candidate (15 Dec 2026): their engineering branch and level, and for a
+     * position by region their district tier, km to the site and their answer on moving closer.
+     */
+    public function scoreContext(array $role, array $cand, ?int $applicationId = null): array
+    {
+        $ctx = [];
+        if (EngineeringBranches::fromRole($role)) {
+            $ctx['branch'] = FunctionRouting::branchVerdict($role, $cand);
+        }
+        if (empty($role['is_pool']) && Regions::tiersOf($role) !== null) {
+            $fr = new FunctionRouting($this->app);
+            $ctx['region_wide'] = true;
+            try {
+                $ctx['tier'] = $fr->tierOf($role, $cand)[0];
+                $ctx['km'] = $fr->kmToOffice($role, $cand);
+            } catch (\Throwable) {
+                // A place that can't be looked up leaves the distance unknown.
+            }
+            if ($applicationId) {
+                $ans = $this->app->db->col("SELECT qa.answer FROM questionnaires q JOIN questionnaire_answers qa ON qa.questionnaire_id = q.id AND qa.qkey = 'relocate'
+                    WHERE q.application_id = ? AND q.status = 'answered' ORDER BY q.id DESC LIMIT 1", [$applicationId]);
+                $ctx['relocate'] = in_array($ans, ['Yes', 'No'], true) ? $ans : null;
+            }
+        }
+        return $ctx;
     }
 
     /**

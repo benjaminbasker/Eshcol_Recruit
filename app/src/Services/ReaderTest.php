@@ -240,7 +240,8 @@ final class ReaderTest
                 $got = $it['readers'][$r]['fields'] ?? [];
                 foreach (array_keys(self::FIELDS) as $k) {
                     $t = $it['truth'][$k] ?? null;
-                    $v = $got[$k] ?? null;
+                    // Experience: what the CV states is what the reader is checked on (15 Dec 2026: the record may use the dates instead).
+                    $v = $k === 'exp_months' && isset($got['exp_stated_months']) ? $got['exp_stated_months'] : ($got[$k] ?? null);
                     $res = self::judge($k, $t, $v);
                     $readers[$r][$res]++;
                     $fields[$k][$r] ??= $tally();

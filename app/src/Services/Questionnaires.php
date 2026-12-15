@@ -180,6 +180,10 @@ final class Questionnaires
                 : (count($roles) > 1 && count($byPlace) > 1 ? 'The ' . $group[0]['title'] . ' role is' : 'This role is') . " based in $loc."
                     // By region (21 Nov 2026): candidates from other districts and states are welcome if they will move.
                     . (Regions::tiersOf($group[0]) !== null ? " Are you able to work there, relocating to $loc if you live further away?" : ' Are you able to work there?');
+            // Positions by region (the technician positions): one standard question for everyone (Benjamin, 15 Dec 2026).
+            if (Regions::tiersOf($group[0]) !== null) {
+                $prompt = "The plant is in $loc. If you live more than " . Scorer::RELOCATE_KM . " km from the plant, will you consider moving closer to it? If you live within " . Scorer::RELOCATE_KM . " km, you can travel daily: answer Yes.";
+            }
             $q[] = ['key' => $n++ === 0 ? 'relocate' : 'relocate_' . (int) $group[0]['id'], 'part' => 3, 'kind' => 'yesno', 'prompt' => $prompt, 'required' => true,
                 'options' => ['Yes', 'No'], 'flag' => ['No'], 'roles' => array_map(fn ($r) => (int) $r['id'], $group), 'place' => $loc];
         }

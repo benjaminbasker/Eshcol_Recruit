@@ -105,7 +105,7 @@ final class CvReport
         }
         foreach ($roles as $r) {
             $crit = $critBy[(int) $r['id']] ?? [];
-            $s = $scorer->score($r, $crit, $c, $text);
+            $s = $scorer->score($r, $crit, $c, $text, [], ($imp ??= new CandidateImporter($this->app))->scoreContext($r, $c));
             $p = $s['breakdown']['parts'];
             $out[] = [
                 'id' => (int) $r['id'], 'title' => $r['title'], 'code' => $r['code'], 'client' => $r['client'],

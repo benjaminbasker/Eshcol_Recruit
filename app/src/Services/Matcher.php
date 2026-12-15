@@ -78,7 +78,7 @@ final class Matcher
                 }
             }
             $text = (string) $db->col('SELECT text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1', [$cid]);
-            $s = $importer->scorer()->score($role, $criteria, $cand, $text);
+            $s = $importer->scorer()->score($role, $criteria, $cand, $text, [], $importer->scoreContext($role, $cand));
             $results[] = ['cand' => $cand, 'score' => $s['score'], 'breakdown' => $s['breakdown']];
         }
         usort($results, fn ($a, $b) => [$b['score'], count($b['breakdown']['nice'])] <=> [$a['score'], count($a['breakdown']['nice'])]);

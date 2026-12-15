@@ -108,6 +108,7 @@ $wLabels = ['must' => 'Must-haves', 'experience' => 'Experience', 'qualification
       <div class="card accent">
         <h2>Requirements</h2>
         <p class="small muted" style="margin-top:-4px">One per line. Synonyms are understood: "Tally" also finds TallyPrime and Tally ERP 9.</p>
+        <div class="field" style="margin:0 0 10px"><label><input type="checkbox" name="must_any" value="1"<?= !empty($r['must_any']) ? ' checked' : '' ?>> Any one of the must-haves is enough <span class="hint">e.g. experience in Assembly, Quality, Testing or Warehouse: one of them earns full marks</span></label></div>
         <div class="row">
           <div class="field<?= $miss('must_haves') ?>"><label for="must_haves">Must-haves<?= $star ?></label><textarea id="must_haves" name="must_haves" rows="6"<?= $req('must_haves') ?>><?= e($lines('must')) ?></textarea><?= $err('must_haves') ?></div>
           <div class="field"><label for="nice_to_haves">Nice-to-haves <span class="hint">break ties</span></label><textarea id="nice_to_haves" name="nice_to_haves" rows="6"><?= e($lines('nice')) ?></textarea></div>
