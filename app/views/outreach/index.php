@@ -29,7 +29,7 @@ $status = ['pending' => 'Waiting to go', 'held' => 'Held', 'sent' => 'Sent', 'fa
   <?php if (!$rows): ?><p class="muted">None yet.</p><?php else: ?>
   <form method="post" action="/outreach/cancel"><?= csrf() ?>
     <table class="table">
-      <thead><tr><th></th><th>To</th><th>Subject</th><th>Goes / went</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th><span class="visually-hidden">Choose</span></th><th>To</th><th>Subject</th><th>Goes / went</th><th>Status</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($rows as $r): $open = in_array($r['status'], ['pending', 'held'], true); ?>
         <tr>

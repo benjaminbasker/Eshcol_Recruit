@@ -264,6 +264,12 @@ function toast(msg, bad) {
   }).filter(function (g) { return g.panels.length; });
   if (!groups.length) { return; }
   document.body.classList.add('js-tabs');
+  // Screen readers hear a tab list, its tabs and their panels (a11y pass, 15 Dec 2026).
+  groups.forEach(function (g) {
+    g.nav.setAttribute('role', 'tablist');
+    g.nav.querySelectorAll('[data-tab]').forEach(function (a) { a.setAttribute('role', 'tab'); });
+    g.panels.forEach(function (p) { p.setAttribute('role', 'tabpanel'); });
+  });
   // A panel with data-lazy="url" is fetched the first time it is shown (the position page's Claude tab,
   // 14 Nov 2026). Its scripts are re-created so they run, and a #link into it is followed once it is in.
   function load(p) {

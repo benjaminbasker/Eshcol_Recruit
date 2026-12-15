@@ -7,7 +7,7 @@
   --gold: #FFB85C; --sand: #D8B36A; --sand-soft: #EADBB8; --sand-tint: #FBF6EA;
   /* Surfaces and text */
   --bg: #F6F5FA; --white: #FFFFFF; --surface-2: #FAF9FC; --line: #E7E3EE; --line-strong: #D6D0E1;
-  --ink: #1F1931; --ink-2: #4A4459; --muted: #777089; --faint: #A59FB3;
+  --ink: #1F1931; --ink-2: #4A4459; --muted: #6B6480; --faint: #6E6883;
   --cream: var(--bg);
   /* Status */
   --green: #26733A; --green-tint: #E8F5EC; --warn: #8A5A00; --warn-tint: #FFF5DD;
@@ -973,7 +973,7 @@ a.db-kpi:hover { text-decoration: none; box-shadow: 0 0 0 2px #FFB85C; }
 .stage-tabs a b { font-weight: 800; }
 .stage-tabs a:hover { filter: brightness(1.06); text-decoration: none; }
 .stage-tabs a.st-all { background: #fff; color: var(--ink); border-color: var(--line-strong); }
-.stage-tabs a.zero { opacity: .55; }
+.stage-tabs a.zero { background: #fff !important; color: var(--muted) !important; border: 2px dashed var(--line-strong) !important; } /* none at this stage: plain, still readable (a11y 15 Dec 2026) */
 .stage-tabs a.on { border-color: #1F1147; box-shadow: 0 0 0 2px #fff inset, 0 2px 8px rgba(31, 17, 71, .25); opacity: 1; }
 .btn.cv-btn { padding: 3px 9px; font-size: 12px; }
 .btn.cv-btn .i { color: var(--c6); }
@@ -1005,10 +1005,10 @@ table.list tr[id^="app-"]:target > td, .kcard[id^="app-"]:target { animation: ro
 @media (max-width: 640px) { .cal-week { grid-template-columns: 1fr; } }
 .cal-day { background: #fff; border: 1px solid var(--line, #E6E1EF); border-radius: 14px; padding: 10px; min-height: 160px; }
 .cal-day.today { border: 2px solid var(--grape); box-shadow: 0 4px 14px rgba(107, 63, 180, .18); }
-.cal-day.past { opacity: .7; }
+.cal-day.past { background: #FAF9FC; } /* past days: a greyer ground, not faded text (a11y 15 Dec 2026) */
 .cal-day h2 { font-size: 14px; margin: 0 0 8px; padding: 6px 8px; border-radius: 10px; background: linear-gradient(135deg, var(--grape), var(--grape-2)); color: #fff; }
 .cal-day h2 span { font-weight: 800; }
-.cal-none { color: #A59FB3; font-size: 12.5px; margin: 6px 4px; }
+.cal-none { color: var(--faint); font-size: 12.5px; margin: 6px 4px; }
 .cal-item { border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.35; }
 .cal-item.booked { background: linear-gradient(135deg, #E3F6EC, #CDEFDD); border-left: 4px solid #1E8E5A; }
 .cal-item.booked.done { background: #F1EFF6; border-left-color: #A59FB3; }
@@ -1036,7 +1036,7 @@ ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { padding: 4px
   --tint: #EFE8F7; --tint-line: #E2D8F1; --bg: #F7F5FB; --ring: 0 0 0 3px rgba(121, 70, 178, .24); --radius: 12px;
   --side-1: #2A0858; --side-2: #320A67; --side-3: #4A2380; --side-active: rgba(255, 255, 255, .13);
   --side-accent: #B7D393; --side-text: #ECE5F6; --side-hint: #B9A6D6; --side-icon: #C8B6E6;
-  --m1: #7946B2; --m1-i: #FFFFFF; --m2: #567A2F; --m2-i: #FFFFFF; --m3: #C8B6E6; --m3-i: #320A67;
+  --m1: #7946B2; --m1-i: #FFFFFF; --m2: #4D6E2A; --m2-i: #FFFFFF; --m3: #C8B6E6; --m3-i: #320A67;
   --m4: #EDF2E8; --m4-i: #3A5A24; --m5: #573A73; --m5-i: #FFFFFF;
 }
 body[data-theme="orchid"] {
@@ -1615,3 +1615,5 @@ body.public { background: var(--bg); }
 .cp-line > div > span { display: block; color: var(--ink-2); font-size: 14px; }
 .cp .cp-confirm .btn.cp-yes { background: var(--cp-g) !important; border-color: var(--cp-g) !important; color: #fff !important; }
 .cp .cp-confirm .btn.cp-no { background: #fff !important; border-color: var(--cp-r) !important; color: var(--cp-r) !important; }
+/* Links inside running text are underlined, so they don't depend on colour alone (a11y pass, 15 Dec 2026). */
+.main .page :is(p, li, .empty) a:not(.btn):not([class*="chip"]):not([class*="pill"]), .main .page .cp td a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }

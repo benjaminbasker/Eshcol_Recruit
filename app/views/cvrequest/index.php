@@ -31,7 +31,7 @@ $db = \Eshcol\Ats\App::get()->db;
     <p class="small" style="margin-top:0">Choose the uploads to write to (for example the old Indeed CVs). Nothing is sent at this step: you see the three groups first.</p>
     <?php if (!$batches): ?><p class="muted">No uploads yet.</p><?php endif; ?>
     <div class="table-wrap"><table class="list compact">
-      <thead><tr><th></th><th>Uploaded</th><th>Label</th><th>Came from</th><th>Role</th><th>People</th></tr></thead>
+      <thead><tr><th><span class="visually-hidden">Choose</span></th><th>Uploaded</th><th>Label</th><th>Came from</th><th>Role</th><th>People</th></tr></thead>
       <tbody><?php foreach ($batches as $b): ?>
         <tr><td><input type="checkbox" name="batch[]" value="<?= (int) $b['id'] ?>" id="b<?= (int) $b['id'] ?>"<?= in_array((int) $b['id'], $chosen, true) ? ' checked' : '' ?>></td>
           <td class="nowrap"><label for="b<?= (int) $b['id'] ?>"><?= e(nice_date($b['created_at'])) ?></label></td><td><?= e($b['label'] ?: '–') ?></td>
