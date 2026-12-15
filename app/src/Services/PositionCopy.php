@@ -47,6 +47,35 @@ final class PositionCopy
     }
 
     /**
+     * Once (15 Dec 2026, his rule "all others fall in the lower category"): the freshers' position takes B.E. 0 to 2
+     * years and Diploma 3 to 5 years, so it meets the experienced position (B.E. 2+, Diploma 5+) with no gap. It had
+     * B.E. 0 to 0.5 and Diploma 3 to 7 since 6 Dec. Its candidates are scored again and checked against the open
+     * positions, so those with more experience are put on the experienced one. Returns the position id, or null.
+     */
+    public function hineFreshersWindows(): ?int
+    {
+        $db = $this->app->db;
+        $fresh = $db->one("SELECT r.* FROM roles r JOIN clients c ON c.id = r.client_id
+            WHERE c.name LIKE 'HINE%' AND r.is_pool = 0 AND r.status = 'open' AND r.title LIKE 'Trainee Technicians%Freshers%' ORDER BY r.id LIMIT 1");
+        if (!$fresh) {
+            return null;
+        }
+        $id = (int) $fresh['id'];
+        $db->update('roles', ['exp_by_qual' => json_encode(['degree' => [0, 2], 'diploma' => [3, 5]]), 'exp_min' => 0, 'exp_max' => 5, 'must_any' => 1], $id);
+        Audit::log('role_updated', 'role', $id, ['why' => 'freshers windows 15 Dec 2026', 'was' => ['exp_by_qual' => $fresh['exp_by_qual'], 'exp_min' => $fresh['exp_min'], 'exp_max' => $fresh['exp_max']]]);
+        $imp = new CandidateImporter($this->app);
+        $router = new RoleRouter($this->app);
+        $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
+        foreach ($db->all('SELECT id, candidate_id FROM applications WHERE role_id = ?', [$id]) as $a) {
+            $imp->scoreApplication((int) $a['id']);
+            if ($owner) {
+                $router->route((int) $a['candidate_id'], null, $owner);
+            }
+        }
+        return $id;
+    }
+
+    /**
      * Once (15 Dec 2026): HINE's experienced trainee position, beside the freshers' one. Returns the new id, or null when
      * it already exists or the freshers' position isn't open. The candidates on the freshers' position are then checked
      * against it, so those with the experience are added.

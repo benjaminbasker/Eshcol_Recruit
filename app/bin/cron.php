@@ -300,6 +300,35 @@ $tasks = [
         \Eshcol\Ats\Audit::log('rescored', null, null, ['claude' => $c, 'claude_changed' => $ch, 'why' => 'recency']);
         return "$c Claude assessment(s) worked out again for recency ($ch changed)";
     }],
+    // Once (15 Dec 2026): HINE freshers' position B.E. 0 to 2 years, Diploma 3 to 5 (meets the experienced one, no gap).
+    'hine_freshers_windows_20261215' => [fn () => $app->setting('hine_freshers_windows_20261215') === null, function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('hine_freshers_windows_20261215', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $id = (new \Eshcol\Ats\Services\PositionCopy($app))->hineFreshersWindows();
+        return $id ? "Trainee Technicians (Freshers) #$id: B.E. 0 to 2 years, Diploma 3 to 5 years; its candidates scored and checked again" : 'no open freshers position';
+    }],
+    // Once (15 Dec 2026): salaries saved under 1 LPA were monthly pay typed in lakhs ("0.2" for ₹20,000 a month): times 12,
+    // each change logged with the old figure (Sarpudin S showed 0.2 LPA).
+    'salary_monthly_20261215' => [fn () => $app->setting('salary_monthly_20261215') === null, function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('salary_monthly_20261215', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $imp = new \Eshcol\Ats\Services\CandidateImporter($app);
+        $n = 0;
+        foreach ($app->db->all('SELECT id, ctc_current_lpa, ctc_expected_lpa, ctc_min_lpa FROM candidates
+            WHERE (ctc_current_lpa > 0 AND ctc_current_lpa < 1) OR (ctc_expected_lpa > 0 AND ctc_expected_lpa < 1) OR (ctc_min_lpa > 0 AND ctc_min_lpa < 1)') as $c) {
+            $set = [];
+            foreach (['ctc_current_lpa', 'ctc_expected_lpa', 'ctc_min_lpa'] as $k) {
+                if ($c[$k] !== null && (float) $c[$k] > 0 && (float) $c[$k] < 1) {
+                    $set[$k] = round((float) $c[$k] * 12, 2);
+                }
+            }
+            $app->db->update('candidates', $set, (int) $c['id']);
+            \Eshcol\Ats\Audit::log('salary_monthly_fixed', 'candidate', (int) $c['id'], ['was' => array_intersect_key($c, $set), 'now' => $set]);
+            foreach ($app->db->all('SELECT id FROM applications WHERE candidate_id = ?', [(int) $c['id']]) as $a) {
+                $imp->scoreApplication((int) $a['id']);
+            }
+            $n++;
+        }
+        return "$n candidate(s): salary under 1 LPA read as monthly and put right";
+    }],
     // Once, after update 117 (15 Dec 2026): experience from the work history where every job has dates, then every
     // score worked out again with each position's own measures (qualification windows, any-one must-haves, region-wide location).
     'rescore_20261215' => [fn () => $app->setting('rescored_20261215') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

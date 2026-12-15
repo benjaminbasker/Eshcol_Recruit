@@ -598,6 +598,14 @@ final class Questionnaires
                     continue;
                 }
                 $v = (string) round((float) $v, 2);
+                // Under 1 LPA is almost always a monthly figure typed in lakhs (15 Dec 2026: "0.2" for ₹20,000 a month).
+                if (str_starts_with((string) $qq['key'], 'ctc_') && !$payConfirmed && (float) $v > 0 && (float) $v < 1) {
+                    $errors[$qq['key']] = 'That reads as ' . ScreeningRules::rupees((float) $v * 100000) . ' a year. If you meant '
+                        . ScreeningRules::rupees((float) $v * 100000) . ' a month, enter ' . rtrim(rtrim(number_format((float) $v * 12, 2), '0'), '.') . ' (lakhs per annum).'
+                        . ' If it is right, tick "My salary figures are right" below and send again.';
+                    $errors['_confirm_pay'] = '1';
+                    continue;
+                }
                 if (str_starts_with((string) $qq['key'], 'ctc_')) {
                     if ($qq['key'] === 'ctc_current') {
                         $curLpa = (float) $v;

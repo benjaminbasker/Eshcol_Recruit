@@ -1617,3 +1617,13 @@ body.public { background: var(--bg); }
 .cp .cp-confirm .btn.cp-no { background: #fff !important; border-color: var(--cp-r) !important; color: var(--cp-r) !important; }
 /* Links inside running text are underlined, so they don't depend on colour alone (a11y pass, 15 Dec 2026). */
 .main .page :is(p, li, .empty) a:not(.btn):not([class*="chip"]):not([class*="pill"]), .main .page .cp td a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
+/* Ring colour key under the overview band (15 Dec 2026). */
+.cp-key { margin: -6px 2px 14px; }
+.cp-key .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 6px; vertical-align: middle; }
+/* Candidate brief (15 Dec 2026): the facts in a bordered box, then red flags in a red-bordered box. */
+.cp-brief { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; padding: 12px 14px; border: 1px solid #DCD3EA; border-radius: 10px; background: #FAF8FD; }
+.cp-brief dt { font-weight: 600; color: var(--muted); }
+.cp-brief dd { margin: 0; }
+.cp-flags { margin-top: 12px; padding: 10px 14px; border: 1px solid #E8A0AE; border-left: 4px solid #dc143c; border-radius: 10px; background: #FFF6F7; }
+.cp-flags h3 { margin: 0 0 4px; color: #a50f2d; }
+.cp-flags ul { margin: 0; }

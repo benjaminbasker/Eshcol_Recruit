@@ -65,6 +65,12 @@ $ring = function (string $val, float $pct, string $colour, string $label, string
     return '<div class="cp-metric"><div class="cp-ring" style="--v:' . round($pct) . '%;--c:' . $colour . '"' . ($id !== '' ? ' id="' . e($id) . '"' : '') . '><b>' . e($val) . '</b></div>'
         . '<div><b>' . e($label) . '</b><span>' . $sub . '</span></div></div>';
 };
+// Yearly pay with its monthly figure underneath (15 Dec 2026).
+$perMonth = fn ($v): string => $v !== null && (float) $v > 0 ? '<em>' . e(\Eshcol\Ats\Services\ScreeningRules::rupees(round((float) $v * 100000 / 12 / 100) * 100)) . ' a month</em>' : '';
+// Ring colours by rule (15 Dec 2026): green good, amber watch, red a problem, grey nothing yet. Claude's ring stays grape.
+$traffic = fn (?string $state): string => ['good' => '#006400', 'watch' => '#c2410c', 'bad' => '#dc143c'][$state] ?? '#9b95ad';
+$scoreState = fn ($s): ?string => $s === null ? null : ((int) $s >= 75 ? 'good' : ((int) $s >= 55 ? 'watch' : 'bad'));
+$countState = fn (int $missing): string => $missing <= 0 ? 'good' : ($missing === 1 ? 'watch' : 'bad');
 $report ??= null;
 $realAppsList = array_values(array_filter($apps ?? [], fn ($x) => empty($x['is_pool'])));
 $pools = array_values(array_filter($apps ?? [], fn ($x) => !empty($x['is_pool'])));
@@ -243,11 +249,15 @@ $canMove = $mainApp && empty($mainApp['is_pool']) && ($mainApp['stage_kind'] ?? 
     $catLine = $category ? \Eshcol\Ats\Services\Categoriser::functionName(\Eshcol\Ats\App::get(), $category['function_code'] ?? null) : null; ?>
   <section class="cp-band mint">
     <div class="cp-lead"><small><?= e(implode(' · ', array_filter([$catLine, level_name(exp_now($c))]))) ?></small><h2><?= e($c['current_title'] ?: 'Position not found') ?></h2><?= e(implode(' · ', array_filter([$c['current_company'], \Eshcol\Ats\Services\Commute::place($c['locality'] ?? null, $c['location'])]))) ?></div>
-    <?= $best ? $ring((string) (int) $best['eff_score'], (int) $best['eff_score'], '#0e5f56', 'Best score', e($best['title'])) : $ring('–', 0, '#0e5f56', 'Best score', 'not on a position') ?>
-    <?= $ring((string) count($realAppsList), $realAppsList ? 100 : 0, '#006400', count($realAppsList) === 1 ? 'Position' : 'Positions', $pools ? '+ ' . count($pools) . ' talent ' . (count($pools) === 1 ? 'pool' : 'pools') : 'no talent pool') ?>
-    <?php if ($kmFirst && isset($kmFirst['km'])): ?><?= $ring((string) round((float) $kmFirst['km']), max(5, 100 - (float) $kmFirst['km'] * 1.5), '#c2410c', !empty($kmFirst['road']) ? 'km by road' : 'km, straight line', 'to ' . e($kmFirst['office'])) ?><?php endif; ?>
-    <?= $ring((string) count($flags), 100, $flags ? '#dc143c' : '#006400', 'Red flags', $flags ? 'see Who they are' : 'none found') ?>
+    <?php $regionWide = (bool) $sdb->col("SELECT 1 FROM applications a JOIN roles r ON r.id = a.role_id WHERE a.candidate_id = ? AND r.is_pool = 0 AND r.location_scope = 'tiers' LIMIT 1", [(int) $c['id']]);
+      $kmState = $kmFirst && isset($kmFirst['km']) ? ($regionWide ? ((float) $kmFirst['km'] <= \Eshcol\Ats\Services\Scorer::RELOCATE_KM ? 'good' : 'watch')
+          : ((float) $kmFirst['km'] <= 10 ? 'good' : ((float) $kmFirst['km'] <= 25 ? 'watch' : 'bad'))) : null; ?>
+    <?= $best ? $ring((string) (int) $best['eff_score'], (int) $best['eff_score'], $traffic($scoreState($best['eff_score'])), 'Best score', e($best['title'])) : $ring('–', 0, $traffic(null), 'Best score', 'not on a position') ?>
+    <?= $ring((string) count($realAppsList), $realAppsList ? 100 : 0, $traffic($realAppsList ? 'good' : null), count($realAppsList) === 1 ? 'Position' : 'Positions', $pools ? '+ ' . count($pools) . ' talent ' . (count($pools) === 1 ? 'pool' : 'pools') : 'no talent pool') ?>
+    <?php if ($kmFirst && isset($kmFirst['km'])): ?><?= $ring((string) round((float) $kmFirst['km']), max(5, 100 - (float) $kmFirst['km'] * 1.5), $traffic($kmState), !empty($kmFirst['road']) ? 'km by road' : 'km, straight line', 'to ' . e($kmFirst['office'])) ?><?php endif; ?>
+    <?= $ring((string) count($flags), 100, $traffic($countState(count($flags))), 'Red flags', $flags ? 'see Candidate brief' : 'none found') ?>
   </section>
+  <p class="cp-key small muted">Rings: <i class="dot" style="background:#006400" aria-hidden="true"></i> good · <i class="dot" style="background:#c2410c" aria-hidden="true"></i> check · <i class="dot" style="background:#dc143c" aria-hidden="true"></i> a problem · <i class="dot" style="background:#9b95ad" aria-hidden="true"></i> nothing yet. Score: 75 and over good, 55 to 74 check. Distance: within 10 km good, to 25 km check<?= $regionWide ? ' (plant positions: within 60 km good, further: will they move closer?)' : '' ?>. Red flags: none good, one check, two or more a problem.</p>
 
   <div class="cp-g3">
   <div>
@@ -259,9 +269,9 @@ $canMove = $mainApp && empty($mainApp['is_pool']) && ($mainApp['stage_kind'] ?? 
           <div><small>Experience</small><b><?= e(experience(exp_now($c))) ?></b><em><?= exp_is_estimate($c) ? 'Estimated today, ' . e(experience($c['exp_months'])) . ' on ' . e(nice_date($c['exp_as_of'])) : e(level_name(exp_now($c)) ?? 'Level not known') ?>
             <?php $xc = \Eshcol\Ats\Services\ExperienceCheck::assess($c); if ($xc['check'] || $xc['old']): ?><br><?= e($xc['note']) ?><?php endif; ?></em></div>
           <div><small>Notice</small><b><?= $nd === null ? 'Not known' : ((int) $nd === 0 ? 'Immediate' : (int) $nd . ' days') ?><?= $nd !== null ? $srcLabel('notice_days') : '' ?></b><em><?= !empty($c['serving_notice']) ? 'Serving notice' . (!empty($c['last_working_day']) ? ', last day ' . e(nice_date($c['last_working_day'])) : '') : ($nd === null ? 'Ask on the call' : ((int) $nd === 0 ? 'Can join right away' : 'From the day they resign')) ?></em></div>
-          <div<?= $c['ctc_current_lpa'] === null ? ' class="unk"' : '' ?>><small>Current CTC</small><b><?= e(lpa($c['ctc_current_lpa'])) ?><?= $c['ctc_current_lpa'] !== null ? $srcLabel('ctc_current_lpa') : '' ?></b></div>
-          <div<?= $c['ctc_min_lpa'] === null ? ' class="unk"' : '' ?>><small>Lowest they'd accept</small><b><?= e(lpa($c['ctc_min_lpa'])) ?><?= $c['ctc_min_lpa'] !== null ? $srcLabel('ctc_min_lpa') : '' ?></b></div>
-          <div class="wide<?= $c['ctc_expected_lpa'] === null ? ' unk' : '' ?>"><small>Expected CTC</small><b><?= $c['ctc_expected_lpa'] === null ? 'Not given yet' : e(lpa($c['ctc_expected_lpa'])) . $srcLabel('ctc_expected_lpa') ?></b><?= $c['ctc_expected_lpa'] === null ? '<em>Ask on the call</em>' : '' ?></div>
+          <div<?= $c['ctc_current_lpa'] === null ? ' class="unk"' : '' ?>><small>Current CTC</small><b><?= e(lpa($c['ctc_current_lpa'])) ?><?= $c['ctc_current_lpa'] !== null ? $srcLabel('ctc_current_lpa') : '' ?></b><?= $perMonth($c['ctc_current_lpa']) ?></div>
+          <div<?= $c['ctc_min_lpa'] === null ? ' class="unk"' : '' ?>><small>Lowest they'd accept</small><b><?= e(lpa($c['ctc_min_lpa'])) ?><?= $c['ctc_min_lpa'] !== null ? $srcLabel('ctc_min_lpa') : '' ?></b><?= $perMonth($c['ctc_min_lpa']) ?></div>
+          <div class="wide<?= $c['ctc_expected_lpa'] === null ? ' unk' : '' ?>"><small>Expected CTC</small><b><?= $c['ctc_expected_lpa'] === null ? 'Not given yet' : e(lpa($c['ctc_expected_lpa'])) . $srcLabel('ctc_expected_lpa') ?></b><?= $c['ctc_expected_lpa'] === null ? '<em>Ask on the call</em>' : $perMonth($c['ctc_expected_lpa']) ?></div>
         </div>
         <?php if (!$restricted): ?><p style="margin:12px 0 0"><a class="btn small" href="/candidates/<?= $c['id'] ?>/edit">Edit and confirm</a> <span class="small muted">every detail, these and the contact ones</span></p><?php endif; ?>
       </div>
@@ -329,14 +339,33 @@ $canMove = $mainApp && empty($mainApp['is_pool']) && ($mainApp['stage_kind'] ?? 
   </div>
 
   <div>
-    <?php if ($bf || $flags): ?>
+    <?php // Candidate brief (15 Dec 2026, replaces "Who they are"): the facts in a box, one line each, at normal size.
+      $briefJobs = $bf['jobs'] ?? [];
+      $briefNow = $c['current_title'] ? $c['current_title'] . ($c['current_company'] ? ', ' . $c['current_company'] : '') : ($briefJobs[0] ?? null);
+      $briefBefore = array_slice($briefJobs, 1, 2);
+      $briefPay = $c['ctc_current_lpa'] !== null ? lpa_month($c['ctc_current_lpa']) : null;
+      $briefWant = array_filter([
+          $c['ctc_expected_lpa'] !== null ? lpa_month($c['ctc_expected_lpa']) : null,
+          $c['ctc_min_lpa'] !== null ? 'lowest ' . lpa($c['ctc_min_lpa']) : null,
+          $c['notice_days'] === null ? null : ((int) $c['notice_days'] === 0 ? 'can join right away' : (int) $c['notice_days'] . ' days\' notice'),
+      ]);
+      $briefRows = array_filter([
+          'Now' => $briefNow,
+          'Before' => $briefBefore ? implode('; ', $briefBefore) . (($bf['more_jobs'] ?? 0) > 0 ? ' and ' . (int) $bf['more_jobs'] . ' more' : '') : null,
+          'Experience' => exp_now($c) !== null ? experience(exp_now($c)) : null,
+          'Education' => $c['qualifications'] ?: null,
+          'Lives' => \Eshcol\Ats\Services\Commute::place($c['locality'] ?? null, $c['location']) ?: null,
+          'Pay now' => $briefPay,
+          'Looking for' => $briefWant ? implode(', ', $briefWant) : null,
+      ]); ?>
+    <?php if ($briefRows || $flags || ($ai && !empty($ai['report']['summary']))): ?>
     <section class="card cpc">
-      <h2 class="cph"><?= icon('user') ?>Who they are</h2>
+      <h2 class="cph"><?= icon('user') ?>Candidate brief</h2>
       <div class="cpb">
         <?php if (!($report['readable'] ?? true)): ?><p class="small muted" style="margin:0 0 8px">The CV text could not be read well, so this is thin.</p><?php endif; ?>
-        <?php if ($bf): ?><p class="cp-lede"><?= e($bf['who']) ?></p><?php endif; ?>
-        <?php if ($ai && !empty($ai['report']['summary'])): ?><p style="margin:10px 0 0"><?= e($ai['report']['summary']) ?></p><?php endif; ?>
-        <?php if ($flags): ?><h3>Red flags</h3><ul class="small rep-list"><?php foreach ($flags as $fl): ?><li><?= e($fl['text']) ?></li><?php endforeach; ?></ul><?php endif; ?>
+        <?php if ($briefRows): ?><dl class="cp-brief"><?php foreach ($briefRows as $bk => $bv): ?><dt><?= e($bk) ?></dt><dd><?= e($bv) ?></dd><?php endforeach; ?></dl><?php endif; ?>
+        <?php if ($ai && !empty($ai['report']['summary'])): ?><p style="margin:12px 0 0"><?= e($ai['report']['summary']) ?></p><?php endif; ?>
+        <?php if ($flags): ?><div class="cp-flags"><h3>Red flags</h3><ul class="small rep-list"><?php foreach ($flags as $fl): ?><li><?= e($fl['text']) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
       </div>
     </section>
     <?php endif; ?>

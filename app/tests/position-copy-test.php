@@ -79,3 +79,11 @@ $d = $db->one('SELECT * FROM roles WHERE id = ?', [$draft]);
 $check('the draft is used, not a second position', $id2 === $draft && (int) $db->col("SELECT COUNT(*) FROM roles WHERE client_id = ? AND title LIKE '%(Experienced)%'", [$clientId]) === 1);
 $check('…opened, with B.E. 2+ and Diploma 5+', $d['status'] === 'open' && json_decode((string) $d['exp_by_qual'], true) === ['degree' => [2, 30], 'diploma' => [5, 30]] && (int) $d['must_any'] === 1);
 $check('…its "Who can apply" line rewritten, the rest kept', str_contains((string) $d['jd_text'], 'Diploma with 5 years of experience or more. Branches: Mechanical.'));
+
+echo "\nThe freshers' position meets the experienced one, no gap (15 Dec 2026)\n";
+$db->update('roles', ['exp_by_qual' => json_encode(['degree' => [0, 0.5], 'diploma' => [3, 7]]), 'exp_max' => 7], $fresh);
+$check('the freshers\' position is found and changed', $pc->hineFreshersWindows() === $fresh);
+$fr2 = $db->one('SELECT * FROM roles WHERE id = ?', [$fresh]);
+$check('B.E. 0 to 2 years, Diploma 3 to 5 years', json_decode((string) $fr2['exp_by_qual'], true) === ['degree' => [0, 2], 'diploma' => [3, 5]] && (float) $fr2['exp_max'] === 5.0);
+$mid = ['qualifications' => 'B.E. Mechanical', 'exp_months' => 15, 'exp_as_of' => date('Y-m-d')];
+$check('B.E. with 1 yr 3 mos now fits the freshers\' position (it was outside 0 to 0.5)', $inW($fr2, $mid));

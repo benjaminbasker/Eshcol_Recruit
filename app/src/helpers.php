@@ -492,3 +492,12 @@ function user_theme(?array $user): string
     }
     return isset(themes()[$t]) ? $t : 'eshcol';
 }
+
+/** A yearly figure in lakhs with its monthly equivalent (15 Dec 2026): "2.4 LPA (₹20,000 a month)". */
+function lpa_month(mixed $v): string
+{
+    if ($v === null || $v === '' || (float) $v <= 0) {
+        return lpa($v);
+    }
+    return lpa($v) . ' (' . \Eshcol\Ats\Services\ScreeningRules::rupees(round((float) $v * 100000 / 12 / 100) * 100) . ' a month)';
+}
