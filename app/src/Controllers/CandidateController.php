@@ -802,6 +802,10 @@ final class CandidateController extends Controller
         foreach ($mover->clientRejected($a, $to, $note, (int) $u['id'], $byOwner) as $msg) {
             Http::flash('ok', $msg);
         }
+        // Not suitable, withdrew or no reply: this client's backups close; Not suitable re-maps to other clients (15 Dec 2026).
+        foreach ($mover->closedByYou($a, $to, (int) $u['id']) as $msg) {
+            Http::flash('ok', $msg);
+        }
         (new \Eshcol\Ats\Services\Questionnaires($this->app))->markReviewed((int) $a['id'], (int) $a['candidate_id'], (int) $u['id']);
     }
 

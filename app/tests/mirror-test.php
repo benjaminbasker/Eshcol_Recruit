@@ -73,11 +73,12 @@ $check('…and you are told: "' . ($msgs[0] ?? '') . '"', count($msgs) === 1 && 
 echo "\nUnder review or Shortlisted on one position\n";
 [$a2, $m2, $e2] = $person('Bala');
 $move($a2, $review ?: $short);
-$check('Under review on Associate: Manager becomes Not suitable', $stageOf($m2) === $ns && $reasonOf($m2) === "Taken forward for Associate $tag instead");
+$bk = (int) \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::BACKUP);
+$check('Under review on Associate: Manager becomes a backup (15 Dec 2026)', $stageOf($m2) === $bk && $reasonOf($m2) === "Also fits: taken forward for Associate $tag instead");
 $check('…another client\'s position is left alone', $stageOf($e2) === $applied);
 [$a3, $m3] = $person('Chitra');
 $move($m3, $short);
-$check('Shortlisted on Manager: Associate becomes Not suitable', $stageOf($a3) === $ns && str_contains($reasonOf($a3), "Taken forward for Manager $tag"));
+$check('Shortlisted on Manager: Associate becomes a backup', $stageOf($a3) === $bk && str_contains($reasonOf($a3), "taken forward for Manager $tag"));
 [$a4, $m4] = $person('Deepa');
 $db->run('UPDATE applications SET stage_id = ? WHERE id = ?', [$short, $m4]);
 $move($a4, $short);

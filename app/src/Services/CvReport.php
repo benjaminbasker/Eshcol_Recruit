@@ -462,7 +462,7 @@ final class CvReport
                 'short' => $q[] = 'Some of your jobs were short. What made you move on each time?',
                 'dates' => $q[] = 'Can you walk me through your experience year by year, with dates?',
                 'old_cv' => $q[] = 'Your CV\'s latest entry is ' . ($f['since'] ?? 'some time ago') . '. What have you been doing since then?',
-                'ctc' => $q[] = 'Your expected salary is above our budget. Is there any flexibility?',
+                'ctc' => $q[] = 'The lowest salary you would accept is above our budget. Is there any flexibility?',
                 'notice' => $q[] = 'Can your notice period be shortened or bought out?',
                 'commute' => $q[] = 'The office is at ' . ($best['office'] ?? 'the client\'s location') . '. How would you travel there each day, and how long would it take?',
                 'locality' => $q[] = 'Which area do you live in? The office is at ' . ($best['office'] ?? 'the client\'s location') . '.',
@@ -472,8 +472,14 @@ final class CvReport
         if ($c['notice_days'] === null) {
             $q[] = 'What is your notice period?';
         }
-        if ($c['ctc_current_lpa'] === null || $c['ctc_expected_lpa'] === null) {
-            $q[] = 'What are your current and expected CTC?';
+        // Only what they haven't told us, and only the lowest they'd accept (Benjamin, 9 Dec 2026; 15 Dec 2026).
+        $lowKnown = $c['ctc_min_lpa'] !== null || $c['ctc_expected_lpa'] !== null;
+        if ($c['ctc_current_lpa'] === null && !$lowKnown) {
+            $q[] = 'What is your current salary (CTC), and the lowest you would accept?';
+        } elseif ($c['ctc_current_lpa'] === null) {
+            $q[] = 'What is your current salary (CTC)?';
+        } elseif (!$lowKnown) {
+            $q[] = 'What is the lowest salary (CTC) you would accept?';
         }
         return array_values(array_unique($q));
     }

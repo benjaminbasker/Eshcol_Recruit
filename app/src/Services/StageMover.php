@@ -55,21 +55,24 @@ final class StageMover
         if (!$future && !$forward) {
             return [];
         }
-        $target = $future ? $to : (int) (Stages::id($this->app, Stages::NOT_SUITABLE) ?? 0);
+        // Taken forward on one: the others at this client wait as backups (15 Dec 2026), no longer Not suitable.
+        $target = $future ? $to : (int) (Stages::id($this->app, Stages::BACKUP) ?? Stages::id($this->app, Stages::NOT_SUITABLE) ?? 0);
         if (!$target) {
             return [];
         }
+        $isBackup = Stages::is($this->app, $target, Stages::BACKUP);
         $why = $future ? ('Same as for ' . $role['title'] . ($note !== null && trim($note) !== '' ? ': ' . trim($note) : ''))
-            : 'Taken forward for ' . $role['title'] . ' instead';
+            : ($isBackup ? 'Also fits: taken forward for ' . $role['title'] . ' instead' : 'Taken forward for ' . $role['title'] . ' instead');
         $msgs = [];
         foreach ($db->all("SELECT a.*, r.title FROM applications a JOIN roles r ON r.id = a.role_id JOIN stages s ON s.id = a.stage_id
-                WHERE a.candidate_id = ? AND a.id <> ? AND r.client_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold') AND s.kind = 'active'",
-                [$a['candidate_id'], $a['id'], $role['client_id']]) as $other) {
-            if (Shortlists::isShortlisted($this->app, (int) $other['stage_id'])) {
+                WHERE a.candidate_id = ? AND a.id <> ? AND r.client_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold')
+                  AND (s.kind = 'active' OR (? = 1 AND s.code = ?))",
+                [$a['candidate_id'], $a['id'], $role['client_id'], $future ? 1 : 0, Stages::BACKUP]) as $other) {
+            if (Shortlists::isShortlisted($this->app, (int) $other['stage_id']) || (int) $other['stage_id'] === $target) {
                 continue; // already taken forward there: you decide that one yourself
             }
             $this->move($other, $target, mb_substr($why, 0, 255), $userId, $byOwner);
-            $msgs[] = 'Also on ' . $other['title'] . ': ' . ($future ? 'Future requirement' : 'Not suitable') . ' (' . ($future ? 'same as here' : 'taken forward for ' . $role['title'] . ' instead') . ').';
+            $msgs[] = 'Also on ' . $other['title'] . ': ' . ($future ? 'Future requirement (same as here)' : ($isBackup ? 'a backup' : 'Not suitable') . ' (taken forward for ' . $role['title'] . ' instead)') . '.';
         }
         if ($msgs) {
             Audit::log('stage_mirrored', 'candidate', (int) $a['candidate_id'], ['from_role' => (int) $role['id'], 'to' => $target, 'n' => count($msgs)]);
@@ -133,14 +136,41 @@ final class StageMover
         $msgs = ['Recorded: ' . $role['client'] . ' turned them down. Their CV won\'t be sent to ' . $role['client'] . ' again.'];
         $why = mb_substr('Rejected by ' . $role['client'] . ' for ' . $role['title'], 0, 255);
         foreach ($db->all("SELECT a.*, r.title FROM applications a JOIN roles r ON r.id = a.role_id JOIN stages s ON s.id = a.stage_id
-                WHERE a.candidate_id = ? AND a.id <> ? AND r.client_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold') AND s.kind = 'active'",
-                [$a['candidate_id'], $a['id'], $role['client_id']]) as $other) {
+                WHERE a.candidate_id = ? AND a.id <> ? AND r.client_id = ? AND r.is_pool = 0 AND r.status IN ('open','on_hold') AND (s.kind = 'active' OR s.code = ?)",
+                [$a['candidate_id'], $a['id'], $role['client_id'], Stages::BACKUP]) as $other) {
             if (Shortlists::isShortlisted($this->app, (int) $other['stage_id'])) {
                 $msgs[] = 'Also on ' . $other['title'] . ': already Shortlisted or further - decide that one yourself.';
                 continue;
             }
             $this->move($other, $to, $why, $userId, $byOwner);
             $msgs[] = 'Also closed on ' . $other['title'] . ': rejected by the same client.';
+        }
+        // Straight on to other clients' open positions they fit (15 Dec 2026).
+        if ($put = (new FutureMoves($this->app))->elsewhere((int) $a['candidate_id'], (int) $a['role_id'], 'turned down by ' . $role['client'], $userId, (int) $role['client_id'])) {
+            (new BestFit($this->app))->settle((int) $a['candidate_id'], $userId);
+            $msgs[] = 'Put on ' . implode(', ', $put) . ' with other clients.';
+        }
+        return $msgs;
+    }
+
+    /**
+     * Your own Not suitable (Benjamin, 15 Dec 2026): about that job, not the person. The backups at this client close
+     * (never the same client), and they go straight on to other clients' open positions they fit. A withdrawal or no
+     * reply closes this client's backups too. Returns the messages to show.
+     */
+    public function closedByYou(array $a, int $to, int $userId): array
+    {
+        $codes = [Stages::NOT_SUITABLE, Stages::WITHDREW, Stages::NO_RESPONSE];
+        if (!array_filter($codes, fn ($c) => Stages::is($this->app, $to, $c))) {
+            return [];
+        }
+        $msgs = (new BestFit($this->app))->settle((int) $a['candidate_id'], $userId);
+        if (Stages::is($this->app, $to, Stages::NOT_SUITABLE)) {
+            $role = $this->app->db->one('SELECT id, title, client_id FROM roles WHERE id = ?', [$a['role_id']]);
+            if ($role && ($put = (new FutureMoves($this->app))->elsewhere((int) $a['candidate_id'], (int) $role['id'], 'Not suitable for ' . $role['title'], $userId, (int) $role['client_id']))) {
+                (new BestFit($this->app))->settle((int) $a['candidate_id'], $userId);
+                $msgs[] = 'Put on ' . implode(', ', $put) . ' with other clients.';
+            }
         }
         return $msgs;
     }

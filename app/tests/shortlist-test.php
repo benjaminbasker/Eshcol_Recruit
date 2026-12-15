@@ -76,14 +76,14 @@ $svc = new Shortlists($app);
 echo "Profiles\n";
 $rm = $svc->autoRemarks([$aa, $ba]);
 $check('audit P1: the remarks for many at once are the same as one by one ("' . ($rm[$aa] ?? '') . '")',
-    ($rm[$aa] ?? null) === 'Will consider ' . inr(5) . '. Fine with the location' && $rm[$ba] === '' && $svc->autoRemark($aa) === $rm[$aa]);
+    ($rm[$aa] ?? null) === 'Fine with the location' && $rm[$ba] === '' && $svc->autoRemark($aa) === $rm[$aa]);
 $sum = $svc->autoSummary($aa);
 $check('the draft line mentions experience, current job and matched skills: "' . $sum . '"', str_contains($sum, 'experience') && str_contains($sum, 'Accounts Executive') && str_contains($sum, 'Tally'));
 $p = $svc->profile($aa, true);
 $json = json_encode($p);
 // Benjamin, 14 Nov 2026: clients always get the contact details.
 $check('the client sees their email and phone', str_contains($json, '@candidates.test') && !empty($p['phone']));
-$check('salary shown when you choose (current, expected and lowest)', ($p['ctc_current'] ?? '') === '4.2 LPA' && ($p['ctc_expected'] ?? '') === '5.5 LPA' && ($p['ctc_min'] ?? '') === '5 LPA');
+$check('salary shown when you choose: Expected CTC is the lowest they would accept (15 Dec 2026)', ($p['ctc_current'] ?? '') === '4.2 LPA' && ($p['ctc_expected'] ?? '') === '5 LPA');
 $check('…and hidden when you don\'t', !isset($svc->profile($aa, false)['ctc_expected']) && !isset($svc->profile($aa, false)['ctc_min']));
 $check('their own screening answers are included (not salary or "keep my details")', in_array('Have you filed GST returns yourself?', array_column($p['answers'] ?? [], 'q'), true) && !str_contains($json, 'Keep my'));
 $check('requirements they meet are listed', in_array('Tally', $p['matched'] ?? [], true) && in_array('GST', $p['matched'] ?? [], true));

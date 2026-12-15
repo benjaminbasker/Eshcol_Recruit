@@ -69,6 +69,7 @@ final class AutoChanges
             'cv_correction' => $this->undoColumns('candidates', (int) ($u['candidate_id'] ?? 0), $u),
             'rule_change' => $this->undoColumns('roles', (int) ($u['role_id'] ?? 0), $u),
             'facts' => $this->undoFacts($u),
+            'best_fit' => $this->undoStage($u, $userId),
             default => 'Nothing to undo.',
         };
         $db->run('UPDATE auto_changes SET undone_at = NOW(), undone_by = ? WHERE id = ?', [$userId, $id]);
@@ -93,6 +94,17 @@ final class AutoChanges
     }
 
     /** Facts filled from a job description: taken out again, and the ones they replaced put back. */
+    /** A best-fit move (15 Dec 2026): the application goes back to the stage it was at. */
+    private function undoStage(array $u, int $userId): string
+    {
+        $a = $this->app->db->one('SELECT * FROM applications WHERE id = ?', [(int) ($u['application_id'] ?? 0)]);
+        if (!$a || empty($u['stage_id'])) {
+            return 'Not undone: the record is no longer there.';
+        }
+        (new StageMover($this->app))->move($a, (int) $u['stage_id'], 'Undone from Reports › Changed by Recruit', $userId, true);
+        return 'Put back where it was.';
+    }
+
     private function undoFacts(array $u): string
     {
         $db = $this->app->db;

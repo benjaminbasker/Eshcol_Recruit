@@ -2,7 +2,7 @@
 <section class="pub-card">
   <p class="eyebrow">Share your updated CV</p>
   <h1><?= $first !== '' ? 'Thank you, ' . e($first) . '.' : 'Thank you.' ?></h1>
-  <p>Upload your updated CV, then fill in a few details on the next page: your current and expected CTC, how soon you could join, and the city and locality you live in. About 3 minutes in all.</p>
+  <p>Upload your updated CV, then fill in a few details on the next page: your current CTC and the lowest you would accept, how soon you could join, and the city and locality you live in. About 3 minutes in all.</p>
   <?php if ($error): ?><div class="flash error" role="alert"><?= e($error) ?></div><?php endif; ?>
   <form method="post" action="/u/<?= e($token) ?>" enctype="multipart/form-data"><?= csrf() ?>
     <fieldset class="pub-q">

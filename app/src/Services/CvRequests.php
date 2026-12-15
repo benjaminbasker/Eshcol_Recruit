@@ -344,7 +344,7 @@ final class CvRequests
                     ($step === 'first' ? '' : 'We wrote a few days ago and haven\'t heard back yet. ') . 'If you are open to a change, please ' . $b('share your updated CV') . ' and a few details that CVs rarely include. Press the button below: it opens a short page where you upload your CV and fill in:',
                     ($step === 'first' ? '' : "We wrote a few days ago and haven't heard back yet. ") . 'If you are open to a change, please share your updated CV and a few details that CVs rarely include. Press the link below: it opens a short page where you upload your CV and fill in:',
                 ]],
-                'list' => ['Your current CTC and expected CTC, in lakhs per annum', 'How soon you could join', 'The city and locality you live in'],
+                'list' => ['Your current CTC and the lowest CTC you would accept, in lakhs per annum', 'How soon you could join', 'The city and locality you live in'],
                 'buttons' => [['Share my updated CV', $link], ['Not now: keep me for the future', "$link/keep", false]],
                 'small' => 'Works on your phone, with nothing to sign up for. The link is personal to you. You can also simply reply to this email with your CV attached.',
             ],

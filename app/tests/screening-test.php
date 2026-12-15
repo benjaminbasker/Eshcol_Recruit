@@ -205,8 +205,8 @@ $check('the BBA is red, Pune is green, 2.5 years against 2 to 3 is green', ($byK
 $check('kind of work not read yet: grey', ($byKey['work']['state'] ?? '') === 'unknown');
 $check('one point missed', ($ck['misses'] ?? null) === 1);
 $S = \Eshcol\Ats\Services\ScreeningChecklist::class;
-$check('salary: 4 LPA against 4.5 green; 4.8 amber (within 10%); 6 red; would take 4.2 amber', $S::salaryLine(['ctc_expected_lpa' => 4], 4.5)['state'] === 'ok' && $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.5)['state'] === 'check'
-    && $S::salaryLine(['ctc_expected_lpa' => 6], 4.5)['state'] === 'miss' && $S::salaryLine(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.2], 4.5)['state'] === 'check');
+$check('salary: 4 LPA against 4.5 green; 4.8 amber (within 10%); 6 red; would take 4.2 green (the lowest decides, 15 Dec 2026)', $S::salaryLine(['ctc_expected_lpa' => 4], 4.5)['state'] === 'ok' && $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.5)['state'] === 'check'
+    && $S::salaryLine(['ctc_expected_lpa' => 6], 4.5)['state'] === 'miss' && $S::salaryLine(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.2], 4.5)['state'] === 'ok');
 $check('notice: 30 against 30 green; 45 amber; 90 red; not known grey', $S::noticeLine(['notice_days' => 30], 30)['state'] === 'ok' && $S::noticeLine(['notice_days' => 45], 30)['state'] === 'check'
     && $S::noticeLine(['notice_days' => 90], 30)['state'] === 'miss' && $S::noticeLine([], 30)['state'] === 'unknown');
 $check('experience: 1 year against 2 to 3 is in the allowance (amber); 12 years is amber, never red (salary has its own line, 7 Dec 2026)', $S::experienceLine(['exp_months' => 12, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3])['state'] === 'check'

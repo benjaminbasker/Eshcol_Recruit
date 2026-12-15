@@ -170,19 +170,19 @@ final class ScreeningChecklist
     /** Pure: tested directly. */
     public static function salaryLine(array $cand, float $budget): array
     {
-        // Their expected salary, else the lowest they would accept (9 Dec 2026: the form asks only the lowest now, so
-        // a lowest-only answer is known, not "Not known").
-        $exp = $cand['ctc_expected_lpa'] ?? null;
+        // The lowest they would accept, else an expected figure from before 9 Dec 2026 (Benjamin: the lowest is the
+        // only salary we ask; 15 Dec 2026: it decides everywhere).
+        $exp = $cand['ctc_min_lpa'] ?? null;
         if ($exp === null || $exp === '' || (float) $exp <= 0) {
-            $exp = $cand['ctc_min_lpa'] ?? null;
+            $exp = $cand['ctc_expected_lpa'] ?? null;
         }
         if ($exp === null || $exp === '' || (float) $exp <= 0) {
-            return self::line('salary', 'Expected salary', self::UNKNOWN, 'Not known; the budget is up to ' . lpa($budget) . '.');
+            return self::line('salary', 'Lowest salary', self::UNKNOWN, 'Not known; the budget is up to ' . lpa($budget) . '.');
         }
         // 100 LPA or more is a typing slip ("400" for 4 LPA, 5 Dec 2026): to check, never a reason to turn someone down.
         foreach ([$exp, $cand['ctc_min_lpa'] ?? null] as $v) {
             if ($v !== null && $v !== '' && (float) $v > Questionnaires::SALARY_MAX_LPA) {
-                return self::line('salary', 'Expected salary', self::CHECK, lpa((float) $v) . ' looks like a typing slip (lakhs per annum); ask them. The budget is up to ' . lpa($budget) . '.');
+                return self::line('salary', 'Lowest salary', self::CHECK, lpa((float) $v) . ' looks like a typing slip (lakhs per annum); ask them. The budget is up to ' . lpa($budget) . '.');
             }
         }
         $e = (float) $exp;
@@ -191,13 +191,13 @@ final class ScreeningChecklist
         $cur = isset($cand['ctc_current_lpa']) && $cand['ctc_current_lpa'] !== '' && $cand['ctc_current_lpa'] !== null ? (float) $cand['ctc_current_lpa'] : null;
         foreach ([$e, $min !== null && $min !== '' ? (float) $min : null] as $v) {
             if ($v !== null && ScreeningRules::looksMonthly($v, $budget, $cur)) {
-                return self::line('salary', 'Expected salary', self::CHECK, self::monthlyText($v) . ' The budget is up to ' . lpa($budget) . '.');
+                return self::line('salary', 'Lowest salary', self::CHECK, self::monthlyText($v) . ' The budget is up to ' . lpa($budget) . '.');
             }
         }
         // The lowest they would take counts, with 20% leeway over the budget (Benjamin, 4 Dec 2026): above the budget is to check, not a miss.
         $pay = $min !== null && $min !== '' && (float) $min > 0 ? (float) $min : $e;
         $state = $e <= $budget ? self::OK : (ScreeningRules::withinLeeway($pay, $budget) ? self::CHECK : self::MISS);
-        return self::line('salary', 'Expected salary', $state, lpa($e) . ($state === self::CHECK && $min !== null && $min !== '' && (float) $min <= $budget ? ' (would take ' . lpa($min) . ')' : '') . '; the budget is up to ' . lpa($budget) . '.');
+        return self::line('salary', 'Lowest salary', $state, lpa($e) . ($state === self::CHECK && $min !== null && $min !== '' && (float) $min <= $budget ? ' (would take ' . lpa($min) . ')' : '') . '; the budget is up to ' . lpa($budget) . '.');
     }
 
     /** "18 L a year looks like a monthly figure (did they mean ₹18,000 a month?); ask them." Pure. */

@@ -26,7 +26,6 @@ $facts = [
     'Location' => [e($c['location'] ?: '–'), 'location'],
     'Locality' => [e($c['locality'] ?? '' ?: '–') . (!empty($c['pin_code']) ? ' <span class="muted">· PIN ' . e($c['pin_code']) . '</span>' : ''), 'locality'],
     'Current CTC' => [e(lpa($c['ctc_current_lpa'])), 'ctc_current_lpa'],
-    'Expected CTC' => [e(lpa($c['ctc_expected_lpa'])), 'ctc_expected_lpa'],
     'Lowest they\'d accept' => [e(lpa($c['ctc_min_lpa'])), 'ctc_min_lpa'],
     'Notice' => [($c['notice_days'] === null ? '–' : ((int) $c['notice_days'] === 0 ? 'Immediate' : (int) $c['notice_days'] . ' days'))
         . (!empty($c['serving_notice']) ? ' <span class="chip yes" title="The CV says they are serving notice">serving notice' . (!empty($c['last_working_day']) ? ', last day ' . e(nice_date($c['last_working_day'])) : '') . '</span>' : ''), 'notice_days'],
@@ -270,8 +269,8 @@ $canMove = $mainApp && empty($mainApp['is_pool']) && ($mainApp['stage_kind'] ?? 
             <?php $xc = \Eshcol\Ats\Services\ExperienceCheck::assess($c); if ($xc['check'] || $xc['old']): ?><br><?= e($xc['note']) ?><?php endif; ?></em></div>
           <div><small>Notice</small><b><?= $nd === null ? 'Not known' : ((int) $nd === 0 ? 'Immediate' : (int) $nd . ' days') ?><?= $nd !== null ? $srcLabel('notice_days') : '' ?></b><em><?= !empty($c['serving_notice']) ? 'Serving notice' . (!empty($c['last_working_day']) ? ', last day ' . e(nice_date($c['last_working_day'])) : '') : ($nd === null ? 'Ask on the call' : ((int) $nd === 0 ? 'Can join right away' : 'From the day they resign')) ?></em></div>
           <div<?= $c['ctc_current_lpa'] === null ? ' class="unk"' : '' ?>><small>Current CTC</small><b><?= e(lpa($c['ctc_current_lpa'])) ?><?= $c['ctc_current_lpa'] !== null ? $srcLabel('ctc_current_lpa') : '' ?></b><?= $perMonth($c['ctc_current_lpa']) ?></div>
-          <div<?= $c['ctc_min_lpa'] === null ? ' class="unk"' : '' ?>><small>Lowest they'd accept</small><b><?= e(lpa($c['ctc_min_lpa'])) ?><?= $c['ctc_min_lpa'] !== null ? $srcLabel('ctc_min_lpa') : '' ?></b><?= $perMonth($c['ctc_min_lpa']) ?></div>
-          <div class="wide<?= $c['ctc_expected_lpa'] === null ? ' unk' : '' ?>"><small>Expected CTC</small><b><?= $c['ctc_expected_lpa'] === null ? 'Not given yet' : e(lpa($c['ctc_expected_lpa'])) . $srcLabel('ctc_expected_lpa') ?></b><?= $c['ctc_expected_lpa'] === null ? '<em>Ask on the call</em>' : $perMonth($c['ctc_expected_lpa']) ?></div>
+          <?php $lowFig = $c['ctc_min_lpa'] ?? $c['ctc_expected_lpa']; // the lowest they would accept; an expected figure only from before 9 Dec 2026 ?>
+          <div<?= $lowFig === null ? ' class="unk"' : '' ?>><small>Lowest they'd accept</small><b><?= $lowFig === null ? 'Not given yet' : e(lpa($lowFig)) . $srcLabel($c['ctc_min_lpa'] !== null ? 'ctc_min_lpa' : 'ctc_expected_lpa') ?></b><?= $lowFig === null ? '<em>Ask on the call</em>' : ($c['ctc_min_lpa'] === null ? '<em>said as expected pay</em>' : '') . $perMonth($lowFig) ?></div>
         </div>
         <?php if (!$restricted): ?><p style="margin:12px 0 0"><a class="btn small" href="/candidates/<?= $c['id'] ?>/edit">Edit and confirm</a> <span class="small muted">every detail, these and the contact ones</span></p><?php endif; ?>
       </div>
@@ -345,8 +344,7 @@ $canMove = $mainApp && empty($mainApp['is_pool']) && ($mainApp['stage_kind'] ?? 
       $briefBefore = array_slice($briefJobs, 1, 2);
       $briefPay = $c['ctc_current_lpa'] !== null ? lpa_month($c['ctc_current_lpa']) : null;
       $briefWant = array_filter([
-          $c['ctc_expected_lpa'] !== null ? lpa_month($c['ctc_expected_lpa']) : null,
-          $c['ctc_min_lpa'] !== null ? 'lowest ' . lpa($c['ctc_min_lpa']) : null,
+          ($c['ctc_min_lpa'] ?? $c['ctc_expected_lpa']) !== null ? 'at least ' . lpa_month($c['ctc_min_lpa'] ?? $c['ctc_expected_lpa']) : null, // the lowest they would accept (15 Dec 2026)
           $c['notice_days'] === null ? null : ((int) $c['notice_days'] === 0 ? 'can join right away' : (int) $c['notice_days'] . ' days\' notice'),
       ]);
       $briefRows = array_filter([

@@ -22,7 +22,7 @@
     <div class="field"><label for="exp_years">Experience today <span class="hint">years</span></label><input type="number" step="0.1" min="0" id="exp_years" name="exp_years" value="<?= exp_now($c) !== null ? e(round(exp_now($c) / 12, 1)) : '' ?>">
       <?php if (exp_is_estimate($c)): ?><p class="hint">Estimated: <?= e(experience($c['exp_months'])) ?> on <?= e(nice_date($c['exp_as_of'])) ?>, plus the time since.</p><?php endif; ?></div>
     <div class="field"><label for="ctc_current_lpa">Current CTC <span class="hint">LPA</span></label><input type="text" inputmode="decimal" id="ctc_current_lpa" name="ctc_current_lpa" value="<?= e($c['ctc_current_lpa']) ?>"><?= $err('ctc_current_lpa') ?></div>
-    <div class="field"><label for="ctc_expected_lpa">Expected CTC <span class="hint">LPA</span></label><input type="text" inputmode="decimal" id="ctc_expected_lpa" name="ctc_expected_lpa" value="<?= e($c['ctc_expected_lpa']) ?>"><?= $err('ctc_expected_lpa') ?></div>
+    <div class="field"><label for="ctc_expected_lpa">Expected CTC <span class="hint">LPA, older answers only: we now ask the lowest they would accept</span></label><input type="text" inputmode="decimal" id="ctc_expected_lpa" name="ctc_expected_lpa" value="<?= e($c['ctc_expected_lpa']) ?>"><?= $err('ctc_expected_lpa') ?></div>
     <div class="field"><label for="ctc_min_lpa">Lowest they'd accept <span class="hint">LPA</span></label><input type="text" inputmode="decimal" id="ctc_min_lpa" name="ctc_min_lpa" value="<?= e($c['ctc_min_lpa']) ?>"><?= $err('ctc_min_lpa') ?></div>
     <div class="field"><label for="notice_days">Notice <span class="hint">days, 0 = immediate</span></label><input type="number" min="0" id="notice_days" name="notice_days" value="<?= e($c['notice_days']) ?>"></div>
   </div>

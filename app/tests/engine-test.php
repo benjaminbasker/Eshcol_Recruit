@@ -137,7 +137,7 @@ check('evidence snippet marks the matched word', str_contains($s['breakdown']['p
 $weak = $scorer->score($role, $crit, ['exp_months' => 24, 'location' => 'Pune', 'notice_days' => 90, 'ctc_expected_lpa' => 9.0], "Sales executive in Pune. Excel.");
 check('weak candidate scores low', $weak['score'] < 40, true);
 $unknown = $scorer->score($role, $crit, [], $cv1);
-check('unknown details are listed, not punished to zero', $unknown['breakdown']['unknown'], ['experience', 'location', 'notice period', 'expected CTC']);
+check('unknown details are listed, not punished to zero', $unknown['breakdown']['unknown'], ['experience', 'location', 'notice period', 'lowest salary they would accept']);
 // 13 Dec 2026: a position at "T. Nagar, Chennai" gave everyone in Chennai 0 of 10 for location.
 $tn = $scorer->score(['location' => 'T. Nagar, Chennai'] + $role, $crit, $cand, $cv1);
 check('a position placed as "T. Nagar, Chennai": Chennai gets full location points', $tn['breakdown']['parts']['location']['points'] ?? null, 10.0);

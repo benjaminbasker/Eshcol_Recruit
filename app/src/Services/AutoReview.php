@@ -163,7 +163,7 @@ final class AutoReview
             JOIN stages s ON s.id = a.stage_id AND s.kind IN ('fail', 'hold')
             JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id
             WHERE h.note LIKE ? AND h.note LIKE ?
-            ORDER BY h.id DESC LIMIT " . (int) $limit, [self::TAG . ':%', '%Expected salary:%']);
+            ORDER BY h.id DESC LIMIT " . (int) $limit, [self::TAG . ':%', '%salary:%'] /* "Expected salary:" before 15 Dec 2026, "Lowest salary:" since */);
         foreach ($rows as &$x) {
             $num = fn ($v) => $v === null || $v === '' ? null : (float) $v;
             $budget = $num($x['ctc_max_lpa']);

@@ -42,6 +42,13 @@ final class FutureMoves
         $moved = $this->elsewhere((int) $a['candidate_id'], (int) $a['role_id'], $reason, $userId);
         $note = mb_substr($reason . ($moved ? '. Put on ' . implode(', ', $moved) . ' instead' : ''), 0, 255);
         (new StageMover($this->app))->move($a, $to, $note, $userId, $byOwner);
+        // The next backup at this client steps up (15 Dec 2026), and the new positions are sorted by best fit.
+        $clientId = (int) $this->app->db->col('SELECT client_id FROM roles WHERE id = ?', [(int) $a['role_id']]);
+        $bf = new BestFit($this->app);
+        if ($up = $bf->promoteNext((int) $a['candidate_id'], $clientId, $userId, $reason)) {
+            $moved[] = $up;
+        }
+        $bf->settle((int) $a['candidate_id'], $userId);
         // Plan 2.1 (11 Dec 2026): not put anywhere else, so a kind close-out email goes in 3 days unless he brings them back.
         if (!$moved && $closeOut && !empty($a['id']) && Stages::id($this->app, Stages::FUTURE) === $to) {
             (new CloseOuts($this->app))->plan($a);
@@ -56,7 +63,7 @@ final class FutureMoves
      * that client. Returns the titles.
      * @return list<string>
      */
-    public function elsewhere(int $candidateId, int $fromRoleId, string $reason, int $userId): array
+    public function elsewhere(int $candidateId, int $fromRoleId, string $reason, int $userId, ?int $notClientId = null): array
     {
         $db = $this->app->db;
         $cand = $db->one('SELECT * FROM candidates WHERE id = ?', [$candidateId]);
@@ -72,7 +79,8 @@ final class FutureMoves
         $out = [];
         foreach ((new FunctionRouting($this->app))->plan($cand, $cat) as $p) {
             $r = $p['role'];
-            if ($p['on_role'] || $p['result'] !== 'pipeline' || (int) $r['id'] === $fromRoleId || !self::affordable($cand, $r)) {
+            if ($p['on_role'] || $p['result'] !== 'pipeline' || (int) $r['id'] === $fromRoleId || !self::affordable($cand, $r)
+                || ($notClientId !== null && (int) $r['client_id'] === $notClientId)) {
                 continue;
             }
             if ($importer->attach($candidateId, (int) $r['id'], $userId, 'routed')) {
@@ -118,7 +126,7 @@ final class FutureMoves
         $offer = $db->one('SELECT id, sort FROM stages WHERE id = ?', [(int) (Stages::id($this->app, Stages::OFFER) ?? 0)]);
         $n = 0;
         foreach ($db->all("SELECT a.* FROM applications a JOIN stages s ON s.id = a.stage_id JOIN roles r ON r.id = a.role_id
-                WHERE a.role_id = ? AND r.is_pool = 0 AND s.kind = 'active'" . ($offer ? ' AND s.sort < ' . (int) $offer['sort'] : '') . ' ORDER BY a.id', [$roleId]) as $a) {
+                WHERE a.role_id = ? AND r.is_pool = 0 AND ((s.kind = 'active'" . ($offer ? ' AND s.sort < ' . (int) $offer['sort'] : '') . ") OR s.code = '" . Stages::BACKUP . "') ORDER BY a.id", [$roleId]) as $a) {
             $this->takeOff($a, self::FILLED_NOTE . ' on ' . date('j M Y'), $userId, true, false); // no close-out (9 Dec: no message)
             $n++;
         }

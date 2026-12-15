@@ -169,7 +169,8 @@ final class Shortlists
             'qualifications' => $a['qualifications'],
             'notice' => $notice,
             'ctc_current' => $showSalary && $a['ctc_current_lpa'] !== null ? lpa($a['ctc_current_lpa']) : null,
-            'ctc_expected' => $showSalary && $a['ctc_expected_lpa'] !== null ? lpa($a['ctc_expected_lpa']) : null,
+            // Expected CTC for the client = the lowest they would accept, else an older expected figure (Benjamin, 15 Dec 2026).
+            'ctc_expected' => $showSalary && ($a['ctc_min_lpa'] ?? $a['ctc_expected_lpa']) !== null ? lpa($a['ctc_min_lpa'] ?? $a['ctc_expected_lpa']) : null,
             'ctc_min' => $showSalary && $a['ctc_min_lpa'] !== null ? lpa($a['ctc_min_lpa']) : null,
             'matched' => $matched,
             'skills' => array_values(array_diff($skills, $matched)),
@@ -177,7 +178,7 @@ final class Shortlists
             'career' => $career,
             // Plain figures for the email table (only when salary is shown).
             'inr_current' => $showSalary && $a['ctc_current_lpa'] !== null ? inr($a['ctc_current_lpa']) : null,
-            'inr_expected' => $showSalary && $a['ctc_expected_lpa'] !== null ? inr($a['ctc_expected_lpa']) : null,
+            'inr_expected' => $showSalary && ($a['ctc_min_lpa'] ?? $a['ctc_expected_lpa']) !== null ? inr($a['ctc_min_lpa'] ?? $a['ctc_expected_lpa']) : null,
             'inr_min' => $showSalary && $a['ctc_min_lpa'] !== null ? inr($a['ctc_min_lpa']) : null,
             'notice_short' => $a['notice_days'] === null ? null : ((int) $a['notice_days'] === 0 ? 'Immediate' : ((int) $a['notice_days'] >= 120 ? '12+ weeks' : (int) $a['notice_days'] . ' days')),
         ], fn ($v) => $v !== null && $v !== '' && $v !== []);
@@ -203,11 +204,7 @@ final class Shortlists
         $db = $this->app->db;
         $in = implode(',', $ids);
         $bits = array_fill_keys($ids, []);
-        foreach ($db->all("SELECT a.id, c.ctc_min_lpa, c.ctc_expected_lpa FROM applications a JOIN candidates c ON c.id = a.candidate_id WHERE a.id IN ($in)") as $c) {
-            if ($c['ctc_min_lpa'] !== null && (float) $c['ctc_min_lpa'] < (float) ($c['ctc_expected_lpa'] ?? 0)) {
-                $bits[(int) $c['id']][] = 'Will consider ' . inr($c['ctc_min_lpa']);
-            }
-        }
+        // "Will consider" is gone (15 Dec 2026): the Expected CTC column shows the lowest they would accept.
         // The relocation answer on each application's latest answered details request.
         foreach ($db->all("SELECT q.application_id, qa.answer FROM questionnaires q
                 JOIN questionnaire_answers qa ON qa.questionnaire_id = q.id AND qa.qkey = 'relocate'
@@ -533,7 +530,7 @@ final class Shortlists
             'Availability' => isset($p['notice']) ? ($p['notice'] === 'Immediately' ? 'Can join immediately' : 'Notice period: ' . $p['notice']) : null,
             'Current CTC' => isset($p['inr_current']) ? '₹' . $p['inr_current'] . ' a year' : null,
             'Expected CTC' => isset($p['inr_expected']) ? '₹' . $p['inr_expected'] . ' a year' : null,
-            'Lowest acceptable CTC' => isset($p['inr_min']) ? '₹' . $p['inr_min'] . ' a year' : null,
+            // "Expected CTC" already shows the lowest they would accept (15 Dec 2026): not repeated.
         ]);
         $rows = '';
         foreach ($facts as $k => $v) {
@@ -720,7 +717,7 @@ final class Shortlists
                 'Current position' => trim(($p['title'] ?? '') . (isset($p['company']) ? ', ' . $p['company'] : ''), ', '),
                 'Experience' => $p['experience'] ?? null, 'Location' => $p['location'] ?? null, 'Distance' => $p['distance'] ?? null, 'Qualification' => $p['qualifications'] ?? null,
                 'Can join' => $p['notice'] ?? null, 'Current CTC' => $p['ctc_current'] ?? null, 'Expected CTC' => $p['ctc_expected'] ?? null,
-                'Lowest acceptable CTC' => $p['ctc_min'] ?? null,
+                // "Expected CTC" already shows the lowest they would accept (15 Dec 2026): not repeated.
             ]);
             $rows = '';
             foreach ($facts as $k => $v) {

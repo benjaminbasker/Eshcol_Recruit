@@ -231,6 +231,19 @@ $tasks = [
         }
         return implode('; ', array_filter([$fit->collectBatches(), $fit->submitBatch(100), $fairDone]));
     }],
+    // Withdrew = out of the database (Benjamin, 15 Dec 2026): deleted 7 days after, so a wrong click can be undone.
+    'withdrew_removal' => [fn () => $dueDaily('withdrew_removal', 3), function () use ($app) {
+        $n = (new \Eshcol\Ats\Services\BestFit($app))->removeWithdrawn();
+        return $n ? "$n person(s) who withdrew deleted" : '';
+    }],
+    // Once, after update 118 (15 Dec 2026): one active position per client, the best fit; the others become backups.
+    'best_fit_20261215' => [fn () => $app->setting('best_fit_sorted_20261215') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending()
+        && \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::BACKUP) !== null, function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('best_fit_sorted_20261215', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $owner = (int) $app->db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
+        $n = $owner ? (new \Eshcol\Ats\Services\BestFit($app))->sortEveryone($owner) : 0;
+        return "$n person(s) sorted to one active position per client";
+    }],
     'retention' => [fn () => $dueDaily('retention', 3), function () use ($app) {
         $n = (new Retention($app))->dueCount();
         $app->db->run('INSERT INTO settings (k, v) VALUES (\'retention_due\', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [(string) $n]);

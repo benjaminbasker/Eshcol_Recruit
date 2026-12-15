@@ -223,7 +223,7 @@ final class Scorer
             $b['ctc'] = $this->part('CTC', $w['ctc'], 1.0, 'not set');
         } elseif ($exp === null) {
             $b['ctc'] = $this->part('CTC', $w['ctc'], 0.5, 'unknown');
-            $unknown[] = 'expected CTC';
+            $unknown[] = 'lowest salary they would accept';
         } else {
             $e = (float) $exp;
             $frac = $e <= $cMax ? 1.0 : max(0, 1 - ($e - $cMax) / $cMax * 2);

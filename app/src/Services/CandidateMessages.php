@@ -182,7 +182,7 @@ final class CandidateMessages
         $subject = $role['title'] . ' opening with ' . $role['client'] . ($locality ? " - $locality" : '');
         $body = "Dear $first,\n\nWe received your CV" . ($via ? " through $via" : '') . " some time ago for one of our job postings. We have an open position with our client$where for {$role['title']}.\n\n"
             . "Attaching the company profile and the JD for your review.\n\n"
-            . "If you're interested, could you reply with your current CTC, expected CTC, and the notice period you'd need to join?";
+            . "If you're interested, could you reply with your current CTC, the lowest CTC you would accept, and the notice period you'd need to join?";
         return [$subject, $body];
     }
 

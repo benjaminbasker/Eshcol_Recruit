@@ -15,7 +15,7 @@ final class RuleLessons
 {
     /** The checklist's words for each rule, as they appear in Recruit's notes and in the checklist. */
     public const RULES = [
-        'salary' => 'Expected salary', 'notice' => 'Notice period', 'place' => 'Location', 'exp' => 'Experience',
+        'salary' => 'Lowest salary', 'notice' => 'Notice period', 'place' => 'Location', 'exp' => 'Experience',
         'qual' => 'Qualification', 'work' => 'Kind of work', 'reqs' => 'Requirements', 'lenient' => 'Approved, but you turned them down',
     ];
 
@@ -35,7 +35,7 @@ final class RuleLessons
     {
         $keys = [];
         foreach (self::RULES as $k => $label) {
-            if ($k !== 'lenient' && str_contains($note, $label . ':')) {
+            if ($k !== 'lenient' && (str_contains($note, $label . ':') || ($k === 'salary' && str_contains($note, 'Expected salary:')))) { // notes before 15 Dec 2026 say "Expected salary"
                 $keys[] = $k;
             }
         }

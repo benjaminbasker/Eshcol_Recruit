@@ -50,7 +50,10 @@ final class RoleRouter
         // Switched on in Settings › Categories (13 Nov 2026): by field, experience and location, once the
         // CV is categorised (until then nothing moves; the categoriser routes it when it's done).
         if (Categoriser::mode($this->app) === 'on') {
-            return (new FunctionRouting($this->app))->route($candidateId, $appliedRoleId, $userId);
+            $out = (new FunctionRouting($this->app))->route($candidateId, $appliedRoleId, $userId);
+            // One active position per client, the best fit (15 Dec 2026).
+            (new BestFit($this->app))->settle($candidateId, $userId);
+            return $out;
         }
         if ($appliedRoleId === null && $this->app->setting('auto_sort_unassigned', '1') !== '1') {
             return [];

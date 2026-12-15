@@ -117,7 +117,7 @@ $roleRow = $db->one('SELECT r.*, c.name AS client FROM roles r JOIN clients c ON
 $wasim = $db->one('SELECT * FROM candidates WHERE id = ?', [$w]);
 [$subj, $body] = CandidateMessages::openingNudge($wasim, $roleRow, 'Baner');
 $check('subject names the role, client and locality', str_contains($subj, "Accounts Officer $tag") && str_contains($subj, $roleRow['client']) && str_contains($subj, 'Baner'));
-$check('greets them by first name, says how they came to us, and asks for CTC/notice', str_starts_with($body, 'Dear Wasim,') && str_contains($body, 'through Indeed') && str_contains($body, 'current CTC, expected CTC, and the notice period'));
+$check('greets them by first name, says how they came to us, and asks for current and lowest CTC and notice (15 Dec 2026)', str_starts_with($body, 'Dear Wasim,') && str_contains($body, 'through Indeed') && str_contains($body, 'current CTC, the lowest CTC you would accept, and the notice period'));
 $db->run("UPDATE candidates SET channel = NULL, source = '' WHERE id = ?", [$w]);
 $wasim2 = $db->one('SELECT * FROM candidates WHERE id = ?', [$w]);
 [, $body2] = CandidateMessages::openingNudge($wasim2, $roleRow, null);
