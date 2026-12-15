@@ -74,6 +74,52 @@ final class ScreeningChecklist
         return ['lines' => $lines, 'misses' => (int) ($states[self::MISS] ?? 0), 'checks' => (int) ($states[self::CHECK] ?? 0)];
     }
 
+    /**
+     * A point as a short chip text for lists (position page, 15 Dec 2026): "3 years", "Lowest 3 LPA", "Notice 15 days".
+     * The full sentence goes in the chip's tooltip. Pure.
+     */
+    public static function short(array $line): string
+    {
+        if ($line['key'] === 'work') {
+            return ['ok' => 'Same kind of work', 'check' => 'Related work: check', 'miss' => 'Different kind of work', 'unknown' => 'Kind of work: not read yet'][$line['state']] ?? 'Kind of work';
+        }
+        // The part before the first ";" (never split on "." : "B.E. Mechanical"), without the closing full stop.
+        $t = str_replace([' from the office', ' (area not known, so no distance)'], ['', ', area not known'], rtrim(trim(explode(';', (string) $line['text'])[0]), '.'));
+        if (mb_strlen($t) > 58) {
+            $t = rtrim(mb_substr($t, 0, 56)) . '…';
+        }
+        $prefix = ['salary' => 'Lowest ', 'notice' => 'Notice ', 'reqs' => 'Must-haves: '][$line['key']] ?? '';
+        if ($line['key'] === 'notice' && !preg_match('/\d/', $t) && !str_starts_with($t, 'Not known')) {
+            $prefix = '';
+        }
+        if (in_array($line['key'], ['exp', 'qual', 'place'], true) && str_starts_with($t, 'Not known')) {
+            $prefix = $line['label'] . ': ';
+            $t = 'not known';
+        }
+        return $prefix . ($prefix !== '' && ($line['key'] !== 'salary' || str_starts_with($t, 'Not known')) ? lcfirst($t) : $t);
+    }
+
+    /** The row colour for a checklist: 'miss' when anything is missed, else 'check' when anything is to check, else 'ok'. Pure. */
+    public static function tone(array $lines): string
+    {
+        $s = array_column($lines, 'state');
+        return in_array(self::MISS, $s, true) ? self::MISS : (in_array(self::CHECK, $s, true) ? self::CHECK : self::OK);
+    }
+
+    /** "Meets 5 of 7" and what is left: [headline, "misses notice · check location · not known: lowest salary"]. Pure. */
+    public static function verdict(array $lines): array
+    {
+        $by = [];
+        foreach ($lines as $l) {
+            $by[$l['state']][] = ['Requirements' => 'must-haves', 'Notice period' => 'notice'][$l['label']] ?? mb_strtolower($l['label']);
+        }
+        $rest = [];
+        if (!empty($by[self::MISS])) { $rest[] = 'misses ' . implode(', ', $by[self::MISS]); }
+        if (!empty($by[self::CHECK])) { $rest[] = 'check ' . implode(', ', $by[self::CHECK]); }
+        if (!empty($by[self::UNKNOWN])) { $rest[] = 'not known: ' . implode(', ', $by[self::UNKNOWN]); }
+        return ['Meets ' . count($by[self::OK] ?? []) . ' of ' . count($lines), $rest ? implode(' · ', $rest) : 'nothing to check'];
+    }
+
     private static function line(string $key, string $label, string $state, string $text): array
     {
         return ['key' => $key, 'label' => $label, 'state' => $state, 'text' => trim($text)];

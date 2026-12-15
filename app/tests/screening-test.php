@@ -249,3 +249,21 @@ $svc->feedback($bba, $uid, 'sideways');
 $check('anything but up or down is ignored', ($svc->feedbackOf($bba, $uid)['verdict'] ?? '') === 'up');
 $sum = $svc->feedbackSummary(date('Y-m-d'), date('Y-m-d'));
 $check('Reports counts it', $sum['up'] >= 1);
+echo "\nThe checklist on the position page's rows (15 Dec 2026)\n";
+$Ln = fn ($k, $lab, $st, $t) => ['key' => $k, 'label' => $lab, 'state' => $st, 'text' => $t];
+$SC = \Eshcol\Ats\Services\ScreeningChecklist::class;
+$check('chip text: experience is the years only', $SC::short($Ln('exp', 'Experience', 'ok', '3 years; the position asks for Diploma 3 to 5 years.')) === '3 years');
+$check('…salary and notice carry their name', $SC::short($Ln('salary', 'Lowest salary', 'ok', '3 LPA; the budget is up to 3.05 LPA.')) === 'Lowest 3 LPA'
+    && $SC::short($Ln('notice', 'Notice period', 'ok', '15 days; the client needs someone within 30 days.')) === 'Notice 15 days');
+$check('…"B.E." is not cut at its dots', $SC::short($Ln('qual', 'Qualification', 'ok', 'B.E. / B.Tech Mechanical, accepted.')) === 'B.E. / B.Tech Mechanical, accepted');
+$check('…not known says which point', $SC::short($Ln('exp', 'Experience', 'unknown', 'Not known; the position asks for B.E. / B.Tech 2 to 30 years.')) === 'Experience: not known'
+    && $SC::short($Ln('notice', 'Notice period', 'unknown', 'Not known; the client needs someone within 30 days.')) === 'Notice not known');
+$check('…the place without "from the office"', $SC::short($Ln('place', 'Location', 'ok', 'Tier 1 · Tiruvallur, about 15 km by road from the office.')) === 'Tier 1 · Tiruvallur, about 15 km by road');
+$check('…kind of work in plain words', $SC::short($Ln('work', 'Kind of work', 'check', 'anything')) === 'Related work: check');
+$vl = [$Ln('a', 'Location', 'ok', ''), $Ln('b', 'Notice period', 'miss', ''), $Ln('c', 'Lowest salary', 'unknown', ''), $Ln('d', 'Requirements', 'check', '')];
+$check('verdict: "Meets 1 of 4" and what is left, by name', $SC::verdict($vl) === ['Meets 1 of 4', 'misses notice · check must-haves · not known: lowest salary']);
+$check('…nothing left says so', $SC::verdict([$Ln('a', 'Location', 'ok', '')])[1] === 'nothing to check');
+$check('row colour: a miss is red, a check orange, else green', $SC::tone($vl) === 'miss' && $SC::tone([$vl[0], $vl[3]]) === 'check' && $SC::tone([$vl[0]]) === 'ok');
+$sv = (string) file_get_contents(dirname(__DIR__) . '/views/roles/show.php');
+$check('the position page shows the checklist, the asks band and the quick decisions', str_contains($sv, 'ScreeningChecklist::verdict') && str_contains($sv, 'asks-band')
+    && str_contains($sv, 'list="stage-reasons-role"') && str_contains($sv, 'data-ck-tools'));

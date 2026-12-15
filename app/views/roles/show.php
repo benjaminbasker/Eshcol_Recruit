@@ -60,7 +60,7 @@ $qChip = function (?array $q, int $candidateId): string {
     }
     return $q['status'] === 'expired' ? '<span class="chip">Details not given</span>' : '';
 };
-$fitChip = function (array $a) use ($fit, $sentToClient): string {
+$fitChip = function (array $a, bool $compact = false) use ($fit, $sentToClient): string {
     // Already sent to this client (any position): a badge, so nobody sends the same person twice by mistake.
     $sentAt = ($sentToClient ?? [])[(int) $a['candidate_id']] ?? null;
     $sentChip = $sentAt ? '<span class="chip sand" style="text-decoration:none" title="Already sent to this client">Sent to client ' . e(date('j M', strtotime((string) $sentAt))) . '</span> ' : '';
@@ -87,18 +87,56 @@ $fitChip = function (array $a) use ($fit, $sentToClient): string {
     }
     $staleChip = !empty($fit['version']) && !empty($f['role_version']) && $f['role_version'] !== $fit['version']
         ? ' <span class="chip sand" title="The position\'s requirements changed after this assessment: press Re-assess everyone on the Claude tab">role changed</span>' : '';
+    if ($compact) { // the score badge on the row shows Claude's score (position page rework, 15 Dec 2026)
+        return $sentChip . $staleChip;
+    }
     return $sentChip . $staleChip . '<span class="chip ' . (['Strong' => 'yes', 'Possible' => 'sand', 'Weak' => 'no'][$f['band']] ?? '') . '" style="text-decoration:none" title="Assessed by Claude">Claude ' . (int) $f['score'] . ' · ' . e($f['band']) . '</span>';
 };
-$row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientDecisions, $notice, $qChip, $fitChip, $isShort, $kfOf, $rankScore, $fitRowsAll, $who, $openingLocality, $openingDocIds, $suitChip): string {
+// The screening checklist on every ranked row (position page rework, 15 Dec 2026): the same seven points as the
+// candidate page, as chips, with "Meets 5 of 7". Built from what Recruit already holds, for the first 80 ranked rows.
+$ckSvc = new \Eshcol\Ats\Services\ScreeningChecklist(\Eshcol\Ats\App::get());
+$ckBuilt = 0;
+$ckOf = function (array $a) use ($ckSvc, &$ckBuilt, $isPool): ?array {
+    if ($isPool || $ckBuilt >= 80) {
+        return null;
+    }
+    $ckBuilt++;
+    return $ckSvc->forApplication((int) $a['id']);
+};
+$shortId = \Eshcol\Ats\Services\Stages::id(\Eshcol\Ats\App::get(), \Eshcol\Ats\Services\Stages::SHORTLISTED);
+$notSuitId = \Eshcol\Ats\Services\Stages::id(\Eshcol\Ats\App::get(), \Eshcol\Ats\Services\Stages::NOT_SUITABLE);
+$row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientDecisions, $notice, $qChip, $fitChip, $isShort, $kfOf, $rankScore, $fitRowsAll, $who, $openingLocality, $openingDocIds, $suitChip, $ckOf, $shortId, $notSuitId): string {
     // In a ranked list the score shown is the one it is ranked by (Claude's, else the keyword score).
     $sc = $rank !== null ? $rankScore($a) : ($a['eff_score'] !== null ? (int) $a['eff_score'] : null);
     $cd = $clientDecisions[(int) $a['id']] ?? null;
     $q = $qs[(int) $a['id']] ?? null;
     $nm = $a['full_name'] ?: 'Name not found';
+    $ck = $rank !== null ? $ckOf($a) : null;
+    $byC = \Eshcol\Ats\Services\KeyFacts::byClaude($a, $fitRowsAll);
+    $fr = $fitRowsAll[(int) $a['id']] ?? null;
+    $kmN = null;
+    $met = 0;
+    $tone = '';
+    if ($ck) {
+        foreach ($ck['lines'] as $l) {
+            if ($l['key'] === 'place' && preg_match('/(\d+(?:\.\d+)?) km/', (string) $l['text'], $km)) {
+                $kmN = (float) $km[1];
+            }
+        }
+        $met = count(array_filter($ck['lines'], fn ($l) => $l['state'] === 'ok'));
+        $tone = \Eshcol\Ats\Services\ScreeningChecklist::tone($ck['lines']);
+    }
+    $nd = $kfOf($a)['notice_days'] ?? null;
     ob_start(); ?>
-    <tr id="app-<?= (int) $a['id'] ?>"<?= $isShort($a) ? ' class="short" title="Shortlisted"' : '' ?>>
+    <tr id="app-<?= (int) $a['id'] ?>" class="<?= $isShort($a) ? 'short' : '' ?><?= $ck ? ' ck-row tone-' . e($tone) : '' ?>"<?= $isShort($a) ? ' title="Shortlisted"' : '' ?><?php if ($ck): ?> data-name="<?= e(mb_strtolower($nm . ' ' . ref_candidate($a['candidate_id']))) ?>" data-claude="<?= $byC ? 1 : 0 ?>" data-met="<?= $met ?>" data-miss="<?= (int) $ck['misses'] ?>" data-km="<?= $kmN ?? 9999 ?>" data-notice="<?= $nd !== null && $nd !== '' ? (int) $nd : 9999 ?>" data-rank="<?= (int) $rank ?>"<?php endif; ?>>
+      <?php if ($ck): $sb = $byC && $sc !== null ? ($sc >= 70 ? 'g' : ($sc >= 40 ? 'o' : 'r')) : 'k'; ?>
+      <td class="rk"><span class="rank-n">#<?= (int) $rank ?></span>
+        <span class="sc-badge sc-<?= $sb ?>" title="<?= $byC ? 'Claude\'s score for this position' : 'Keyword score: Claude hasn\'t assessed them for this position' ?>"><?= $sc ?? '–' ?><i><?= $byC ? 'Claude' : 'keyword' ?></i></span>
+        <small><?= $byC ? e((string) ($fr['band'] ?? '')) : '' ?><?= $a['override_score'] !== null ? '<br><span title="' . e((string) $a['override_reason']) . '">set by you</span>' : '' ?></small></td>
+      <?php else: ?>
       <td style="width:64px"><?php if ($rank !== null): ?><span class="rank-n" title="Rank by Claude's assessment">#<?= $rank ?></span><br><?php endif; ?><span class="score <?= score_class($sc, (int) $role['score_threshold']) ?>"><?= $sc ?? '–' ?></span><?php if ($rank !== null && !\Eshcol\Ats\Services\KeyFacts::byClaude($a, $fitRowsAll)): ?><span class="kw-tag" title="Claude hasn't assessed them for this position: keyword score">keyword</span><?php endif; ?>
         <?php if ($a['override_score'] !== null): ?><br><span class="small muted" title="<?= e($a['override_reason']) ?>">set by you</span><?php endif; ?></td>
+      <?php endif; ?>
       <td>
         <div style="display:flex;gap:10px;align-items:flex-start">
           <span class="avatar sm" style="--h:<?= avatar_hue($nm) ?>;margin-top:2px"><?= e(initials($nm)) ?></span>
@@ -107,11 +145,22 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
             <?php if ($a['text_status'] === 'needs_ocr'): ?> <span class="confirm">scan</span><?php endif; ?>
             <?php if ($a['do_not_contact']): ?> <span class="badge cancelled">do not contact</span><?php endif; ?>
             <?php if (!empty($a['unreliable_at'])): ?> <span class="badge cancelled" title="<?= e(\Eshcol\Ats\Services\Reliability::describe($a)) ?>">unreliable</span><?php endif; ?><?php if (!empty($a['red_listed_before']) && empty($a['red_listed_at'])): ?> <span class="badge" title="<?= e($a['red_listed_before']) ?>">red-listed before</span><?php endif; ?>
+            <?php if ($ck):
+              [$vHead, $vRest] = \Eshcol\Ats\Services\ScreeningChecklist::verdict($ck['lines']);
+              $sum = $byC ? trim((string) ($fr['result']['summary'] ?? '')) : ''; ?>
+            <?= $kfOf($a) ? \Eshcol\Ats\Services\KeyFacts::cvButton($kfOf($a)) : '' ?>
+            <div class="ck-verdict"><b class="v-<?= e($tone) ?>"><?= e($vHead) ?></b> <span><?= e($vRest) ?></span></div>
+            <div class="ck-chips"><?php foreach ($ck['lines'] as $l): ?><span class="ck ck-<?= e($l['state']) ?>" title="<?= e($l['label'] . ': ' . $l['text']) ?>"><i aria-hidden="true"><?= ['ok' => '✓', 'check' => '!', 'miss' => '✕'][$l['state']] ?? '?' ?></i><span class="visually-hidden"><?= e(['ok' => 'Meets', 'check' => 'Check', 'miss' => 'Misses'][$l['state']] ?? 'Not known') ?>: </span><?= e(\Eshcol\Ats\Services\ScreeningChecklist::short($l)) ?></span> <?php endforeach; ?></div>
+            <?php if ($sum !== ''): ?><div class="ck-claude" title="<?= e($sum) ?>"><b>Claude</b> <?= e($sum) ?></div><?php endif; ?>
+            <div style="margin-top:6px">
+              <?= $fitChip($a, true) ?>
+            <?php else: ?>
             <div><?= $kfOf($a) ? \Eshcol\Ats\Services\KeyFacts::line($kfOf($a), ['responded']) . ' ' . \Eshcol\Ats\Services\KeyFacts::cvButton($kfOf($a)) : '' ?></div>
             <div style="margin-top:4px">
               <?php if (isset($a['tier_label'])): ?><span class="chip <?= $a['tier'] === 1 ? 'yes' : ($a['tier'] === 0 ? 'no' : 'sand') ?>" title="Where they live, by the position's tiers"><?= e($a['tier_label']) ?></span><?php endif; ?>
               <?= $suitChip($a) ?>
               <?= $fitChip($a) ?>
+            <?php endif; ?>
               <?php if ($a['fit_note']): ?><span class="chip <?= $a['source'] === 'routed' ? 'sand' : 'flag' ?>"><?= $a['source'] === 'routed' ? '↪ ' : '⚠ ' ?><?= e($a['fit_note']) ?></span><?php endif; ?>
               <?php if ($cd): ?><span class="chip <?= ['shortlist' => 'yes', 'hold' => 'sand', 'reject' => 'flag'][$cd] ?>">Client: <?= e(\Eshcol\Ats\Services\Shortlists::DECISIONS[$cd]) ?></span><?php endif; ?>
               <?= $qChip($q, (int) $a['candidate_id']) ?>
@@ -123,13 +172,24 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
           </div>
         </div>
       </td>
-      <td style="width:210px">
+      <td style="width:<?= $ck ? 240 : 210 ?>px" class="<?= $ck ? 'stc' : '' ?>">
         <form method="post" action="/applications/<?= $a['id'] ?>/stage"><?= csrf() ?><input type="hidden" name="back" value="<?= e($_SERVER['REQUEST_URI'] ?? '') ?>">
-          <select name="stage_id" data-autosubmit aria-label="Stage">
+          <select name="stage_id" data-autosubmit aria-label="Stage of <?= e($nm) ?>">
             <?= stage_options($stages, (int) $a['stage_id'], isset($a['iv_round']) ? (int) $a['iv_round'] : null) ?>
           </select>
           <noscript><button class="btn small">Move</button></noscript>
         </form>
+        <?php if ($ck && $shortId && $notSuitId): // One-click decisions on the row (15 Dec 2026): the same move as the stage list. ?>
+        <div class="row-quick">
+          <?php if (!$isShort($a)): ?><form method="post" action="/applications/<?= (int) $a['id'] ?>/stage"><?= csrf() ?><input type="hidden" name="back" value="<?= e($_SERVER['REQUEST_URI'] ?? '') ?>"><input type="hidden" name="stage_id" value="<?= (int) $shortId ?>"><button class="btn small" type="submit">Shortlist</button></form><?php endif; ?>
+          <details class="ns"><summary class="btn small ghost">Not suitable</summary>
+            <form method="post" action="/applications/<?= (int) $a['id'] ?>/stage"><?= csrf() ?><input type="hidden" name="back" value="<?= e($_SERVER['REQUEST_URI'] ?? '') ?>"><input type="hidden" name="stage_id" value="<?= (int) $notSuitId ?>">
+              <input name="note" list="stage-reasons-role" maxlength="255" required placeholder="Why? (kept on the candidate)" aria-label="Why <?= e($nm) ?> is not suitable">
+              <button class="btn small danger" type="submit">Move to Not suitable</button>
+            </form>
+          </details>
+        </div>
+        <?php endif; ?>
         <span class="small muted"><?= e(ucfirst($a['source'])) ?> · <?= e(nice_date($a['applied_at'])) ?></span>
         <?php if ($who === 'waiting' && !empty($a['email']) && !$a['do_not_contact'] && empty($a['unreliable_at']) && empty($a['red_listed_at'])):
           [$openSubj, $openBody] = \Eshcol\Ats\Services\CandidateMessages::openingNudge($a, $role, $openingLocality); ?>
@@ -219,6 +279,27 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
   <?php else: ?><div class="metric m3"><span><?= icon('send', 'sm') ?>Sent to client</span><b><?= $sentN ?></b><small>CVs with <?= e($role['client']) ?></small></div><?php endif; ?>
   <div class="metric m4"><span><?= icon('clock', 'sm') ?>Open for</span><b><?= $openDays ?> <em>day<?= $openDays === 1 ? '' : 's' ?></em></b><small>Since <?= e(nice_date($role['opened_at'] ?: $role['created_at'])) ?></small></div>
   <div class="metric m5"><span><?= icon('award', 'sm') ?>Top match</span><b><?= $topScore ?? '–' ?></b><small><?= $likely ? e($likely[0]['full_name'] ?: 'Name not found') : 'Nobody assessed yet' ?></small></div>
+</div>
+<?php // What the position asks, in one band (position page rework, 15 Dec 2026): what every row's checklist is measured against.
+  $brs = \Eshcol\Ats\Services\EngineeringBranches::fromRole($role);
+  $lvls = array_keys(\Eshcol\Ats\Services\FunctionRouting::byQual($role));
+  $tiersA = \Eshcol\Ats\Services\Regions::tiersOf($role);
+  $scopeA = \Eshcol\Ats\Services\FunctionRouting::scopeOf($role);
+  $askWho = !empty($role['is_self']) ? 'We ask' : strtok((string) $role['client'], ' ') . ' asks';
+  $asks = array_filter([
+      'Qualification' => $brs ? ($lvls ? implode(' or ', array_map(fn ($k) => \Eshcol\Ats\Services\EngineeringBranches::LEVELS[$k], $lvls)) . ': ' : '') . implode(', ', array_map([\Eshcol\Ats\Services\EngineeringBranches::class, 'name'], $brs)) : '',
+      'Experience' => $lvls ? \Eshcol\Ats\Services\FunctionRouting::windowsText($role)
+          : ($role['exp_min'] !== null || $role['exp_max'] !== null ? (($role['exp_min'] ?? 0) + 0) . ' to ' . ($role['exp_max'] !== null ? ($role['exp_max'] + 0) . ' years' : 'any years') : ''),
+      'Must-haves' => !empty($by['must']) ? (!empty($role['must_any']) ? 'Any one of ' : 'All of ') . implode(', ', $by['must']) : '',
+      'Location' => $tiersA ? 'Tier 1 first: ' . implode(', ', array_slice($tiersA['1'] ?? [], 0, 6)) . (count($tiersA['1'] ?? []) > 6 ? '…' : '')
+          : ($scopeA === 'radius' ? 'Within ' . \Eshcol\Ats\Services\FunctionRouting::radiusOf($role) . ' km of ' . ($role['location'] ?: 'the office') : trim(\Eshcol\Ats\Services\FunctionRouting::SCOPES[$scopeA] . ($role['location'] ? ' · ' . $role['location'] : ''))),
+      'Lowest salary' => $role['ctc_max_lpa'] !== null ? 'Up to ' . lpa($role['ctc_max_lpa']) : 'Client to confirm',
+      'Notice' => $role['notice_max_days'] !== null ? 'Up to ' . (int) $role['notice_max_days'] . ' days' : 'Not set',
+  ], fn ($v) => $v !== ''); ?>
+<div class="asks-band" aria-label="What the position asks">
+  <span class="asks-lab"><?= e($askWho) ?></span>
+  <?php foreach ($asks as $k => $v): ?><div><span><?= e($k) ?></span><?= e($v) ?></div><?php endforeach; ?>
+  <?php if (!\Eshcol\Ats\Access::restricted($user ?? null)): ?><a class="small" href="/roles/<?= (int) $role['id'] ?>/edit">Change</a><?php endif; ?>
 </div>
 <?php // Top candidates was folded into the Responded / Yet to respond tabs below (17 Nov 2026): the same ranking, one table. ?>
 <?php endif; ?>
@@ -316,10 +397,26 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
       <?php if (!$wl): ?>
         <div class="card empty"><?= $who === 'responded' ? 'Nobody has responded yet.' : 'Nobody is waiting: everyone we asked has answered.' ?></div>
       <?php else: ?>
-        <div class="table-wrap"><table class="list cand-list">
+        <?php if (!$isPool): ?>
+        <div class="ck-toolbar" data-ck-tools>
+          <input type="search" data-ck-q placeholder="Find a name or EG number" aria-label="Find a name or EG number">
+          <label>Sort <select data-ck-sort><option value="rank">Best fit</option><option value="met">Most points met</option><option value="km">Nearest</option><option value="notice">Shortest notice</option></select></label>
+          <label>Show <select data-ck-show><option value="all">Everyone</option><option value="clean">No misses</option><option value="miss">Has a miss</option><option value="kw">Not assessed by Claude</option></select></label>
+          <span class="ck-legend"><span><i class="ck-ok" aria-hidden="true">✓</i>meets</span><span><i class="ck-check" aria-hidden="true">!</i>check on the call</span><span><i class="ck-miss" aria-hidden="true">✕</i>misses</span><span><i class="ck-unknown" aria-hidden="true">?</i>not known</span><span>Score: green 70+, orange 40 to 69, red below 40</span></span>
+        </div>
+        <datalist id="stage-reasons-role"><?php foreach (STAGE_REASONS as $sr): ?><option value="<?= e($sr) ?>"><?php endforeach; ?></datalist>
+        <?php endif; ?>
+        <div class="table-wrap"><table class="list cand-list<?= $isPool ? '' : ' ck-table' ?>">
           <thead><tr><th>Rank</th><th>Candidate</th><th>Stage</th></tr></thead>
-          <tbody><?php foreach ($wl as $i => $a) { echo $row($a, $i + 1); } ?></tbody>
+          <tbody><?php $prevC = true; foreach ($wl as $i => $a) {
+              // Where the keyword-ranked people start (under each tier), a divider says so: the two scales are never mixed.
+              $isC = \Eshcol\Ats\Services\KeyFacts::byClaude($a, $fitRowsAll);
+              if (!$isPool && !$isC && $prevC) { echo '<tr class="ck-divider"><td colspan="3">Not yet assessed by Claude for this position · ranked by keyword score</td></tr>'; }
+              $prevC = $isC;
+              echo $row($a, $i + 1);
+          } ?></tbody>
         </table></div>
+        <?php if (!$isPool): ?><p class="small muted" data-ck-none hidden>Nobody matches. Clear the search or the Show filter.</p><?php endif; ?>
       <?php endif; ?>
     <?php elseif ($view === 'board'):
       $cols = [];

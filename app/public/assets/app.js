@@ -668,3 +668,44 @@ document.querySelectorAll('[data-score-form]').forEach(function (form) {
   }
   form.addEventListener('input', function (e) { if (e.target.matches('input[type=range]')) { total(); } });
 });
+
+// Position page (15 Dec 2026): find, sort and filter the ranked rows in place. Nothing is sent; "Best fit" is the page's own order.
+document.querySelectorAll('[data-ck-tools]').forEach(function (bar) {
+  var wrap = bar.nextElementSibling; while (wrap && !wrap.querySelector('table.ck-table')) { wrap = wrap.nextElementSibling; }
+  if (!wrap) { return; }
+  var body = wrap.querySelector('tbody'), none = wrap.parentNode.querySelector('[data-ck-none]');
+  var q = bar.querySelector('[data-ck-q]'), sort = bar.querySelector('[data-ck-sort]'), show = bar.querySelector('[data-ck-show]');
+  var rows = Array.prototype.slice.call(body.querySelectorAll('tr.ck-row'));
+  var dividers = Array.prototype.slice.call(body.querySelectorAll('tr.ck-divider'));
+  var plain = Array.prototype.slice.call(body.querySelectorAll('tr:not(.ck-row):not(.ck-divider)'));
+  var n = function (r, k) { return parseFloat(r.dataset[k]) || 0; };
+  function draw() {
+    var s = sort.value, f = show.value, t = q.value.trim().toLowerCase(), seen = 0;
+    var order = rows.slice();
+    if (s !== 'rank') {
+      order.sort(function (a, b) {
+        if (s === 'met') { return n(b, 'met') - n(a, 'met') || n(a, 'miss') - n(b, 'miss') || n(a, 'rank') - n(b, 'rank'); }
+        return n(a, s) - n(b, s) || n(a, 'rank') - n(b, 'rank');
+      });
+      order.forEach(function (r) { body.appendChild(r); });
+    } else {
+      // Back to the page's own order, dividers in place.
+      rows.forEach(function (r) { body.appendChild(r); });
+      dividers.forEach(function (d) {
+        var at = rows.filter(function (r) { return r.dataset.claude === '0' && parseInt(r.dataset.rank, 10) === parseInt(d.dataset.before, 10); })[0];
+        if (at) { body.insertBefore(d, at); }
+      });
+    }
+    rows.forEach(function (r) {
+      var ok = (!t || r.dataset.name.indexOf(t) > -1)
+        && (f === 'all' || (f === 'clean' ? r.dataset.miss === '0' : f === 'miss' ? r.dataset.miss !== '0' : r.dataset.claude === '0'));
+      r.hidden = !ok; if (ok) { seen++; }
+    });
+    dividers.forEach(function (d) { d.hidden = s !== 'rank' || f === 'kw'; });
+    plain.forEach(function (p) { p.hidden = s !== 'rank' || !!t || f !== 'all'; });
+    if (none) { none.hidden = seen > 0; }
+  }
+  // Remember which row each divider sits above, for "Best fit".
+  dividers.forEach(function (d) { var nx = d.nextElementSibling; if (nx && nx.dataset.rank) { d.dataset.before = nx.dataset.rank; } });
+  q.addEventListener('input', draw); sort.addEventListener('change', draw); show.addEventListener('change', draw);
+});
