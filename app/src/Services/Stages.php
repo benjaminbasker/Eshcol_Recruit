@@ -29,6 +29,8 @@ final class Stages
     public const CLIENT_REJECTED = 'client_rejected';
     // Update 118 (15 Dec 2026): another position at the same client is the better fit; this one waits behind it.
     public const BACKUP = 'backup';
+    // Update 120 (15 Dec 2026): the client has paused on them; still with that client.
+    public const CLIENT_HOLD = 'client_hold';
 
     /** Codes every install must have: the app's rules (offer approval, joining, shortlists, reports) depend on them. */
     public const REQUIRED = [self::SHORTLISTED, self::SUBMITTED, self::INTERVIEW, self::OFFER, self::JOINED, self::NOT_SUITABLE, self::WITHDREW, self::FUTURE];

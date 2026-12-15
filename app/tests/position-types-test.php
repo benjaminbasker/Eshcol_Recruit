@@ -204,7 +204,7 @@ $check('renamed "Offer made" to "Offer issued": still needs approval', DecisionC
 $db->run("UPDATE stages SET name = 'Offer made' WHERE id = ?", [$offerStage]);
 $db->run('DELETE FROM placements WHERE application_id = ?', [$appOf($place)]);
 $db->run('DELETE FROM interviews WHERE id IN (?, ?)', [$ivStaff, $ivPlace]);
-$check('other stages are never blocked', DecisionController::offerBlocked($app, $appOf($staff), (int) $db->col("SELECT id FROM stages WHERE name IN ('Under review', 'Screening') ORDER BY name = 'Under review' DESC LIMIT 1")) === null);
+$check('other stages are never blocked', DecisionController::offerBlocked($app, $appOf($staff), (int) $db->col("SELECT id FROM stages WHERE code = 'review' LIMIT 1")) === null);
 
 echo "\nThe staffing answer is kept on the candidate\n";
 $lead2 = $qs->create($appOf($staff), $owner);

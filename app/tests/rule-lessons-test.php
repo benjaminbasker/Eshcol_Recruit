@@ -30,7 +30,7 @@ $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' AND is_active
 $stage = fn (string $name) => (int) $db->col('SELECT id FROM stages WHERE name = ? AND is_active = 1', [$name]);
 $applied = $stage('Waiting for their details');
 $future = $stage('Future requirement');
-$review = $stage('Under review');
+$review = $stage('Under Eshcol review');
 $client = $db->insert('clients', ['name' => "ZZ Lesson $tag"]);
 $role = $db->insert('roles', ['client_id' => $client, 'title' => "Lesson Accountant ZZ$tag", 'location' => 'Chennai', 'status' => 'open', 'accepts_routed' => 0,
     'exp_min' => 2, 'exp_max' => 5, 'ctc_max_lpa' => 5, 'notice_max_days' => 30, 'opened_at' => date('Y-m-d')]);

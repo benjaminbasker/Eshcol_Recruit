@@ -176,7 +176,7 @@ $db->run("INSERT INTO suitability_checks (application_id, candidate_id, role_id,
     ON DUPLICATE KEY UPDATE status = 'done', verdict = 'yes'", [$app_, $cand, $role]);
 (new AutoReview($app))->run();
 $after = $db->one('SELECT s.name, s.kind FROM applications a JOIN stages s ON s.id = a.stage_id WHERE a.id = ?', [$app_]);
-$check('a fitting, affordable candidate is approved by itself (on to Under review)', ($after['name'] ?? '') === 'Under review', "was $before, now " . ($after['name'] ?? '?'));
+$check('a fitting, affordable candidate is approved by itself (on to Under review)', ($after['name'] ?? '') === 'Under Eshcol review', "was $before, now " . ($after['name'] ?? '?'));
 
 echo "\n4. A shortlist goes to the client, who sees the candidate\n";
 $P = new ClientPortal($app);
