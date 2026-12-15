@@ -790,6 +790,10 @@ final class CandidateController extends Controller
         foreach ($mover->move($a, $to, $note, (int) $u['id'], $byOwner) as $msg) {
             Http::flash('ok', $msg);
         }
+        try { // update 119: a move by his own hand (15 Dec 2026)
+            $this->app->db->run('UPDATE stage_history SET by_hand = 1 WHERE application_id = ? ORDER BY id DESC LIMIT 1', [(int) $a['id']]);
+        } catch (\PDOException) {
+        }
         // The same decision on their other positions with this client (17 Nov 2026).
         foreach ($mover->mirror($a, $to, $note, (int) $u['id'], $byOwner) as $msg) {
             Http::flash('ok', $msg);

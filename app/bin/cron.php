@@ -244,6 +244,18 @@ $tasks = [
         $n = $owner ? (new \Eshcol\Ats\Services\BestFit($app))->sortEveryone($owner) : 0;
         return "$n person(s) sorted to one active position per client";
     }],
+    // Once (15 Dec 2026): HINE people Recruit's rules closed are judged again by today's rules; who passes comes back.
+    'hine_recheck_20261215' => [fn () => $app->setting('hine_recheck_20261215') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending()
+        && $app->setting('best_fit_sorted_20261215') !== null, function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('hine_recheck_20261215', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $owner = (int) $app->db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
+        $out = [];
+        foreach ($app->db->all("SELECT id FROM clients WHERE name LIKE 'HINE%'") as $c) {
+            [$back, $seen] = (new \Eshcol\Ats\Services\BestFit($app))->recheckClient((int) $c['id'], $owner);
+            $out[] = "$back of $seen brought back";
+        }
+        return 'HINE re-check: ' . (implode('; ', $out) ?: 'no HINE client');
+    }],
     'retention' => [fn () => $dueDaily('retention', 3), function () use ($app) {
         $n = (new Retention($app))->dueCount();
         $app->db->run('INSERT INTO settings (k, v) VALUES (\'retention_due\', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [(string) $n]);

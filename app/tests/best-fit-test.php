@@ -114,3 +114,37 @@ $db->insert('applications', ['candidate_id' => $c3, 'role_id' => $rF, 'stage_id'
 $n = $bf->removeWithdrawn();
 $check('8 days after: deleted completely', !$db->col('SELECT 1 FROM candidates WHERE id = ?', [$c2]));
 $check('…but not someone still in play on another position', (bool) $db->col('SELECT 1 FROM candidates WHERE id = ?', [$c3]) && $n === 1);
+
+echo "\nYour own Not suitable closes a client; Recruit's rules do not (update 119)\n";
+$check('rule notes are told from yours', BestFit::ruleNote('By Recruit: Expected salary: 5 LPA') && BestFit::ruleNote('works in IT, Software & Data')
+    && BestFit::ruleNote('', 'Screened out: 6.8 yrs') && !BestFit::ruleNote('Not hands-on enough') && !BestFit::ruleNote(''));
+$ns = (int) Stages::id($app, Stages::NOT_SUITABLE);
+$clientC = $db->insert('clients', ['name' => "ZZ Best C $tag"]);
+$mk = fn (string $t) => $db->insert('roles', ['client_id' => $clientC, 'title' => "ZZ $t $tag", 'location' => 'Chennai', 'location_scope' => 'open',
+    'status' => 'open', 'is_pool' => 0, 'positions' => 1, 'score_threshold' => 0, 'function_codes' => 'ACC', 'ctc_max_lpa' => 5, 'notice_max_days' => 30]);
+$c1 = $mk('Accounts Executive');
+$c2 = $mk('Accounts Assistant');
+register_shutdown_function(fn () => $db->run('DELETE FROM roles WHERE client_id = ?', [$clientC]) && $db->run('DELETE FROM clients WHERE id = ?', [$clientC]));
+$acct = function (string $n) use ($db, $tag, &$made): int {
+    $id = $db->insert('candidates', ['full_name' => "ZZ $n $tag", 'email' => strtolower($n) . ".$tag@candidates.test", 'location' => 'Chennai', 'exp_months' => 36, 'exp_as_of' => date('Y-m-d'), 'ctc_min_lpa' => 4, 'notice_days' => 15]);
+    $db->insert('candidate_categories', ['candidate_id' => $id, 'function_code' => 'ACC', 'current_city' => 'Chennai', 'is_current' => 1]);
+    $made[] = $id;
+    return $id;
+};
+$closedWith = function (int $cid, int $rid, string $note, int $hand) use ($db, $ns, $first): int {
+    $ap = $db->insert('applications', ['candidate_id' => $cid, 'role_id' => $rid, 'stage_id' => $ns, 'stage_reason' => $note]);
+    $db->insert('stage_history', ['application_id' => $ap, 'from_stage_id' => $first, 'to_stage_id' => $ns, 'note' => $note, 'by_hand' => $hand]);
+    return $ap;
+};
+$ruleP = $acct('Rulecheck');
+$apR = $closedWith($ruleP, $c1, 'By Recruit: Expected salary: 6 LPA; the budget is up to 5 LPA.', 0);
+$check('Not suitable by a rule: the client stays open to them', !$bf->clientClosed($ruleP, $clientC));
+$handP = $acct('Handcheck');
+$apH = $closedWith($handP, $c1, 'Not hands-on enough', 1);
+$check('your own Not suitable: the client is closed to them', $bf->clientClosed($handP, $clientC));
+
+echo "\nThe one-time re-check by today's rules\n";
+[$back, $seen] = $bf->recheckClient($clientC, $uid);
+$check('the rule-closed one now passes (lowest 4 L within 5 L): brought back', $stage($apR) === $first && $back === 1 && $seen === 2);
+$check('yours stays closed', $stage($apH) === $ns);
+$check('…listed on Reports with Undo', (bool) $db->col("SELECT 1 FROM auto_changes WHERE kind = 'best_fit' AND candidate_id = ? AND summary LIKE '%brought back%'", [$ruleP]));

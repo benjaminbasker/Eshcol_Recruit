@@ -168,15 +168,62 @@ final class BestFit
         return $msgs;
     }
 
-    /** Has this client been closed to them: turned down, Not suitable, withdrew or no reply on one of its open positions? */
+    /**
+     * Has this client been closed to them: turned down by the client, withdrew, no reply, or Not suitable that you set
+     * yourself? A Not suitable Recruit's own rules set (pay, experience, place) does not close the client (15 Dec 2026).
+     */
     public function clientClosed(int $candidateId, int $clientId): bool
     {
-        $ids = array_filter(array_map(fn ($c) => Stages::id($this->app, $c), self::CLOSES_CLIENT));
-        if (!$ids) {
+        $ns = Stages::id($this->app, Stages::NOT_SUITABLE);
+        $ids = array_filter(array_map(fn ($c) => Stages::id($this->app, $c), self::CLOSES_CLIENT), fn ($id) => $id !== $ns);
+        $db = $this->app->db;
+        if ($ids && $db->col('SELECT 1 FROM applications a JOIN roles r ON r.id = a.role_id
+                WHERE a.candidate_id = ? AND r.client_id = ? AND r.is_pool = 0 AND a.stage_id IN (' . implode(',', array_map('intval', $ids)) . ') LIMIT 1', [$candidateId, $clientId])) {
+            return true;
+        }
+        if (!$ns) {
             return false;
         }
-        return (bool) $this->app->db->col('SELECT 1 FROM applications a JOIN roles r ON r.id = a.role_id
-            WHERE a.candidate_id = ? AND r.client_id = ? AND r.is_pool = 0 AND a.stage_id IN (' . implode(',', array_map('intval', $ids)) . ') LIMIT 1', [$candidateId, $clientId]);
+        foreach ($db->all('SELECT a.id, a.stage_reason, a.fit_note FROM applications a JOIN roles r ON r.id = a.role_id
+                WHERE a.candidate_id = ? AND r.client_id = ? AND r.is_pool = 0 AND a.stage_id = ?', [$candidateId, $clientId, $ns]) as $a) {
+            if ($this->byHand($a, (int) $ns)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Did you put this application in its stage yourself, rather than one of Recruit's rules? */
+    public function byHand(array $a, int $stageId): bool
+    {
+        $h = $this->app->db->one('SELECT * FROM stage_history WHERE application_id = ? AND to_stage_id = ? ORDER BY id DESC LIMIT 1', [(int) $a['id'], $stageId]);
+        if (!$h) {
+            return !self::ruleNote((string) ($a['stage_reason'] ?? ''), (string) ($a['fit_note'] ?? ''));
+        }
+        if (!empty($h['by_hand'])) {
+            return true;
+        }
+        $since = $this->app->setting('by_hand_since');
+        if (array_key_exists('by_hand', $h) && $since !== null && $h['created_at'] >= $since) {
+            return false; // marked since update 119: not by hand
+        }
+        return !self::ruleNote((string) ($h['note'] ?? ''), (string) ($a['fit_note'] ?? ''), (string) ($a['stage_reason'] ?? ''));
+    }
+
+    /** Is this a note one of Recruit's own rules writes (older moves, before by-hand marks)? Pure. */
+    public static function ruleNote(string ...$notes): bool
+    {
+        foreach ($notes as $n) {
+            $n = trim($n);
+            if ($n === '') {
+                continue;
+            }
+            if (preg_match('/^(By Recruit|Screened out|Same as for|Taken forward|Also fits|Backup closed|Back in play|Position filled|Brought back|Kept for future|Moved to|Undone)/i', $n)
+                || preg_match('/^\p{Ll}/u', $n) /* the routing rules' reasons start in lower case */) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The next backup at this client steps up, when nothing is in play there. Returns the title, or null. */
@@ -249,6 +296,58 @@ final class BestFit
             $n++;
         }
         return $n;
+    }
+
+    /**
+     * Once (15 Dec 2026): people Recruit's own rules closed on a client's open positions (Not suitable or Future
+     * requirement) are judged again by today's rules: windows by qualification, the lowest salary they'd accept, the
+     * region rule. Those who now pass come back to the first stage, then best fit sorts them. Never anyone you closed
+     * yourself, anyone whose CV is a different kind of work, or a client that closed them. Nobody is messaged.
+     * Returns [brought back, looked at].
+     * @return array{0: int, 1: int}
+     */
+    public function recheckClient(int $clientId, int $userId): array
+    {
+        $db = $this->app->db;
+        $first = (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1");
+        $closed = array_filter([Stages::id($this->app, Stages::NOT_SUITABLE), Stages::id($this->app, Stages::FUTURE)]);
+        if (!$first || !$closed) {
+            return [0, 0];
+        }
+        $fr = new FunctionRouting($this->app);
+        $cat = new Categoriser($this->app);
+        $back = 0;
+        $seen = 0;
+        $touched = [];
+        foreach ($db->all('SELECT a.*, r.title FROM applications a JOIN roles r ON r.id = a.role_id
+                WHERE r.client_id = ? AND r.is_pool = 0 AND r.status = \'open\' AND a.stage_id IN (' . implode(',', array_map('intval', $closed)) . ')
+                ORDER BY a.id', [$clientId]) as $a) {
+            $seen++;
+            $cand = $db->one('SELECT * FROM candidates WHERE id = ?', [(int) $a['candidate_id']]);
+            $role = $db->one('SELECT * FROM roles WHERE id = ?', [(int) $a['role_id']]);
+            if (!$cand || !$role || !empty($cand['red_listed_at']) || $this->byHand($a, (int) $a['stage_id'])
+                || $this->clientClosed((int) $a['candidate_id'], $clientId)
+                || $db->col("SELECT 1 FROM suitability_checks WHERE application_id = ? AND verdict = 'no' LIMIT 1", [(int) $a['id']])) {
+                continue;
+            }
+            $c = $cat->current((int) $a['candidate_id']);
+            [$res] = $fr->decide($cand, $c, $role);
+            if ($res !== 'pipeline' || $fr->screenFail($cand, $c, $role) !== null || !FutureMoves::affordable($cand, $role)) {
+                continue;
+            }
+            $was = (int) $a['stage_id'];
+            (new StageMover($this->app))->move($a, $first, 'Brought back: passes the rules of 15 Dec 2026 (experience by qualification, lowest salary, region)', $userId, true);
+            $db->run('UPDATE applications SET fit_note = NULL WHERE id = ? AND fit_note LIKE ?', [(int) $a['id'], 'Screened out%']);
+            (new AutoChanges($this->app))->record('best_fit', ($cand['full_name'] ?? 'Candidate') . ': brought back on ' . $a['title'] . ' (passes the 15 Dec rules).',
+                ['application_id' => (int) $a['id'], 'stage_id' => $was], (int) $a['role_id'], (int) $a['candidate_id']);
+            $touched[(int) $a['candidate_id']] = true;
+            $back++;
+        }
+        foreach (array_keys($touched) as $cid) {
+            $this->settle($cid, $userId);
+        }
+        Audit::log('rules_recheck', 'client', $clientId, ['back' => $back, 'looked_at' => $seen]);
+        return [$back, $seen];
     }
 
     /** Once, after update 118: everyone sorted. Returns the number of people with a change. */
