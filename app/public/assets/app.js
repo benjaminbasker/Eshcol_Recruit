@@ -647,6 +647,8 @@ document.querySelectorAll('[data-score-form]').forEach(function (form) {
   var max = parseFloat(form.getAttribute('data-max')) || 100;
   var ring = document.getElementById(form.getAttribute('data-ring'));
   function fmt(v) { return (Math.round(v * 10) / 10).toString(); }
+  // Green 70% and up, orange 40 to 69, red below 40 (15 Dec 2026).
+  function paint(el, pct) { el.classList.remove('sl-g', 'sl-o', 'sl-r'); el.classList.add(pct >= 70 ? 'sl-g' : (pct >= 40 ? 'sl-o' : 'sl-r')); }
   function total() {
     var t = 0, own = false;
     form.querySelectorAll('input[type=range]').forEach(function (r) {
@@ -654,11 +656,13 @@ document.querySelectorAll('[data-score-form]').forEach(function (form) {
       t += v;
       var box = r.closest('.cp-sl');
       box.querySelector('output').textContent = fmt(v);
+      paint(box, v * 100 / (parseFloat(r.getAttribute('data-full')) || parseFloat(r.max) || 1));
       var yours = box.querySelector('.cp-yours');
       if (Math.abs(v - calc) > 0.01) { own = true; yours.textContent = '· yours (Recruit: ' + fmt(calc) + ')'; } else { yours.textContent = ''; }
     });
     var s = Math.round(t * 100 / max);
     form.querySelector('[data-total]').textContent = s;
+    paint(form.querySelector('[data-total]'), s);
     form.querySelector('[data-total-note]').textContent = own ? 'Includes your own points' : 'Worked out by Recruit';
     if (ring) { ring.style.setProperty('--v', Math.min(s, 100) + '%'); ring.querySelector('b').textContent = s; }
   }

@@ -37,7 +37,7 @@ $pid = (int) $a['id'];
     <h2><a href="/roles/<?= (int) $a['role_id'] ?>"><?= e($a['title']) ?></a></h2><?= e($a['client']) ?>
     <?= $appShort ? ' <span class="chip shorted" style="text-decoration:none">✓ ' . e($a['stage'] ?? 'Shortlisted') . '</span>' : '' ?></div>
   <?php $tr = fn (?string $s): string => ['good' => '#006400', 'watch' => '#c2410c', 'bad' => '#dc143c'][$s] ?? '#9b95ad'; // colour rules, 15 Dec 2026 ?>
-  <?= $ring($eff === null ? '–' : (string) $eff, $eff ?? 0, $tr($eff === null ? null : ($eff >= 75 ? 'good' : ($eff >= 55 ? 'watch' : 'bad'))), 'Score', $isOwn ? 'includes your own points' : 'Recruit\'s ranking', 'score-ring-' . $pid) ?>
+  <?= $ring($eff === null ? '–' : (string) $eff, $eff ?? 0, $tr($eff === null ? null : ($eff >= 70 ? 'good' : ($eff >= 40 ? 'watch' : 'bad'))), 'Score', $isOwn ? 'includes your own points' : 'Recruit\'s ranking', 'score-ring-' . $pid) ?>
   <?php if ($ck): ?><?= $ring($ckOk . '/' . count($ck['lines']), count($ck['lines']) ? $ckOk / count($ck['lines']) * 100 : 0, $tr(count($ck['lines']) - $ckOk <= 0 ? 'good' : (count($ck['lines']) - $ckOk === 1 ? 'watch' : 'bad')), 'Checklist', 'points met') ?><?php endif; ?>
   <?php if ($mustRule): ?><?= $ring('✓', 100, $tr(!empty($must['fresher']) && (float) ($must['points'] ?? 0) < (float) ($must['max'] ?? 50) ? 'watch' : 'good'), 'Must-haves', e($mustRule)) ?><?php elseif ($mustTotal): ?><?= $ring($mustMet . '/' . $mustTotal, $mustMet / $mustTotal * 100, $tr($mustTotal - $mustMet <= 0 ? 'good' : ($mustTotal - $mustMet === 1 ? 'watch' : 'bad')), 'Must-haves', 'found or confirmed') ?><?php endif; ?>
   <?php if ($f && $f['status'] === 'done'): ?><?= $ring((string) (int) $f['score'], (int) $f['score'], '#8a5cc6', 'Claude', e($f['band']) . ($f['outdated'] ? ' · role changed' : '')) ?><?php endif; ?>
@@ -179,15 +179,18 @@ $pid = (int) $a['id'];
     <?php if (!$parts): ?><p class="muted small" style="margin:0">Not scored yet.</p><?php else:
       $sumMax = array_sum(array_map(fn ($p) => (float) $p['max'], $parts)); ?>
       <form method="post" action="/applications/<?= $pid ?>/override" data-score-form data-max="<?= e((string) $sumMax) ?>" data-ring="score-ring-<?= $pid ?>"><?= csrf() ?>
-        <?php foreach ($parts as $k => $p): $calc = round((float) $p['points'], 1); $top = (float) $p['max'] * ($k === 'qualification' ? \Eshcol\Ats\Services\Scorer::QUAL_TIERS['top'] : 1);
-          $val = array_key_exists($k, $own) ? (float) $own[$k] : $calc; $nf = fn ($x) => rtrim(rtrim(number_format((float) $x, 1), '0'), '.'); ?>
-          <div class="cp-sl">
+        <?php $band = fn (float $pct) => $pct >= 70 ? 'sl-g' : ($pct >= 40 ? 'sl-o' : 'sl-r'); // 15 Dec 2026: green 70% and up, orange 40 to 69, red below 40
+        foreach ($parts as $k => $p): $calc = round((float) $p['points'], 1);
+          $val = array_key_exists($k, $own) ? (float) $own[$k] : $calc; $nf = fn ($x) => rtrim(rtrim(number_format((float) $x, 1), '0'), '.');
+          // Full marks fill the bar (15 Dec 2026). The qualification reward (higher level, professional) stretches it only when earned.
+          $top = max((float) $p['max'], $calc, $val); $full = max((float) $p['max'], 0.5); ?>
+          <div class="cp-sl <?= $band($val * 100 / $full) ?>">
             <div class="cp-sl-top"><label for="sl-<?= $pid ?>-<?= e($k) ?>"><?= e($p['label']) ?></label><b><output><?= $nf($val) ?></output> / <?= (int) $p['max'] ?></b></div>
-            <input type="range" id="sl-<?= $pid ?>-<?= e($k) ?>" name="parts[<?= e($k) ?>]" min="0" max="<?= e((string) $top) ?>" step="0.5" value="<?= e((string) $val) ?>" data-calc="<?= e((string) $calc) ?>">
+            <input type="range" id="sl-<?= $pid ?>-<?= e($k) ?>" name="parts[<?= e($k) ?>]" min="0" max="<?= e((string) $top) ?>" step="0.5" value="<?= e((string) $val) ?>" data-calc="<?= e((string) $calc) ?>" data-full="<?= e((string) $full) ?>">
             <div class="cp-why"><?= e($p['note']) ?><span class="cp-yours"><?= array_key_exists($k, $own) ? '· yours (Recruit: ' . $nf($calc) . ')' : '' ?></span></div>
           </div>
         <?php endforeach; ?>
-        <div class="cp-total"><div><span class="label">Score</span><span class="small muted" data-total-note><?= $isOwn ? 'Includes your own points' : 'Worked out by Recruit' ?></span></div><b data-total><?= $eff ?? '–' ?></b></div>
+        <div class="cp-total"><div><span class="label">Score</span><span class="small muted" data-total-note><?= $isOwn ? 'Includes your own points' : 'Worked out by Recruit' ?></span></div><b data-total class="<?= $eff !== null ? $band((float) $eff) : '' ?>"><?= $eff ?? '–' ?></b></div>
         <input type="text" name="override_reason" maxlength="255" value="<?= e((string) $a['override_reason']) ?>" placeholder="Why your own points? e.g. Spoke to her: has payroll experience not on the CV" aria-label="Why your own points" style="width:100%;margin-top:10px">
         <div class="actions" style="margin-top:8px"><button class="btn small" type="submit">Save my score</button><button class="btn ghost small" type="submit" name="reset" value="1" formnovalidate>Back to Recruit's score</button></div>
       </form>
