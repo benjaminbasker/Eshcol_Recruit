@@ -112,6 +112,11 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
       <?php foreach ($flashes as [$type, $msg]): ?>
         <div class="flash <?= e($type) ?>" role="status"><?= icon($type === 'error' ? 'alert' : ($type === 'ok' ? 'check' : 'bell'), 'sm') ?><div><?= e($msg) ?></div></div>
       <?php endforeach; ?>
+      <?php if ($stageUndo = \Eshcol\Ats\Services\StageUndo::toShow()): // Undo after Not suitable (17 Dec 2026) ?>
+        <div class="flash ok undo-offer" role="status"><?= icon('check', 'sm') ?><div><?= e($stageUndo['name']) ?> is now Not suitable.
+          <form method="post" action="/stage-undo" class="undo-form"><?= csrf() ?><input type="hidden" name="token" value="<?= e($stageUndo['token']) ?>"><button class="btn small ghost" type="submit">Undo</button></form>
+          <span class="small muted">for <?= \Eshcol\Ats\Services\StageUndo::MINUTES ?> minutes</span></div></div>
+      <?php endif; ?>
       <?= $content ?>
       <?php if ($settingsRail): ?></div></div><?php endif; ?>
     </div>

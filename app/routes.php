@@ -130,6 +130,7 @@ $router->post('/settings/routing', [SettingsController::class, 'saveRouting']);
 $router->get('/cv/{id}', [CandidateController::class, 'downloadCv']);
 $router->post('/cv/{id}/text', [CandidateController::class, 'saveCvText']);
 $router->post('/applications/{id}/stage', [CandidateController::class, 'stage']);
+$router->post('/stage-undo', [CandidateController::class, 'stageUndo']); // Undo after Not suitable (17 Dec 2026)
 $router->post('/applications/{id}/override', [CandidateController::class, 'override']);
 $router->post('/applications/{id}/must-confirm', [CandidateController::class, 'mustConfirm']);
 

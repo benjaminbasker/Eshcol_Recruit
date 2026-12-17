@@ -929,14 +929,29 @@ final class CandidateController extends Controller
             Http::flash('error', $why);
             Http::redirect('/candidates/' . (int) $a['candidate_id'] . '#decide-' . $appId);
         }
+        // Not suitable gets an Undo on the next page (17 Dec 2026): everything it moved is put back.
+        $undoable = ($_POST['ajax'] ?? '') !== '1' && \Eshcol\Ats\Services\Stages::is($this->app, $to, \Eshcol\Ats\Services\Stages::NOT_SUITABLE)
+            && (int) $a['stage_id'] !== $to;
+        $mark = $undoable ? \Eshcol\Ats\Services\StageUndo::mark($this->app) : null;
         $this->moveStage($a, $to, $this->str('note', 255));
         if (($_POST['ajax'] ?? '') === '1') {
             Http::json(['ok' => true, 'stage_id' => $to]);
         }
         // Only ever return to a page on this app (a path starting with one slash), and to this candidate's row in it
         // (17 Nov 2026: changing a stage from a list sent you back to the top).
-        $back = (string) ($_POST['back'] ?? '');
-        Http::redirect(self::backToRow($back, $appId, '/roles/' . (int) $a['role_id']));
+        $back = self::backToRow((string) ($_POST['back'] ?? ''), $appId, '/roles/' . (int) $a['role_id']);
+        if ($mark !== null) {
+            \Eshcol\Ats\Services\StageUndo::offer($this->app, $a, $mark, $back);
+        }
+        Http::redirect($back);
+    }
+
+    /** The Undo offered after Not suitable (17 Dec 2026): back to the same page and row. */
+    public function stageUndo(): never
+    {
+        [$ok, $msg, $back] = \Eshcol\Ats\Services\StageUndo::undo($this->app, (string) ($_POST['token'] ?? ''), (int) Auth::user()['id']);
+        Http::flash($ok ? 'ok' : 'error', $msg);
+        Http::redirect(preg_match('#^/(?![/\\\\])[^\s]*$#', $back) ? $back : '/');
     }
 
     /** $back (a path on this app, else $fallback) with "#app-{id}" for the row, replacing any anchor it had. Pure. */
