@@ -9,7 +9,7 @@ use Eshcol\Ats\App;
  * Where a candidate lives, as a district and a state, and the tier a position gives that place
  * (Benjamin, 21 Nov 2026, Trainee Technicians at a plant in Thiruvallur): Chennai, Kancheepuram,
  * Tiruvallur and Chengalpattu first; the rest of Tamil Nadu (and Puducherry) second; Andhra Pradesh,
- * Telangana, Karnataka and Kerala third; anywhere else Not suitable.
+ * Telangana, Karnataka and Kerala third. Anywhere else is kept and asked about moving (15 Dec 2026); only a No takes them off.
  *
  * The district comes from, in order: the district they chose on the details form; their locality; their
  * town (database update 076 gives every town and locality the app knows a district and state, from
