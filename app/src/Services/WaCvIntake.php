@@ -91,10 +91,15 @@ final class WaCvIntake
         if (!in_array($ext, self::FILE_TYPES, true)) {
             return ['cv_skipped_type', null];
         }
-        if (!self::linkOk($doc['link'])) {
+        if ($doc['link'] === '' && ($doc['media_id'] ?? '') !== '') {
+            // Meta direct (19 Dec 2026): no link in the message, only Meta's media id. Ask Meta for the file's
+            // short-lived address, then fetch it with our token.
+            [$bytes, $err] = self::$fetch ? (self::$fetch)('meta:' . $doc['media_id']) : $this->downloadMeta((string) $doc['media_id']);
+        } elseif (!self::linkOk($doc['link'])) {
             return ['cv_failed_link', null];
+        } else {
+            [$bytes, $err] = self::$fetch ? (self::$fetch)($doc['link']) : $this->download($doc['link']);
         }
-        [$bytes, $err] = self::$fetch ? (self::$fetch)($doc['link']) : $this->download($doc['link']);
         if ($bytes === null || $bytes === '') {
             return ['cv_failed_download', null];
         }
@@ -165,7 +170,9 @@ final class WaCvIntake
                         continue;
                     }
                     $d = (array) ($m['document'] ?? []);
-                    return $link === '' ? null : ['link' => $link, 'filename' => (string) ($d['filename'] ?? ''), 'mime' => (string) ($d['mime_type'] ?? ''),
+                    // WABridge gives its own link; Meta direct gives only the media id (19 Dec 2026).
+                    $media = preg_match('/^\d{5,30}$/', (string) ($d['id'] ?? '')) ? (string) $d['id'] : '';
+                    return $link === '' && $media === '' ? null : ['link' => $link, 'media_id' => $media, 'filename' => (string) ($d['filename'] ?? ''), 'mime' => (string) ($d['mime_type'] ?? ''),
                         'forwarded' => !empty($m['context']['forwarded'])];
                 }
             }
@@ -188,10 +195,30 @@ final class WaCvIntake
         return mb_substr($n !== '' ? $n : 'WhatsApp CV.pdf', -150);
     }
 
+    /** Meta's file host for media downloads (lookaside.fbsbx.com). */
+    public static function metaLinkOk(string $link): bool
+    {
+        $u = parse_url($link);
+        $h = strtolower((string) ($u['host'] ?? ''));
+        return is_array($u) && ($u['scheme'] ?? '') === 'https' && ($h === 'lookaside.fbsbx.com' || str_ends_with($h, '.fbsbx.com')) && empty($u['user']) && empty($u['port']);
+    }
+
     /** @return array{0: ?string, 1: ?string} bytes, error */
-    private function download(string $url): array
+    private function downloadMeta(string $mediaId): array
+    {
+        [$j, $err] = (new WaBridge($this->app))->meta('GET', $mediaId);
+        $url = (string) ($j['url'] ?? '');
+        if ($err || !self::metaLinkOk($url)) {
+            return [null, $err ?? 'Meta gave no file address'];
+        }
+        return $this->download($url, ['Authorization: Bearer ' . (string) \Eshcol\Ats\Secrets::get($this->app, 'meta_wa_token'), 'User-Agent: EshcolRecruit/1.0']);
+    }
+
+    /** @return array{0: ?string, 1: ?string} bytes, error */
+    private function download(string $url, array $headers = []): array
     {
         $ch = curl_init($url);
+        $headers && curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         $bytes = '';
         $tooBig = false;
         curl_setopt_array($ch, [CURLOPT_TIMEOUT => 30, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
@@ -245,7 +272,7 @@ final class WaCvIntake
             str_ends_with($h, '_fwd') => 'Forwarded by someone else: added, sender not messaged',
             $h === 'cv_skipped_type' => 'Not a CV file (photo or other type): open it on the phone',
             $h === 'cv_failed_read' => 'Could not be read: open it on the phone',
-            $h === 'cv_failed_download', $h === 'cv_failed_link', $h === 'cv_failed_no_link' => 'Could not be downloaded from WABridge: open it on the phone',
+            $h === 'cv_failed_download', $h === 'cv_failed_link', $h === 'cv_failed_no_link' => 'Could not be downloaded: open it on the phone',
             default => $h,
         };
     }

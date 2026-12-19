@@ -341,6 +341,7 @@ $router->get('/n/{token}', [\Eshcol\Ats\Controllers\NoLongerController::class, '
 $router->post('/n/{token}', [\Eshcol\Ats\Controllers\NoLongerController::class, 'confirm'], public: true);
 $router->post('/settings/whatsapp', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'save']);
 $router->post('/settings/whatsapp/sync', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'sync']);
+$router->post('/settings/whatsapp/meta', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'saveMeta']);
 $router->post('/settings/whatsapp/test', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'test']);
 $router->post('/settings/whatsapp/details-reminders/cancel', [\Eshcol\Ats\Controllers\WaBridgeController::class, 'cancelDetailsReminders']);
 // WABridge's webhook: replies, button taps and delivery reports (secret in the address, 28 Nov 2026)

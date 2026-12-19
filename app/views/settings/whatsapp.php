@@ -9,8 +9,27 @@ foreach ($wa['templates'] as $t) {
 ?>
 <div class="page-head"><div><p class="eyebrow"><a href="/settings">Settings</a> › WhatsApp</p><h1>WhatsApp to candidates</h1></div></div>
 
+<section class="card" style="max-width:900px" id="provider">
+  <div class="card-head"><h2>How messages go</h2><span class="chip <?= $wa['live'] ? 'yes' : 'flag' ?>" style="text-decoration:none">Through <?= e($wa['provider_name']) ?><?= $wa['live'] ? '' : ' (sending off)' ?></span></div>
+  <p class="small">Same number, same templates, same replies page: only the route changes. Changing it reads the templates again from that side and holds anything waiting until then. To go back, choose the other one and save.</p>
+  <form method="post" action="/settings/whatsapp/meta" autocomplete="off"><?= csrf() ?>
+    <label><input type="radio" name="provider" value="wabridge"<?= $wa['provider'] === 'wabridge' ? ' checked' : '' ?><?= $wa['wabridge_ready'] ? '' : ' disabled' ?>> WABridge</label>
+    &nbsp; <label><input type="radio" name="provider" value="meta"<?= $wa['provider'] === 'meta' ? ' checked' : '' ?>> Meta direct (our own app, Eshcol Recruit Messaging)</label>
+    <div class="row" style="margin-top:10px">
+      <div class="field"><label for="m-phone">Phone number ID</label><input type="text" id="m-phone" name="meta_phone_id" inputmode="numeric" value="<?= e($wa['meta']['phone_id']) ?>" placeholder="WhatsApp Manager, Phone numbers"></div>
+      <div class="field"><label for="m-waba">WhatsApp account ID</label><input type="text" id="m-waba" name="meta_waba_id" inputmode="numeric" value="<?= e($wa['meta']['waba_id']) ?>" placeholder="WhatsApp Manager, account selector"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="m-token">Access token</label><input type="password" id="m-token" name="meta_token" autocomplete="new-password" placeholder="<?= $wa['meta']['has_token'] ? 'Saved (leave empty to keep it)' : 'System user token, from Business Settings' ?>"><p class="hint">Type it here, never in a chat.</p></div>
+      <div class="field"><label for="m-secret">App secret</label><input type="password" id="m-secret" name="meta_secret" autocomplete="new-password" placeholder="<?= $wa['meta']['has_secret'] ? 'Saved (leave empty to keep it)' : 'Meta app, App settings, Basic' ?>"><p class="hint">Lets Recruit check that replies really come from Meta.</p></div>
+    </div>
+    <p class="small muted">For Meta's webhook use the address under Replies below; for its verify token, any word (the address itself is the secret). Subscribe to messages, smb_message_echoes and account_update.</p>
+    <div class="actions"><button class="btn" type="submit">Save</button></div>
+  </form>
+</section>
+
 <section class="card" style="max-width:900px">
-  <div class="card-head"><h2>WABridge</h2><span class="chip <?= $wa['live'] ? 'yes' : 'flag' ?>" style="text-decoration:none"><?= $wa['live'] ? 'Sending' : 'Off' ?></span></div>
+  <div class="card-head"><h2>WABridge</h2><span class="chip <?= $wa['provider'] === 'wabridge' && $wa['live'] ? 'yes' : 'flag' ?>" style="text-decoration:none"><?= $wa['provider'] !== 'wabridge' ? 'Not in use' : ($wa['live'] ? 'Sending' : 'Off') ?></span></div>
   <p class="small">Candidates get a WhatsApp from +91 81228 12340 alongside the thank-you email, the interview email and the interview-day reminder. Only templates Meta has approved are sent. Anyone marked do not contact, or who asked to be removed, gets nothing. Replies come to the WhatsApp Business app on your phone. <?= (int) $wa['queued'] ?> waiting, <?= (int) $wa['held'] ?> held for a template.</p>
   <form method="post" action="/settings/whatsapp" autocomplete="off"><?= csrf() ?>
     <div class="row">
@@ -25,7 +44,7 @@ foreach ($wa['templates'] as $t) {
 
 <section class="card" style="max-width:900px" id="webhook">
   <h2>Replies (webhook)</h2>
-  <p class="small">Give WABridge this address so replies and button taps come back to Recruit as well as to your phone. Keep it private: anyone with it could post here.</p>
+  <p class="small">Give <?= e($wa['provider_name']) ?> this address so replies and button taps come back to Recruit as well as to your phone. Keep it private: anyone with it could post here.</p>
   <p><input type="text" readonly value="<?= e($wa['webhook']) ?>" onclick="this.select()" style="width:100%;font-family:monospace" aria-label="Webhook address"></p>
   <p class="small"><b>Last reply received:</b> <?= $wa['last_reply'] ? e(nice_date($wa['last_reply'], true)) : 'none yet' ?>. The replies themselves are on the <a href="/whatsapp">WhatsApp</a> page, with what Recruit did under each one.</p>
   <p class="small muted">A reply of STOP turns WhatsApp off for that candidate.</p>
@@ -85,15 +104,15 @@ foreach ($wa['templates'] as $t) {
       $v2on = (bool) array_filter($v2, fn ($t) => $t['status'] === 'APPROVED'); ?>
     <tr><td><b><?= e($label) ?></b><br><span class="small muted"><?= e($n) ?></span>
         <?php if ($v2): ?><br><span class="small muted"><?= e($n . '_v2') ?> · newer wording</span><?php endif; ?></td>
-      <td><?php if (!$ts && !$v2): ?><span class="chip flag" style="text-decoration:none">Not in WABridge yet</span><?php else: ?>
+      <td><?php if (!$ts && !$v2): ?><span class="chip flag" style="text-decoration:none">Not in <?= e($wa['provider_name']) ?> yet</span><?php else: ?>
         <?= $ts ? $chips($ts) . ($v2on ? '<span class="small muted">not used now</span>' : '') : '' ?>
         <?php if ($v2): ?><br><?= $chips($v2) ?><span class="small<?= $v2on ? '' : ' muted' ?>"><?= $v2on ? '<b>in use</b>' : 'used once approved' ?></span><?php endif; ?>
       <?php endif; ?></td></tr>
   <?php endforeach; ?>
   <?php foreach ($byName as $n => $ts): if (isset($shown[$n])) { continue; } ?>
-    <tr><td><b>Other template in WABridge</b><br><span class="small muted"><?= e($n) ?></span></td><td><?= $chips($ts) ?><span class="small muted">not used by Recruit</span></td></tr>
+    <tr><td><b>Other template in <?= e($wa['provider_name']) ?></b><br><span class="small muted"><?= e($n) ?></span></td><td><?= $chips($ts) ?><span class="small muted">not used by Recruit</span></td></tr>
   <?php endforeach; ?></tbody></table>
-  <?php if ($wa['configured']): ?><form method="post" action="/settings/whatsapp/sync" class="actions" style="margin-top:8px"><?= csrf() ?><button class="btn ghost small" type="submit">Sync templates from WABridge</button>
+  <?php if ($wa['configured']): ?><form method="post" action="/settings/whatsapp/sync" class="actions" style="margin-top:8px"><?= csrf() ?><button class="btn ghost small" type="submit">Sync templates from <?= e($wa['provider_name']) ?></button>
     <span class="small muted"><?= $wa['synced'] ? 'Last synced ' . e(nice_date($wa['synced'])) . '.' : 'Not synced yet.' ?></span></form><?php endif; ?>
   <?php if ($wa['live']): ?>
   <details style="margin-top:10px"><summary class="btn ghost small">Send a test</summary>
@@ -111,7 +130,7 @@ foreach ($wa['templates'] as $t) {
 <?php $sum = $wa['summary'] ?? null; if ($sum && $sum['total']): ?>
 <section class="card" style="max-width:900px" id="delivery">
   <h2>How the last 30 days' messages fared</h2>
-  <p class="muted small">From WABridge's delivery reports (the WABridge panel's own DLR reports leave out what Recruit sends). "sent" means it never reached the phone: off, not on WhatsApp, or held back by Meta.</p>
+  <p class="muted small">From the delivery reports (<?= e($wa['provider_name']) ?>). "sent" means it never reached the phone: off, not on WhatsApp, or held back by Meta.</p>
   <table class="list compact"><thead><tr><th>Result</th><th>Messages</th><th>Share</th></tr></thead><tbody>
     <?php foreach ($sum['results'] as $r): ?><tr><td class="small"><?= e((string) $r['result']) ?></td><td class="small"><?= (int) $r['n'] ?></td><td class="small"><?= round(100 * (int) $r['n'] / $sum['total']) ?>%</td></tr><?php endforeach; ?>
   </tbody></table>

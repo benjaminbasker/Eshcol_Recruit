@@ -25,6 +25,9 @@ final class WaBridgeController extends Controller
         $W = new WaBridge($this->app);
         $this->view('settings/whatsapp', ['title' => 'WhatsApp', 'wa' => ['has_keys' => Secrets::has($this->app, 'wabridge_app_key') && Secrets::has($this->app, 'wabridge_auth_key'),
             'device' => (string) $this->app->setting('wa_device_id', ''), 'configured' => $W->configured(), 'live' => $this->app->setting('wa_live', '0') === '1',
+            'provider' => $W->provider(), 'provider_name' => $W->providerName(), 'wabridge_ready' => Secrets::has($this->app, 'wabridge_app_key') && Secrets::has($this->app, 'wabridge_auth_key') && trim((string) $this->app->setting('wa_device_id', '')) !== '',
+            'meta' => ['has_token' => Secrets::has($this->app, 'meta_wa_token'), 'has_secret' => Secrets::has($this->app, 'meta_app_secret'), 'ready' => WaBridge::metaConfigured($this->app),
+                'phone_id' => (string) $this->app->setting('meta_phone_number_id', ''), 'waba_id' => (string) $this->app->setting('meta_waba_id', '')],
             'templates' => $W->templates(), 'failed' => $W->failed(30),'summary' => $W->deliverySummary(30), 'synced' => $this->db->col('SELECT MAX(synced_at) FROM whatsapp_templates'),
             'auto' => ['selected' => $this->app->setting('wa_auto_selected', '1') === '1', 'not_selected' => $this->app->setting('wa_auto_not_selected', '1') === '1', 'replies' => \Eshcol\Ats\Services\WaAutoReply::enabled($this->app),
                 'joining_time' => date('H:i', strtotime('2000-01-01 ' . $this->app->setting('joining_report_time', '9:00 AM')))],
@@ -58,6 +61,53 @@ final class WaBridgeController extends Controller
         $this->back(null, !empty($_POST['live']) ? 'Saved. Approved templates now go out on WhatsApp.' : 'Saved. Messages stay in the outbox until you switch sending on.');
     }
 
+    /**
+     * Meta direct (19 Dec 2026): the token and app secret (typed by the owner, kept encrypted), the phone number ID and
+     * the WhatsApp account ID, and which way messages go. Changing the way re-reads the templates from that side, as
+     * each side knows them differently; anything waiting is held until then and released after.
+     */
+    public function saveMeta(): never
+    {
+        Auth::requireOwner();
+        $token = trim((string) ($_POST['meta_token'] ?? ''));
+        $secret = trim((string) ($_POST['meta_secret'] ?? ''));
+        $phone = trim((string) ($_POST['meta_phone_id'] ?? ''));
+        $waba = trim((string) ($_POST['meta_waba_id'] ?? ''));
+        $provider = ($_POST['provider'] ?? '') === 'meta' ? 'meta' : 'wabridge';
+        if ($token !== '' && !preg_match('/^[A-Za-z0-9_-]{40,600}$/', $token)) {
+            $this->back('The Meta token does not look right. Copy it again from Business Settings, System users, Generate token.', '');
+        }
+        if ($secret !== '' && !preg_match('/^[a-f0-9]{32}$/', $secret)) {
+            $this->back('The App secret is the 32-character code on the Meta app, App settings, Basic, App secret (Show).', '');
+        }
+        foreach (['phone number ID' => $phone, 'WhatsApp account ID' => $waba] as $what => $v) {
+            if ($v !== '' && !preg_match('/^\d{6,25}$/', $v)) {
+                $this->back("The $what is a long number with no spaces (WhatsApp Manager, Phone numbers, or the API Setup page).", '');
+            }
+        }
+        $token !== '' && Secrets::put($this->app, 'meta_wa_token', $token);
+        $secret !== '' && Secrets::put($this->app, 'meta_app_secret', $secret);
+        $set = fn (string $k, string $v) => $this->db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $v]);
+        $phone !== '' && $set('meta_phone_number_id', $phone);
+        $waba !== '' && $set('meta_waba_id', $waba);
+        if ($provider === 'meta' && !WaBridge::metaConfigured($this->app)) {
+            $this->back('Saved, but messages still go through WABridge: enter the Meta token, phone number ID and WhatsApp account ID first.', '');
+        }
+        $W = new WaBridge($this->app);
+        $was = $W->provider();
+        $set('wa_provider', $provider);
+        Audit::log('whatsapp_provider_saved', 'setting', null, ['provider' => $provider, 'was' => $was, 'keys_changed' => $token !== '' || $secret !== '']);
+        if ($was === $provider) {
+            $this->back(null, 'Saved.');
+        }
+        $this->db->run("UPDATE whatsapp_queue SET status = 'held', last_error = 'Waiting for the templates to be read again after changing how messages go' WHERE status = 'queued'");
+        $W = new WaBridge($this->app);
+        [$n, $err] = $W->syncTemplates();
+        $released = $err ? 0 : $W->release();
+        $this->back($err ? "Messages now go through {$W->providerName()}, but the templates could not be read: $err. Nothing is sent until Sync templates works." : null,
+            "Messages now go through {$W->providerName()}. $n template(s) read." . ($released ? " $released waiting message(s) released." : '') . ' To go back, choose the other way and save.');
+    }
+
     /** Which stage changes send a WhatsApp on their own, and the reporting time in the joining reminder. */
     public function auto(): never
     {
@@ -83,7 +133,7 @@ final class WaBridgeController extends Controller
         $W = new WaBridge($this->app);
         [$n, $err] = $W->syncTemplates();
         $released = $err ? 0 : $W->release();
-        $this->back($err, "$n template(s) from WABridge." . ($released ? " $released waiting message(s) released." : ''));
+        $this->back($err, "$n template(s) from {$W->providerName()}." . ($released ? " $released waiting message(s) released." : ''));
     }
 
     /** Send one approved template to a number, with values typed in, to see it arrive. Sent straight away. */
@@ -123,7 +173,22 @@ final class WaBridgeController extends Controller
             Http::json(['ok' => true]);
         }
         $raw = (string) file_get_contents('php://input', false, null, 0, 262144);
+        // Meta signs every call with the app secret (X-Hub-Signature-256). Once the secret is saved, a signed call
+        // that does not match is refused; WABridge's calls carry no signature and are taken as before.
+        $sig = (string) ($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '');
+        if ($sig !== '' && !self::signatureOk($raw, $sig, Secrets::get($this->app, 'meta_app_secret'))) {
+            Http::json(['ok' => false], 403);
+        }
         Http::json(['ok' => true, 'recorded' => $in->record($raw)]);
+    }
+
+    /** True when there is no app secret saved yet, or the signature matches it. */
+    public static function signatureOk(string $raw, string $sig, ?string $secret): bool
+    {
+        if ($secret === null || $secret === '') {
+            return true;
+        }
+        return hash_equals('sha256=' . hash_hmac('sha256', $raw, $secret), strtolower(trim($sig)));
     }
 
     /** Details reminders you queued earlier and not gone yet. */

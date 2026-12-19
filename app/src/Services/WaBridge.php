@@ -13,10 +13,16 @@ use Eshcol\Ats\Secrets;
  * name is matched to WABridge's template ID by "Sync templates". Messages are queued and sent by the scheduled job;
  * delivery is fetched afterwards (getdlr). Not live on this PC, or until the owner switches sending on: messages are
  * then written to storage/wa-outbox instead.
+ *
+ * Meta direct (19 Dec 2026): Settings › WhatsApp can send through Meta's Cloud API instead (provider "meta", our own
+ * Tech Provider app). Same queue, same templates by name, same webhook; only the call underneath changes, so going
+ * back to WABridge is one setting. Meta keys: a system user token and the app secret (Secrets, typed in by the
+ * owner), the phone number ID and the WhatsApp account ID (Settings). Delivery comes back on the webhook, not by asking.
  */
 final class WaBridge
 {
     public const BASE = 'https://web.wabridge.com/api/';
+    public const GRAPH = 'https://graph.facebook.com/v23.0/';
     /** Final delivery states (no need to ask again). */
     private const FINAL = ['delivered', 'read', 'failed', 'deleted', 'undelivered'];
     /** Candidate templates whose {{1}} is not the first name. */
@@ -24,19 +30,71 @@ final class WaBridge
 
     /** @var null|callable(string $endpoint, array $payload): array{0: int, 1: string} for tests */
     public static $transport = null;
+    /** @var null|callable(string $method, string $url, ?array $body): array{0: int, 1: string} for tests (Meta) */
+    public static $metaTransport = null;
 
     public function __construct(private readonly App $app)
     {
     }
 
+    /** Which way messages go: 'wabridge' (as before) or 'meta' (Cloud API, direct). */
+    public function provider(): string
+    {
+        return $this->app->setting('wa_provider', 'wabridge') === 'meta' ? 'meta' : 'wabridge';
+    }
+
+    public function providerName(): string
+    {
+        return $this->provider() === 'meta' ? 'Meta' : 'WABridge';
+    }
+
     public function configured(): bool
     {
+        if ($this->provider() === 'meta') {
+            return self::metaConfigured($this->app);
+        }
         return Secrets::has($this->app, 'wabridge_app_key') && Secrets::has($this->app, 'wabridge_auth_key') && trim((string) $this->app->setting('wa_device_id', '')) !== '';
+    }
+
+    public static function metaConfigured(App $app): bool
+    {
+        return Secrets::has($app, 'meta_wa_token') && preg_match('/^\d{6,25}$/', (string) $app->setting('meta_phone_number_id', '')) === 1
+            && preg_match('/^\d{6,25}$/', (string) $app->setting('meta_waba_id', '')) === 1;
     }
 
     public function live(): bool
     {
-        return (!$this->app->isLocal() || self::$transport !== null) && $this->app->setting('wa_live', '0') === '1' && $this->configured();
+        $stub = $this->provider() === 'meta' ? self::$metaTransport : self::$transport;
+        return (!$this->app->isLocal() || $stub !== null) && $this->app->setting('wa_live', '0') === '1' && $this->configured();
+    }
+
+    /** One Graph API call. @return array{0: ?array, 1: ?string} the JSON reply, or an error in plain words */
+    public function meta(string $method, string $path, ?array $body = null): array
+    {
+        $url = self::GRAPH . ltrim($path, '/');
+        if (self::$metaTransport) {
+            [$code, $raw] = (self::$metaTransport)($method, $url, $body);
+        } else {
+            $ch = curl_init($url);
+            $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_CUSTOMREQUEST => $method,
+                CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . (string) Secrets::get($this->app, 'meta_wa_token'), 'Content-Type: application/json', 'Accept: application/json']];
+            if ($body !== null) {
+                $opt[CURLOPT_POSTFIELDS] = json_encode($body, JSON_UNESCAPED_UNICODE);
+            }
+            curl_setopt_array($ch, $opt);
+            $raw = (string) curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if ($code === 0) {
+                return [null, 'Meta could not be reached: ' . mb_substr(curl_error($ch), 0, 150)];
+            }
+        }
+        $j = json_decode((string) $raw, true);
+        if ($code >= 200 && $code < 300 && is_array($j) && !isset($j['error'])) {
+            return [$j, null];
+        }
+        $e = is_array($j) ? (array) ($j['error'] ?? []) : [];
+        $why = trim((string) ($e['error_data']['details'] ?? $e['error_user_msg'] ?? $e['message'] ?? "HTTP $code"));
+        return [null, mb_substr('Meta said: ' . (isset($e['code']) ? 'Error ' . $e['code'] . ': ' : '') . $why, 0, 300)];
     }
 
     /** An Indian mobile as 91XXXXXXXXXX, or null. */
@@ -84,6 +142,11 @@ final class WaBridge
         if (!$this->live()) {
             return 'WhatsApp sending is off in Settings';
         }
+        if ($this->provider() === 'meta') {
+            [, $err] = $this->meta('POST', $this->app->setting('meta_phone_number_id', '') . '/messages', ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual',
+                'to' => $to, 'type' => 'text', 'text' => ['preview_url' => true, 'body' => mb_substr($text, 0, 4000)]]);
+            return $err;
+        }
         [, $err] = $this->call('createtextmessage', ['destination_number' => $to, 'message' => mb_substr($text, 0, 1000)]);
         return $err;
     }
@@ -92,7 +155,10 @@ final class WaBridge
     public function syncTemplates(): array
     {
         if (!$this->configured()) {
-            return [0, 'Enter the WABridge keys and the device ID first.'];
+            return [0, $this->provider() === 'meta' ? 'Enter the Meta token, phone number ID and WhatsApp account ID first.' : 'Enter the WABridge keys and the device ID first.'];
+        }
+        if ($this->provider() === 'meta') {
+            return $this->syncMetaTemplates();
         }
         [$j, $err] = $this->call('gettemplate', ['limit' => 200]);
         if ($err) {
@@ -121,6 +187,80 @@ final class WaBridge
         });
         Audit::log('whatsapp_templates_synced', 'settings', null, ['templates' => $n]);
         return [$n, null];
+    }
+
+    /**
+     * Meta's templates for our WhatsApp account. Meta sends by name and exact language code (en, en_US), so the code goes
+     * in template_id (where WABridge's own template number went); which buttons take a value goes in the setting
+     * meta_template_buttons, for the send.
+     */
+    private function syncMetaTemplates(): array
+    {
+        $all = [];
+        $path = $this->app->setting('meta_waba_id', '') . '/message_templates?fields=name,status,category,language,components&limit=200';
+        for ($page = 0; $page < 10 && $path !== ''; $page++) {
+            [$j, $err] = $this->meta('GET', $path);
+            if ($err) {
+                return [0, $err];
+            }
+            $all = array_merge($all, (array) ($j['data'] ?? []));
+            $next = (string) ($j['paging']['next'] ?? '');
+            $path = $next !== '' && str_starts_with($next, self::GRAPH) ? substr($next, strlen(self::GRAPH)) : '';
+        }
+        $db = $this->app->db;
+        $n = 0;
+        $buttons = [];
+        $db->tx(function () use ($db, $all, &$n, &$buttons): void {
+            $db->run('DELETE FROM whatsapp_templates');
+            foreach ($all as $t) {
+                if (empty($t['name']) || empty($t['language'])) {
+                    continue;
+                }
+                $body = '';
+                foreach ((array) ($t['components'] ?? []) as $c) {
+                    if (($c['type'] ?? '') === 'BODY') {
+                        $body = (string) ($c['text'] ?? '');
+                    }
+                    if (($c['type'] ?? '') === 'BUTTONS') {
+                        foreach (array_values((array) ($c['buttons'] ?? [])) as $i => $b) {
+                            if (($b['type'] ?? '') === 'URL' && str_contains((string) ($b['url'] ?? ''), '{{')) {
+                                $buttons[$t['name'] . '|' . $t['language']][] = $i;
+                            }
+                        }
+                    }
+                }
+                $code = (string) $t['language'];
+                $db->run('INSERT INTO whatsapp_templates (name, language, template_id, status, category, body, synced_at) VALUES (?, ?, ?, ?, ?, ?, NOW())
+                    ON DUPLICATE KEY UPDATE template_id = VALUES(template_id), status = VALUES(status), category = VALUES(category), body = VALUES(body), synced_at = NOW()',
+                    [mb_substr((string) $t['name'], 0, 80), strtolower(substr($code, 0, 2)), mb_substr($code, 0, 40), strtoupper((string) ($t['status'] ?? '')),
+                        mb_substr((string) ($t['category'] ?? ''), 0, 20) ?: null, $body ?: null]);
+                $n++;
+            }
+            $db->run("INSERT INTO settings (k, v) VALUES ('meta_template_buttons', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [json_encode($buttons)]);
+        });
+        Audit::log('whatsapp_templates_synced', 'settings', null, ['templates' => $n, 'provider' => 'meta']);
+        return [$n, null];
+    }
+
+    /** One template message through Meta. @return array{0: ?string, 1: ?string} message id (wamid), error */
+    private function sendMetaTemplate(string $to, array $t, array $vars, array $buttonVars): array
+    {
+        $components = [];
+        if ($vars) {
+            $components[] = ['type' => 'body', 'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => (string) $v], array_values($vars))];
+        }
+        if ($buttonVars) {
+            $map = json_decode((string) $this->app->setting('meta_template_buttons', '{}'), true) ?: [];
+            $idx = (array) ($map[$t['name'] . '|' . $t['template_id']] ?? []);
+            foreach (array_values($buttonVars) as $i => $v) {
+                $components[] = ['type' => 'button', 'sub_type' => 'url', 'index' => (string) ($idx[$i] ?? $i), 'parameters' => [['type' => 'text', 'text' => (string) $v]]];
+            }
+        }
+        $tpl = ['name' => $t['name'], 'language' => ['code' => $t['template_id'] ?: $t['language']]];
+        $components && $tpl['components'] = $components;
+        [$j, $err] = $this->meta('POST', $this->app->setting('meta_phone_number_id', '') . '/messages', ['messaging_product' => 'whatsapp', 'recipient_type' => 'individual',
+            'to' => $to, 'type' => 'template', 'template' => $tpl]);
+        return $err ? [null, $err] : [(string) ($j['messages'][0]['id'] ?? '') ?: null, null];
     }
 
     public function templates(): array
@@ -221,8 +361,14 @@ final class WaBridge
                     $db->run('UPDATE whatsapp_queue SET variables = ? WHERE id = ?', [json_encode($vars, JSON_UNESCAPED_UNICODE), $r['id']]);
                 }
             }
-            [$j, $err] = $this->call('createmessage', ['destination_number' => $r['to_number'], 'template_id' => $t['template_id'],
-                'variables' => $vars, 'button_variable' => json_decode((string) ($r['button_vars'] ?? '[]'), true) ?: [], 'media' => '', 'message' => '']);
+            $btns = json_decode((string) ($r['button_vars'] ?? '[]'), true) ?: [];
+            if ($this->provider() === 'meta') {
+                [$mid, $err] = $this->sendMetaTemplate((string) $r['to_number'], $t, $vars, $btns);
+                $j = ['data' => ['messageid' => $mid]];
+            } else {
+                [$j, $err] = $this->call('createmessage', ['destination_number' => $r['to_number'], 'template_id' => $t['template_id'],
+                    'variables' => $vars, 'button_variable' => $btns, 'media' => '', 'message' => '']);
+            }
             if ($err) {
                 $db->run("UPDATE whatsapp_queue SET attempts = attempts + 1, last_error = ?, status = IF(attempts + 1 >= 5, 'failed', 'queued') WHERE id = ?", [mb_substr($err, 0, 500), $r['id']]);
                 $failed++;
@@ -244,7 +390,8 @@ final class WaBridge
     /** Ask WABridge how the last few days' messages fared (delivered, read, failed). */
     public function pollDelivery(int $max = 60): string
     {
-        if (!$this->live()) {
+        if (!$this->live() || $this->provider() === 'meta') {
+            // Meta tells us on the webhook (sent, delivered, read, or failed with the reason): nothing to ask.
             return '';
         }
         $db = $this->app->db;

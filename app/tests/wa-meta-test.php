@@ -1,0 +1,142 @@
+<?php
+/**
+ * WhatsApp through Meta direct (19 Dec 2026), against a stand-in for Meta's Graph API: the provider switch, templates
+ * read from Meta with their exact language code and URL-button positions, a template sent with body values and the
+ * button value at the right index, a free text inside the 24 hours, Meta's errors in plain words, no delivery polling
+ * (the webhook brings it), a delivery status matched by wamid, the webhook signature, a CV's media id, and going back
+ * to WABridge. LOCAL ONLY: throwaway keys and "Zz" candidates. Run: php tests/wa-meta-test.php
+ */
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+use Eshcol\Ats\App;
+use Eshcol\Ats\Controllers\WaBridgeController;
+use Eshcol\Ats\Secrets;
+use Eshcol\Ats\Services\Migrator;
+use Eshcol\Ats\Services\WaBridge;
+use Eshcol\Ats\Services\WaCvIntake;
+use Eshcol\Ats\Services\WaInbox;
+
+$app = App::boot(cli: true);
+if (!$app->isLocal()) {
+    exit("Local only.\n");
+}
+(new Migrator($app))->run();
+$db = $app->db;
+$ok = 0;
+$bad = 0;
+$check = function (string $what, bool $cond) use (&$ok, &$bad): void {
+    $cond ? $ok++ : $bad++;
+    echo ($cond ? '  ok   ' : '  FAIL ') . "$what\n";
+};
+$keys = ['k' => ['wa_provider', 'meta_phone_number_id', 'meta_waba_id', 'meta_template_buttons', 'wa_live'], 's' => ['meta_wa_token', 'meta_app_secret']];
+$saved = [];
+foreach ($keys['k'] as $k) {
+    $saved[$k] = $app->setting($k);
+}
+foreach ($keys['s'] as $k) {
+    $saved['secret_' . $k] = Secrets::get($app, $k);
+}
+$set = fn (string $k, string $v) => $db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $v]);
+$db->run('DELETE FROM whatsapp_queue');
+$db->run('DELETE FROM whatsapp_templates');
+$calls = [];
+$fail = null;
+WaBridge::$metaTransport = function (string $method, string $url, ?array $body) use (&$calls, &$fail): array {
+    $calls[] = [$method, $url, $body];
+    if ($fail) {
+        return [400, json_encode(['error' => ['message' => '(#131026) Message undeliverable', 'code' => 131026, 'error_data' => ['details' => 'Message undeliverable']]])];
+    }
+    if ($method === 'GET' && str_contains($url, '/message_templates')) {
+        return [200, json_encode(['data' => [
+            ['name' => 'application_received', 'language' => 'en', 'status' => 'APPROVED', 'category' => 'UTILITY', 'components' => [['type' => 'BODY', 'text' => 'Hi {{1}}, thanks for applying for {{2}}.']]],
+            ['name' => 'questions_request', 'language' => 'en_US', 'status' => 'APPROVED', 'category' => 'UTILITY', 'components' => [['type' => 'BODY', 'text' => 'Hi {{1}}'],
+                ['type' => 'BUTTONS', 'buttons' => [['type' => 'QUICK_REPLY', 'text' => 'Not interested'], ['type' => 'URL', 'text' => 'Answer', 'url' => 'https://recruit.example/q/{{1}}']]]]],
+        ]])];
+    }
+    if ($method === 'POST' && str_ends_with($url, '/messages')) {
+        return [200, json_encode(['messaging_product' => 'whatsapp', 'messages' => [['id' => 'wamid.ZZ' . count($calls)]]])];
+    }
+    return [404, '{}'];
+};
+$a = $db->insert('candidates', ['full_name' => 'Zz Meta Arun', 'first_name' => 'Arun', 'email' => 'zz.meta.arun@example.test', 'phone' => '98765 12801', 'source' => 'manual']);
+$W = new WaBridge($app);
+
+try {
+    $set('wa_provider', 'wabridge');
+    $check('WABridge is the way until changed', $W->provider() === 'wabridge');
+    $set('wa_provider', 'meta');
+    Secrets::forget($app, 'meta_wa_token');
+    $set('meta_phone_number_id', '');
+    $check('Meta without its keys: not configured, nothing goes', !$W->configured() && !$W->live());
+
+    Secrets::put($app, 'meta_wa_token', str_repeat('Zz', 30));
+    $set('meta_phone_number_id', '1444391038768287');
+    $set('meta_waba_id', '2275354576359398');
+    $set('wa_live', '1');
+    $check('Meta with token, phone number ID and account ID: configured and live', $W->configured() && $W->live() && $W->providerName() === 'Meta');
+
+    [$n, $err] = $W->syncTemplates();
+    $check('templates read from Meta', $n === 2 && $err === null && str_contains((string) $calls[0][1], '2275354576359398/message_templates'));
+    $check('the exact language code is kept (en_US), shown as en', $db->col("SELECT template_id FROM whatsapp_templates WHERE name = 'questions_request' AND language = 'en'") === 'en_US');
+    $btn = json_decode((string) $app->setting('meta_template_buttons', '{}'), true);
+    $check('the URL button that takes a value is found at position 1', ($btn['questions_request|en_US'] ?? null) === [1]);
+
+    $calls = [];
+    $q = $W->toCandidate($a, 'questions_request', ['Projects', 'Trainee Technician'], 'questionnaire', 1, null, ['tok123']);
+    $out = $W->processQueue();
+    $send = $calls[0] ?? [null, '', []];
+    $tpl = $send[2]['template'] ?? [];
+    $check('sent to Meta: POST <phone id>/messages, to 919876512801', $send[0] === 'POST' && str_ends_with((string) $send[1], '1444391038768287/messages') && ($send[2]['to'] ?? '') === '919876512801');
+    $check('template by name and language en_US', ($tpl['name'] ?? '') === 'questions_request' && ($tpl['language']['code'] ?? '') === 'en_US');
+    $check('body values, with the name looked up again (Arun, not Projects)', ($tpl['components'][0]['parameters'] ?? []) === [['type' => 'text', 'text' => 'Arun'], ['type' => 'text', 'text' => 'Trainee Technician']]);
+    $check('button value at index 1', ($tpl['components'][1] ?? []) === ['type' => 'button', 'sub_type' => 'url', 'index' => '1', 'parameters' => [['type' => 'text', 'text' => 'tok123']]]);
+    $check('marked sent with Meta\'s wamid', $db->col('SELECT message_id FROM whatsapp_queue WHERE id = ?', [$q]) === 'wamid.ZZ1' && str_contains($out, '1 sent'));
+
+    $calls = [];
+    $check('no delivery polling with Meta', $W->pollDelivery() === '' && !$calls);
+    $wamid = 'wamid.ZZ1';
+    (new WaInbox($app))->record(json_encode(['object' => 'whatsapp_business_account', 'entry' => [['id' => '2275354576359398', 'changes' => [['field' => 'messages', 'value' => [
+        'messaging_product' => 'whatsapp', 'metadata' => ['display_phone_number' => '15558438856', 'phone_number_id' => '1444391038768287'],
+        'statuses' => [['id' => $wamid, 'status' => 'delivered', 'recipient_id' => '919876512801', 'timestamp' => (string) time()]]]]]]]]));
+    $check('Meta\'s delivered status on the webhook is matched by wamid', $db->col('SELECT dlr_status FROM whatsapp_queue WHERE id = ?', [$q]) === 'delivered');
+
+    $calls = [];
+    $err = $W->sendText('919876512801', 'Hello from the test');
+    $check('a free text goes as type text', $err === null && ($calls[0][2]['type'] ?? '') === 'text' && ($calls[0][2]['text']['body'] ?? '') === 'Hello from the test');
+
+    $fail = true;
+    $q2 = $W->enqueue('9876512801', 'application_received', ['Arun', 'Trainee Technician']);
+    $W->processQueue();
+    $check('Meta\'s error is kept in plain words', str_contains((string) $db->col('SELECT last_error FROM whatsapp_queue WHERE id = ?', [$q2]), 'Meta said: Error 131026: Message undeliverable'));
+    $fail = null;
+
+    $raw = '{"entry":[]}';
+    $check('webhook: no app secret saved yet, taken', WaBridgeController::signatureOk($raw, 'sha256=00', null));
+    $check('webhook: Meta\'s signature matching the app secret, taken', WaBridgeController::signatureOk($raw, 'sha256=' . hash_hmac('sha256', $raw, 'zzsecret'), 'zzsecret'));
+    $check('webhook: a wrong signature, refused', !WaBridgeController::signatureOk($raw, 'sha256=' . hash_hmac('sha256', $raw . 'x', 'zzsecret'), 'zzsecret'));
+
+    $doc = WaCvIntake::document(json_encode(['entry' => [['changes' => [['value' => ['messages' => [['id' => 'wamid.D1', 'type' => 'document', 'from' => '919876512801',
+        'document' => ['id' => '987654321012345', 'filename' => 'Arun CV.pdf', 'mime_type' => 'application/pdf']]]]]]]]]), 'wamid.D1');
+    $check('a CV from Meta: its media id is read (no link)', ($doc['media_id'] ?? '') === '987654321012345' && ($doc['link'] ?? 'x') === '' && $doc['filename'] === 'Arun CV.pdf');
+    $check('only Meta\'s file host is fetched', WaCvIntake::metaLinkOk('https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1') && !WaCvIntake::metaLinkOk('https://evil.example/x') && !WaCvIntake::metaLinkOk('http://lookaside.fbsbx.com/x'));
+
+    $set('wa_provider', 'wabridge');
+    $check('back to WABridge is one setting', $W->provider() === 'wabridge' && $W->providerName() === 'WABridge');
+} finally {
+    WaBridge::$metaTransport = null;
+    foreach ($keys['k'] as $k) {
+        $saved[$k] !== null ? $set($k, (string) $saved[$k]) : $db->run('DELETE FROM settings WHERE k = ?', [$k]);
+    }
+    foreach ($keys['s'] as $k) {
+        $saved['secret_' . $k] !== null ? Secrets::put($app, $k, $saved['secret_' . $k]) : Secrets::forget($app, $k);
+    }
+    $db->run('DELETE FROM whatsapp_inbox WHERE from_number LIKE ?', ['%9876512801']);
+    $db->run('DELETE FROM whatsapp_queue');
+    $db->run('DELETE FROM whatsapp_templates');
+    $db->run("DELETE FROM candidates WHERE full_name LIKE 'Zz Meta%'");
+}
+
+echo "\n$ok passed, $bad failed\n";
+exit($bad ? 1 : 0);
