@@ -117,6 +117,10 @@ try {
     $check('delivery reports: a message not sent by Recruit, failed, with Meta\'s reason', $h !== null && $h['status'] === 'failed' && $h['error'] === 'Error 131049: Held back to keep engagement healthy' && $h['to'] === '98xxxxx801');
     $r1 = $byWhat['questions_request to Zz Meta Arun'] ?? null;
     $check('delivery reports: Recruit\'s own message, by template and candidate, delivered', $r1 !== null && $r1['status'] === 'delivered' && $r1['error'] === null);
+    $dash = (new WaInbox($app))->dashboard(7);
+    $check('dashboard: Recruit\'s message counted as delivered, by template', ($dash['by_template']['questions_request']['delivered'] ?? 0) >= 1 && ($dash['by_source']['Recruit']['total'] ?? 0) >= 1);
+    $check('dashboard: HRMS or phone message counted as failed, with Meta\'s reason', ($dash['by_source']['HRMS, or the phone']['failed'] ?? 0) >= 1 && ($dash['reasons']['Error 131049: Held back to keep engagement healthy'] ?? 0) >= 1);
+    $check('dashboard: totals add up and today is in the days', $dash['totals']['total'] === $dash['totals']['delivered'] + $dash['totals']['failed'] + $dash['totals']['pending'] && isset($dash['by_day'][date('Y-m-d')]) && count($dash['by_day']) === 7);
 
     $calls = [];
     $err = $W->sendText('919876512801', 'Hello from the test');

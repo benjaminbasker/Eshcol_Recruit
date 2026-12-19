@@ -52,7 +52,7 @@ foreach ($wa['templates'] as $t) {
 
 <section class="card" style="max-width:900px" id="wa-reports">
   <h2>Delivery reports (last 7 days)</h2>
-  <p class="small">The latest report for each message sent from the company number: sent, delivered, read or failed. Meta sends every report here, including for messages HRMS sent, so a failure shows Meta's reason.</p>
+  <p class="small">The latest report for each message sent from the company number: sent, delivered, read or failed. Meta sends every report here, including for messages HRMS sent, so a failure shows Meta's reason. Totals by day, sender and template are on the <a href="/settings/whatsapp/dashboard">WhatsApp dashboard</a>.</p>
   <?php if (empty($wa['reports'])): ?>
     <p class="small muted">None yet.</p>
   <?php else: ?>

@@ -19,6 +19,7 @@ $groups = [
         ['/settings/email-delivery', 'Bounces and complaints', 'bounces delivered spam complaints unsubscribed webhook brevo'],
         ['/settings/inbox', 'CV inbox (resume@)', 'inbox resume microsoft outlook mailbox'],
         ['/settings/whatsapp', 'WhatsApp', 'whatsapp wabridge templates reminders automatic'],
+        ['/settings/whatsapp/dashboard', 'WhatsApp dashboard', 'whatsapp dashboard sent delivered read failed reports numbers'],
         ['/settings/whatsapp-answers', 'WhatsApp answers', 'answers claude faq candidate questions facts daily'],
     ],
     'AI and CV reading' => [

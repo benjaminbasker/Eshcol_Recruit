@@ -275,6 +275,108 @@ final class WaInbox
         return $out;
     }
 
+    /**
+     * WhatsApp dashboard (19 Dec 2026, like WABridge's): every message from the company number in the period, by its best
+     * report (read, delivered, failed, sent), per day, per sender (Recruit, or HRMS and the phone), per Recruit template,
+     * Meta's reasons for failures and its billing categories. Meta reports every message on the number to Recruit's webhook,
+     * so HRMS's show too. Recruit's sends Meta refused outright (no report) count as failed.
+     * @return array{days: int, totals: array<string,int>, by_day: array<string,array<string,int>>, by_source: array<string,array<string,int>>,
+     *   by_template: array<string,array<string,int>>, reasons: array<string,int>, categories: array<string,int>}
+     */
+    public function dashboard(int $days = 7): array
+    {
+        $days = max(1, min(90, $days));
+        $db = $this->app->db;
+        $since = date('Y-m-d 00:00:00', strtotime('-' . ($days - 1) . ' days'));
+        $look = date('Y-m-d H:i:s', strtotime($since . ' -2 days'));
+        $rank = ['accepted' => 0, 'sent' => 1, 'failed' => 2, 'delivered' => 3, 'read' => 4];
+        $msgs = [];
+        $info = [];
+        foreach ($db->all("SELECT message_id, LOWER(body) AS st, received_at, payload FROM whatsapp_inbox WHERE kind = 'status' AND message_id IS NOT NULL AND received_at >= ? ORDER BY id", [$look]) as $r) {
+            $id = (string) $r['message_id'];
+            $st = (string) $r['st'];
+            if (!isset($msgs[$id])) {
+                $msgs[$id] = ['first' => (string) $r['received_at'], 'st' => $st];
+            } elseif (($rank[$st] ?? -1) > ($rank[$msgs[$id]['st']] ?? -1)) {
+                $msgs[$id]['st'] = $st;
+            }
+            if ($r['payload'] === null) {
+                continue;
+            }
+            $p = json_decode((string) $r['payload'], true);
+            foreach (is_array($p) ? (array) ($p['entry'] ?? (isset($p['changes']) ? [$p] : [])) : [] as $e) {
+                foreach ((array) ($e['changes'] ?? []) as $c) {
+                    foreach ((array) ($c['value']['statuses'] ?? []) as $s) {
+                        $sid = (string) ($s['id'] ?? '');
+                        if ($sid === '') {
+                            continue;
+                        }
+                        if (!empty($s['pricing']['category'])) {
+                            $info[$sid]['cat'] = (string) $s['pricing']['category'];
+                        }
+                        $er = (array) ($s['errors'][0] ?? []);
+                        if ($er) {
+                            $info[$sid]['error'] = trim((isset($er['code']) ? 'Error ' . $er['code'] . ': ' : '') . (string) ($er['error_data']['details'] ?? $er['message'] ?? $er['title'] ?? ''), ': ');
+                        }
+                    }
+                }
+            }
+        }
+        $queue = [];
+        foreach ($db->all('SELECT message_id, template, status, last_error, created_at FROM whatsapp_queue WHERE created_at >= ? AND status NOT IN (\'held\', \'cancelled\', \'outbox\', \'queued\')', [$look]) as $q) {
+            if ($q['message_id'] !== null && $q['message_id'] !== '') {
+                $queue[(string) $q['message_id']] = $q;
+                if (!isset($msgs[(string) $q['message_id']]) && $q['status'] === 'sent') {
+                    $msgs[(string) $q['message_id']] = ['first' => (string) $q['created_at'], 'st' => 'sent']; // accepted, no report yet
+                }
+            } elseif ($q['status'] === 'failed') {
+                $key = 'q:' . md5(json_encode($q));
+                $queue[$key] = $q;
+                $msgs[$key] = ['first' => (string) $q['created_at'], 'st' => 'failed'];
+                $info[$key]['error'] = (string) ($q['last_error'] ?: 'Not accepted');
+            }
+        }
+        $zero = ['total' => 0, 'delivered' => 0, 'read' => 0, 'failed' => 0, 'pending' => 0];
+        $add = static function (?array &$a, string $st) use ($zero): void {
+            $a ??= [];
+            $a += $zero;
+            $a['total']++;
+            match ($st) {
+                'read' => [$a['delivered']++, $a['read']++],
+                'delivered' => $a['delivered']++,
+                'failed' => $a['failed']++,
+                default => $a['pending']++,
+            };
+        };
+        $out = ['days' => $days, 'totals' => $zero, 'by_day' => [], 'by_source' => [], 'by_template' => [], 'reasons' => [], 'categories' => []];
+        for ($d = 0; $d < $days; $d++) {
+            $out['by_day'][date('Y-m-d', strtotime($since . " +$d days"))] = $zero;
+        }
+        foreach ($msgs as $id => $m) {
+            if ($m['first'] < $since) {
+                continue;
+            }
+            $st = isset($rank[$m['st']]) ? $m['st'] : 'sent';
+            $q = $queue[$id] ?? null;
+            $add($out['totals'], $st);
+            $add($out['by_day'][substr($m['first'], 0, 10)], $st);
+            $add($out['by_source'][$q ? 'Recruit' : 'HRMS, or the phone'], $st);
+            $q && $add($out['by_template'][(string) $q['template']], $st);
+            if ($st === 'failed') {
+                $why = (string) ($info[$id]['error'] ?? ($q['last_error'] ?? '') ?: 'No reason given');
+                $why = trim((string) preg_replace('/\s*Visit https?:\S+.*$/s', '', $why));
+                $out['reasons'][$why] = ($out['reasons'][$why] ?? 0) + 1;
+            }
+            if (!empty($info[$id]['cat'])) {
+                $out['categories'][$info[$id]['cat']] = ($out['categories'][$info[$id]['cat']] ?? 0) + 1;
+            }
+        }
+        arsort($out['reasons']);
+        arsort($out['categories']);
+        uasort($out['by_template'], fn ($a, $b) => $b['total'] <=> $a['total']);
+        return $out;
+    }
+
     public function recent(int $limit = 25): array
     {
         return $this->app->db->all('SELECT i.id, i.received_at, i.kind, i.body, i.candidate_id, i.handled, c.full_name,

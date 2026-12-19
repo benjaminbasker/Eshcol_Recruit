@@ -35,6 +35,18 @@ final class WaBridgeController extends Controller
             'details' => $this->detailsBox(), 'webhook' => (new WaInbox($this->app))->webhookUrl(), 'last_reply' => (new WaInbox($this->app))->lastReply(), 'reports' => (new WaInbox($this->app))->deliveryReports()]]);
     }
 
+    /** Settings › WhatsApp dashboard (19 Dec 2026): sent, delivered, read and failed for the company number, like WABridge's. */
+    public function dashboard(): never
+    {
+        Auth::requireOwner();
+        $days = (int) ($_GET['days'] ?? 7);
+        $days = in_array($days, [1, 7, 30, 90], true) ? $days : 7;
+        $W = new WaBridge($this->app);
+        $this->view('settings/wa-dashboard', ['title' => 'WhatsApp dashboard', 'dash' => (new WaInbox($this->app))->dashboard($days),
+            'provider_name' => $W->providerName(), 'live' => $this->app->setting('wa_live', '0') === '1',
+            'queued' => (int) $this->db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE status = 'queued'"), 'held' => (int) $this->db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE status = 'held'")]);
+    }
+
     public function save(): never
     {
         Auth::requireOwner();
