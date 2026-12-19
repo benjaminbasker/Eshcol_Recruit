@@ -121,6 +121,15 @@ try {
     $check('dashboard: Recruit\'s message counted as delivered, by template', ($dash['by_template']['questions_request']['delivered'] ?? 0) >= 1 && ($dash['by_source']['Recruit']['total'] ?? 0) >= 1);
     $check('dashboard: HRMS or phone message counted as failed, with Meta\'s reason', ($dash['by_source']['HRMS, or the phone']['failed'] ?? 0) >= 1 && ($dash['reasons']['Error 131049: Held back to keep engagement healthy'] ?? 0) >= 1);
     $check('dashboard: totals add up and today is in the days', $dash['totals']['total'] === $dash['totals']['delivered'] + $dash['totals']['failed'] + $dash['totals']['pending'] && isset($dash['by_day'][date('Y-m-d')]) && count($dash['by_day']) === 7);
+    // A message WABridge sent for Recruit (19 Dec 2026): Recruit keeps WABridge's id; the report has Meta's beside it.
+    $db->insert('whatsapp_queue', ['to_number' => '919876512801', 'template' => 'call_request', 'status' => 'sent', 'message_id' => 'zzwbref1', 'created_at' => date('Y-m-d H:i:s')]);
+    (new WaInbox($app))->record(json_encode(['id' => '919791783338556', 'changes' => [['value' => ['messaging_product' => 'whatsapp', 'metadata' => ['display_phone_number' => '918122812340'],
+        'statuses' => [['id' => 'wamid.ZZWB1', 'status' => 'delivered', 'recipient_id' => '919876512801', 'timestamp' => (string) time()]]], 'field' => 'messages']], 'message_id' => 'zzwbref1']));
+    $dash2 = (new WaInbox($app))->dashboard(7);
+    $check('dashboard: a WABridge send is Recruit\'s, delivered, counted once (not also as HRMS\'s)', ($dash2['by_template']['call_request']['total'] ?? 0) === 1 && ($dash2['by_template']['call_request']['delivered'] ?? 0) === 1
+        && $dash2['totals']['total'] === $dash['totals']['total'] + 1);
+    $wb = array_values(array_filter((new WaInbox($app))->deliveryReports(), fn ($r) => str_starts_with($r['what'], 'call_request')));
+    $check('delivery reports: a WABridge send shows as Recruit\'s template', count($wb) === 1 && $wb[0]['status'] === 'delivered');
 
     $calls = [];
     $err = $W->sendText('919876512801', 'Hello from the test');

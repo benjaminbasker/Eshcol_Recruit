@@ -262,7 +262,9 @@ final class WaInbox
                     }
                 }
             }
-            $q = $db->one('SELECT q.template, q.last_error, c.full_name FROM whatsapp_queue q LEFT JOIN candidates c ON c.id = q.candidate_id WHERE q.message_id = ? LIMIT 1', [(string) $r['message_id']]);
+            // Recruit keeps WABridge's own id for what WABridge sent, which comes beside Meta's in the report (19 Dec 2026).
+            $ref = is_array($p) && isset($p['message_id']) && is_scalar($p['message_id']) ? (string) $p['message_id'] : '';
+            $q = $db->one('SELECT q.template, q.last_error, c.full_name FROM whatsapp_queue q LEFT JOIN candidates c ON c.id = q.candidate_id WHERE q.message_id IN (?, ?) LIMIT 1', [(string) $r['message_id'], $ref !== '' ? $ref : (string) $r['message_id']]);
             if ($error === null && $q && strtolower((string) $r['body']) === 'failed' && $q['last_error']) {
                 $error = (string) $q['last_error'];
             }
@@ -292,6 +294,7 @@ final class WaInbox
         $rank = ['accepted' => 0, 'sent' => 1, 'failed' => 2, 'delivered' => 3, 'read' => 4];
         $msgs = [];
         $info = [];
+        $wamidOf = [];
         foreach ($db->all("SELECT message_id, LOWER(body) AS st, received_at, payload FROM whatsapp_inbox WHERE kind = 'status' AND message_id IS NOT NULL AND received_at >= ? ORDER BY id", [$look]) as $r) {
             $id = (string) $r['message_id'];
             $st = (string) $r['st'];
@@ -304,6 +307,9 @@ final class WaInbox
                 continue;
             }
             $p = json_decode((string) $r['payload'], true);
+            // WABridge puts its own id for the message (the one Recruit keeps) beside Meta's statuses (19 Dec 2026 fix:
+            // without this, Recruit's WABridge sends showed as "no report" and their reports as HRMS's).
+            $ref = is_array($p) && isset($p['message_id']) && is_scalar($p['message_id']) ? (string) $p['message_id'] : null;
             foreach (is_array($p) ? (array) ($p['entry'] ?? (isset($p['changes']) ? [$p] : [])) : [] as $e) {
                 foreach ((array) ($e['changes'] ?? []) as $c) {
                     foreach ((array) ($c['value']['statuses'] ?? []) as $s) {
@@ -311,6 +317,7 @@ final class WaInbox
                         if ($sid === '') {
                             continue;
                         }
+                        $ref !== null && $ref !== '' && $wamidOf[$ref] = $sid;
                         if (!empty($s['pricing']['category'])) {
                             $info[$sid]['cat'] = (string) $s['pricing']['category'];
                         }
@@ -323,11 +330,16 @@ final class WaInbox
             }
         }
         $queue = [];
-        foreach ($db->all('SELECT message_id, template, status, last_error, created_at FROM whatsapp_queue WHERE created_at >= ? AND status NOT IN (\'held\', \'cancelled\', \'outbox\', \'queued\')', [$look]) as $q) {
+        foreach ($db->all('SELECT message_id, template, status, dlr_status, last_error, created_at FROM whatsapp_queue WHERE created_at >= ? AND status NOT IN (\'held\', \'cancelled\', \'outbox\', \'queued\')', [$look]) as $q) {
             if ($q['message_id'] !== null && $q['message_id'] !== '') {
-                $queue[(string) $q['message_id']] = $q;
-                if (!isset($msgs[(string) $q['message_id']]) && $q['status'] === 'sent') {
-                    $msgs[(string) $q['message_id']] = ['first' => (string) $q['created_at'], 'st' => 'sent']; // accepted, no report yet
+                $mid = (string) $q['message_id'];
+                $mid = isset($msgs[$mid]) ? $mid : ($wamidOf[$mid] ?? $mid); // Meta's id, or WABridge's matched to Meta's
+                $queue[$mid] = $q;
+                if (!isset($msgs[$mid]) && $q['status'] === 'sent') {
+                    // No report here: what the outbox heard (WABridge's polling), else accepted with no report yet.
+                    $d = strtolower((string) ($q['dlr_status'] ?? ''));
+                    $msgs[$mid] = ['first' => (string) $q['created_at'], 'st' => in_array($d, ['delivered', 'read', 'failed'], true) ? $d : 'sent'];
+                    $d === 'failed' && $q['last_error'] && $info[$mid]['error'] = (string) $q['last_error'];
                 }
             } elseif ($q['status'] === 'failed') {
                 $key = 'q:' . md5(json_encode($q));
