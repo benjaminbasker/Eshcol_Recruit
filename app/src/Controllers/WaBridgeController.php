@@ -95,17 +95,23 @@ final class WaBridgeController extends Controller
         }
         $W = new WaBridge($this->app);
         $was = $W->provider();
+        // Our app must be connected to the WhatsApp account before Meta sends its replies and delivery reports to us.
+        $conn = $provider === 'meta' ? $W->connectApp() : null;
+        if ($conn !== null && $was !== 'meta') {
+            $this->back("Nothing changed: messages still go through WABridge. Our Meta app could not be connected to the WhatsApp account: $conn. Check that the system user has this account (Business Settings, System users, Assign assets).", '');
+        }
+        $connNote = $provider !== 'meta' ? '' : ($conn === null ? ' Connected to the WhatsApp account.' : " But the app could not be connected to the WhatsApp account: $conn.");
         $set('wa_provider', $provider);
         Audit::log('whatsapp_provider_saved', 'setting', null, ['provider' => $provider, 'was' => $was, 'keys_changed' => $token !== '' || $secret !== '']);
         if ($was === $provider) {
-            $this->back(null, 'Saved.');
+            $this->back(null, 'Saved.' . $connNote);
         }
         $this->db->run("UPDATE whatsapp_queue SET status = 'held', last_error = 'Waiting for the templates to be read again after changing how messages go' WHERE status = 'queued'");
         $W = new WaBridge($this->app);
         [$n, $err] = $W->syncTemplates();
         $released = $err ? 0 : $W->release();
         $this->back($err ? "Messages now go through {$W->providerName()}, but the templates could not be read: $err. Nothing is sent until Sync templates works." : null,
-            "Messages now go through {$W->providerName()}. $n template(s) read." . ($released ? " $released waiting message(s) released." : '') . ' To go back, choose the other way and save.');
+            "Messages now go through {$W->providerName()}.$connNote $n template(s) read." . ($released ? " $released waiting message(s) released." : '') . ' To go back, choose the other way and save.');
     }
 
     /** Which stage changes send a WhatsApp on their own, and the reporting time in the joining reminder. */

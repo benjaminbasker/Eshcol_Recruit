@@ -55,6 +55,9 @@ WaBridge::$metaTransport = function (string $method, string $url, ?array $body) 
                 ['type' => 'BUTTONS', 'buttons' => [['type' => 'QUICK_REPLY', 'text' => 'Not interested'], ['type' => 'URL', 'text' => 'Answer', 'url' => 'https://recruit.example/q/{{1}}']]]]],
         ]])];
     }
+    if ($method === 'POST' && str_ends_with($url, '/subscribed_apps')) {
+        return [200, json_encode(['success' => true])];
+    }
     if ($method === 'POST' && str_ends_with($url, '/messages')) {
         return [200, json_encode(['messaging_product' => 'whatsapp', 'messages' => [['id' => 'wamid.ZZ' . count($calls)]]])];
     }
@@ -122,6 +125,14 @@ try {
     $check('a CV from Meta: its media id is read (no link)', ($doc['media_id'] ?? '') === '987654321012345' && ($doc['link'] ?? 'x') === '' && $doc['filename'] === 'Arun CV.pdf');
     $check('only Meta\'s file host is fetched', WaCvIntake::metaLinkOk('https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1') && !WaCvIntake::metaLinkOk('https://evil.example/x') && !WaCvIntake::metaLinkOk('http://lookaside.fbsbx.com/x'));
 
+    $calls = [];
+    $check('connecting the app: POST <account>/subscribed_apps, confirmed', $W->connectApp() === null && ($calls[0][0] ?? '') === 'POST' && str_ends_with((string) ($calls[0][1] ?? ''), '2275354576359398/subscribed_apps'));
+    $fail = true;
+    $check('connecting the app: a refusal from Meta comes back in plain words', str_starts_with((string) $W->connectApp(), 'Meta said: Error'));
+    $fail = null;
+    $set('meta_waba_id', '');
+    $check('connecting the app: no account ID, nothing sent', $W->connectApp() === 'The WhatsApp account ID is missing.');
+    $set('meta_waba_id', '2275354576359398');
     $set('wa_provider', 'wabridge');
     $check('back to WABridge is one setting', $W->provider() === 'wabridge' && $W->providerName() === 'WABridge');
 } finally {

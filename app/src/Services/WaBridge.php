@@ -68,6 +68,23 @@ final class WaBridge
         return (!$this->app->isLocal() || $stub !== null) && $this->app->setting('wa_live', '0') === '1' && $this->configured();
     }
 
+    /**
+     * Connect our Meta app to the WhatsApp account (POST <account>/subscribed_apps), so Meta sends that account's
+     * messages and delivery reports to our webhook. Safe to repeat. Done on switching to Meta. @return ?string an error
+     */
+    public function connectApp(): ?string
+    {
+        $waba = (string) $this->app->setting('meta_waba_id', '');
+        if (!preg_match('/^\d{6,25}$/', $waba)) {
+            return 'The WhatsApp account ID is missing.';
+        }
+        [$j, $err] = $this->meta('POST', $waba . '/subscribed_apps');
+        if ($err !== null) {
+            return $err;
+        }
+        return !empty($j['success']) ? null : 'Meta did not confirm the connection.';
+    }
+
     /** One Graph API call. @return array{0: ?array, 1: ?string} the JSON reply, or an error in plain words */
     public function meta(string $method, string $path, ?array $body = null): array
     {
