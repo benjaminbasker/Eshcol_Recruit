@@ -50,6 +50,21 @@ foreach ($wa['templates'] as $t) {
   <p class="small muted">A reply of STOP turns WhatsApp off for that candidate.</p>
 </section>
 
+<section class="card" style="max-width:900px" id="wa-reports">
+  <h2>Delivery reports (last 7 days)</h2>
+  <p class="small">The latest report for each message sent from the company number: sent, delivered, read or failed. Meta sends every report here, including for messages HRMS sent, so a failure shows Meta's reason.</p>
+  <?php if (empty($wa['reports'])): ?>
+    <p class="small muted">None yet.</p>
+  <?php else: ?>
+    <table class="table"><thead><tr><th>When</th><th>Message</th><th>To</th><th>Status</th></tr></thead><tbody>
+    <?php foreach ($wa['reports'] as $r): ?>
+      <tr><td class="small"><?= e(nice_date($r['at'], true)) ?></td><td class="small"><?= e($r['what']) ?></td><td class="small"><?= e((string) $r['to']) ?></td>
+        <td><span class="chip <?= $r['status'] === 'failed' ? 'flag' : 'yes' ?>" style="text-decoration:none"><?= e(ucfirst($r['status'])) ?></span>
+          <?php if ($r['error']): ?><br><span class="small"><?= e($r['error']) ?></span><?php endif; ?></td></tr>
+    <?php endforeach; ?></tbody></table>
+  <?php endif; ?>
+</section>
+
 <section class="card" style="max-width:900px" id="wa-cvs">
   <h2>CVs sent on WhatsApp (last 30 days)</h2>
   <p class="small">A PDF or Word CV sent to the company number is taken in within 5 minutes, like a CV emailed to resume@: Claude reads it, it joins anyone we already have, goes to the positions that fit, and the person is thanked. A CV forwarded from someone else's number is added, but the sender is not messaged. Photos of a CV are not taken in yet: they are listed here to open on the phone.</p>

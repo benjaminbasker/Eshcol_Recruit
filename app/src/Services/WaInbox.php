@@ -240,6 +240,41 @@ final class WaInbox
         return $t ? (string) $t : null;
     }
 
+    /**
+     * Delivery reports (19 Dec 2026): the latest report for each message in the last 7 days, newest first, with Meta's
+     * reason when one failed. Meta sends every report for the number here, so HRMS's messages show too ("Not from Recruit").
+     * @return list<array{at: string, status: string, to: ?string, what: string, error: ?string}>
+     */
+    public function deliveryReports(int $limit = 30): array
+    {
+        $db = $this->app->db;
+        $rows = $db->all("SELECT i.id, i.received_at, i.body, i.from_number, i.message_id, i.payload FROM whatsapp_inbox i
+            JOIN (SELECT MAX(id) AS id FROM whatsapp_inbox WHERE kind = 'status' AND message_id IS NOT NULL AND received_at >= NOW() - INTERVAL 7 DAY
+                  GROUP BY message_id ORDER BY MAX(id) DESC LIMIT " . (int) $limit . ") t ON t.id = i.id ORDER BY i.id DESC");
+        $out = [];
+        foreach ($rows as $r) {
+            $error = null;
+            $p = $r['payload'] !== null ? json_decode((string) $r['payload'], true) : null;
+            if (is_array($p)) {
+                foreach ($this->items($p) as $it) {
+                    if (($it['kind'] ?? '') === 'status' && (string) ($it['id'] ?? '') === (string) $r['message_id'] && !empty($it['error'])) {
+                        $error = (string) $it['error'];
+                    }
+                }
+            }
+            $q = $db->one('SELECT q.template, q.last_error, c.full_name FROM whatsapp_queue q LEFT JOIN candidates c ON c.id = q.candidate_id WHERE q.message_id = ? LIMIT 1', [(string) $r['message_id']]);
+            if ($error === null && $q && strtolower((string) $r['body']) === 'failed' && $q['last_error']) {
+                $error = (string) $q['last_error'];
+            }
+            $n = (string) ($r['from_number'] ?? '');
+            $out[] = ['at' => (string) $r['received_at'], 'status' => strtolower((string) $r['body']),
+                'to' => $n !== '' ? substr($n, 0, 2) . 'xxxxx' . substr($n, -3) : null,
+                'what' => $q ? trim((string) $q['template'] . ($q['full_name'] ? ' to ' . $q['full_name'] : '')) : 'Not from Recruit (HRMS, or the phone)',
+                'error' => $error];
+        }
+        return $out;
+    }
+
     public function recent(int $limit = 25): array
     {
         return $this->app->db->all('SELECT i.id, i.received_at, i.kind, i.body, i.candidate_id, i.handled, c.full_name,

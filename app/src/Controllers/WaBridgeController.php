@@ -32,7 +32,7 @@ final class WaBridgeController extends Controller
             'auto' => ['selected' => $this->app->setting('wa_auto_selected', '1') === '1', 'not_selected' => $this->app->setting('wa_auto_not_selected', '1') === '1', 'replies' => \Eshcol\Ats\Services\WaAutoReply::enabled($this->app),
                 'joining_time' => date('H:i', strtotime('2000-01-01 ' . $this->app->setting('joining_report_time', '9:00 AM')))],
             'queued' => (int) $this->db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE status = 'queued'"), 'held' => (int) $this->db->col("SELECT COUNT(*) FROM whatsapp_queue WHERE status = 'held'"),
-            'details' => $this->detailsBox(), 'webhook' => (new WaInbox($this->app))->webhookUrl(), 'last_reply' => (new WaInbox($this->app))->lastReply()]]);
+            'details' => $this->detailsBox(), 'webhook' => (new WaInbox($this->app))->webhookUrl(), 'last_reply' => (new WaInbox($this->app))->lastReply(), 'reports' => (new WaInbox($this->app))->deliveryReports()]]);
     }
 
     public function save(): never

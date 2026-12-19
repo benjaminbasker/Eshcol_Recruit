@@ -104,6 +104,19 @@ try {
         'messaging_product' => 'whatsapp', 'metadata' => ['display_phone_number' => '15558438856', 'phone_number_id' => '1444391038768287'],
         'statuses' => [['id' => $wamid, 'status' => 'delivered', 'recipient_id' => '919876512801', 'timestamp' => (string) time()]]]]]]]]));
     $check('Meta\'s delivered status on the webhook is matched by wamid', $db->col('SELECT dlr_status FROM whatsapp_queue WHERE id = ?', [$q]) === 'delivered');
+    (new WaInbox($app))->record(json_encode(['object' => 'whatsapp_business_account', 'entry' => [['id' => '2275354576359398', 'changes' => [['field' => 'messages', 'value' => [
+        'messaging_product' => 'whatsapp', 'metadata' => ['display_phone_number' => '15558438856', 'phone_number_id' => '1444391038768287'],
+        'statuses' => [['id' => 'wamid.ZZHRMS1', 'status' => 'failed', 'recipient_id' => '919876512801', 'timestamp' => (string) time(),
+            'errors' => [['code' => 131049, 'title' => 'Not delivered', 'error_data' => ['details' => 'Held back to keep engagement healthy']]]]]]]]]]]));
+    $rep = (new WaInbox($app))->deliveryReports();
+    $byWhat = [];
+    foreach ($rep as $r) {
+        $byWhat[$r['what']] = $r;
+    }
+    $h = $byWhat['Not from Recruit (HRMS, or the phone)'] ?? null;
+    $check('delivery reports: a message not sent by Recruit, failed, with Meta\'s reason', $h !== null && $h['status'] === 'failed' && $h['error'] === 'Error 131049: Held back to keep engagement healthy' && $h['to'] === '98xxxxx801');
+    $r1 = $byWhat['questions_request to Zz Meta Arun'] ?? null;
+    $check('delivery reports: Recruit\'s own message, by template and candidate, delivered', $r1 !== null && $r1['status'] === 'delivered' && $r1['error'] === null);
 
     $calls = [];
     $err = $W->sendText('919876512801', 'Hello from the test');
