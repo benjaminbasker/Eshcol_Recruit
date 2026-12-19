@@ -362,6 +362,35 @@ final class CandidateMessages
             ORDER BY unread > 0 DESC, m.received_at DESC LIMIT " . (int) $limit);
     }
 
+    /** The WhatsApp page's periods (19 Dec 2026): the last 3 days first, then See more: 7, 15, 30 days, then all (0). */
+    public const PERIODS = [3, 7, 15, 30, 0];
+
+    public static function period(mixed $days): int
+    {
+        return in_array((int) $days, self::PERIODS, true) && (string) $days !== '' ? (int) $days : 3;
+    }
+
+    /** The next step after $days for "See more", or null once everything shows. */
+    public static function nextPeriod(int $days): ?int
+    {
+        $i = array_search($days, self::PERIODS, true);
+        return $i === false || $days === 0 ? null : self::PERIODS[$i + 1];
+    }
+
+    /**
+     * Rows within the last $days days (0 = all), by the date in $atKey. Unread ones always stay, however old, so
+     * nothing waiting is hidden. @return array{0: list<array>, 1: int} the rows kept and how many older ones are hidden
+     */
+    public static function withinDays(array $rows, int $days, string $atKey, ?string $unreadKey = null): array
+    {
+        if ($days === 0) {
+            return [array_values($rows), 0];
+        }
+        $since = date('Y-m-d 00:00:00', strtotime('-' . ($days - 1) . ' days'));
+        $kept = array_values(array_filter($rows, fn ($r) => (string) $r[$atKey] >= $since || ($unreadKey !== null && (int) ($r[$unreadKey] ?? 0) > 0)));
+        return [$kept, count($rows) - count($kept)];
+    }
+
     /** Candidates with unread messages on a channel (the menu counts). */
     public function unreadPeople(string $channel): int
     {

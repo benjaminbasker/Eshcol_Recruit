@@ -50,17 +50,19 @@ foreach ($wa['templates'] as $t) {
   <p class="small muted">A reply of STOP turns WhatsApp off for that candidate.</p>
 </section>
 
-<section class="card" style="max-width:900px" id="wa-reports">
+<section class="card" style="max-width:1100px" id="wa-reports">
   <h2>Delivery reports (last 7 days)</h2>
   <p class="small">The latest report for each message sent from the company number: sent, delivered, read or failed. Meta sends every report here, including for messages HRMS sent, so a failure shows Meta's reason. Totals by day, sender and template are on the <a href="/settings/whatsapp/dashboard">WhatsApp dashboard</a>.</p>
   <?php if (empty($wa['reports'])): ?>
     <p class="small muted">None yet.</p>
   <?php else: ?>
-    <table class="table"><thead><tr><th>When</th><th>Message</th><th>To</th><th>Status</th></tr></thead><tbody>
+    <table class="table wa-reports"><thead><tr><th>When</th><th>Message</th><th>To</th><th>Status</th></tr></thead><tbody>
     <?php foreach ($wa['reports'] as $r): ?>
       <tr><td class="small"><?= e(nice_date($r['at'], true)) ?></td><td class="small"><?= e($r['what']) ?></td><td class="small"><?= e((string) $r['to']) ?></td>
         <td><span class="chip <?= $r['status'] === 'failed' ? 'flag' : 'yes' ?>" style="text-decoration:none"><?= e(ucfirst($r['status'])) ?></span>
-          <?php if ($r['error']): ?><br><span class="small"><?= e($r['error']) ?></span><?php endif; ?></td></tr>
+          <?php if ($r['error']): // Meta's long billing link becomes a short one (19 Dec 2026)
+            $why = (string) $r['error']; $link = preg_match('#https://\S+#', $why, $lm) ? rtrim($lm[0], '.') : null;
+            $why = trim((string) preg_replace('#\s*Visit https://\S+.*$#s', '', $why)); ?><br><span class="small"><?= e($why) ?><?php if ($link): ?> <a href="<?= e($link) ?>" target="_blank" rel="noopener">Open in Meta</a><?php endif; ?></span><?php endif; ?></td></tr>
     <?php endforeach; ?></tbody></table>
   <?php endif; ?>
 </section>

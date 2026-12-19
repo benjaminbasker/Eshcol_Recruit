@@ -67,6 +67,17 @@ try {
     }
     $check('after marking, WhatsApp stays on its page (a working page)', \Eshcol\Ats\Back::safe('/whatsapp') === '/whatsapp'
         && (bool) preg_match('#whatsapp\$#', (string) file_get_contents(dirname(__DIR__) . '/src/Back.php')));
+
+    echo "WhatsApp page periods (19 Dec 2026)\n";
+    $check('the page starts at 3 days; See more goes 7, 15, 30, then all, then stops', CM::period(null) === 3 && CM::period('9') === 3
+        && CM::nextPeriod(3) === 7 && CM::nextPeriod(7) === 15 && CM::nextPeriod(15) === 30 && CM::nextPeriod(30) === 0 && CM::nextPeriod(0) === null
+        && CM::period('0') === 0);
+    $rowsP = [['received_at' => date('Y-m-d H:i:s'), 'unread' => 0], ['received_at' => date('Y-m-d H:i:s', strtotime('-5 days')), 'unread' => 0], ['received_at' => date('Y-m-d H:i:s', strtotime('-20 days')), 'unread' => 2]];
+    [$k3, $h3] = CM::withinDays($rowsP, 3, 'received_at', 'unread');
+    $check('3 days: today\'s, plus an old unread one; the 5-day-old one is hidden and counted', count($k3) === 2 && $h3 === 1);
+    [$k7, $h7] = CM::withinDays($rowsP, 7, 'received_at', 'unread');
+    [$k0, $h0] = CM::withinDays($rowsP, 0, 'received_at', 'unread');
+    $check('7 days shows it; all shows everything', count($k7) === 3 && $h7 === 0 && count($k0) === 3 && $h0 === 0);
 } finally {
     $db->run('DELETE FROM candidate_messages WHERE candidate_id IN (?, ?, ?)', [$a, $b, $c]);
     $db->run('DELETE FROM candidates WHERE id IN (?, ?, ?)', [$a, $b, $c]);

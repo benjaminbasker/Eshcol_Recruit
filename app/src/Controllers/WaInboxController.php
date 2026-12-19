@@ -13,9 +13,13 @@ final class WaInboxController extends Controller
 {
     public function index(): never
     {
+        // 19 Dec 2026: the last 3 days first; "See more" steps to 7, 15, 30 days, then all. Unread always shows.
+        $days = CandidateMessages::period($_GET['days'] ?? 3);
+        [$rows, $olderRows] = CandidateMessages::withinDays((new CandidateMessages($this->app))->inbox($days === 0 ? 3000 : 600, 'whatsapp'), $days, 'received_at', 'unread');
         // Numbers on no candidate: only the owner sees them (a contractor sees only their own positions' people).
-        $others = (Auth::user()['role'] ?? '') === 'owner' ? (new \Eshcol\Ats\Services\WaInbox($this->app))->unknownSenders(30) : [];
-        $this->view('whatsapp/index', ['title' => 'WhatsApp', 'rows' => (new CandidateMessages($this->app))->inbox(150, 'whatsapp'), 'others' => $others]);
+        [$others, $olderOthers] = (Auth::user()['role'] ?? '') === 'owner' ? CandidateMessages::withinDays((new \Eshcol\Ats\Services\WaInbox($this->app))->unknownSenders(366), $days, 'last_at') : [[], 0];
+        $this->view('whatsapp/index', ['title' => 'WhatsApp', 'rows' => $rows, 'others' => $others, 'days' => $days, 'next' => CandidateMessages::nextPeriod($days),
+            'older_rows' => $olderRows, 'older_others' => $olderOthers]);
     }
 
     /** "Mark ticked as read" and "Mark all as read" (7 Dec 2026). Back to this page, where he was. */
@@ -25,11 +29,11 @@ final class WaInboxController extends Controller
         $ids = array_map('intval', (array) ($_POST['c'] ?? []));
         if (!$all && !$ids) {
             Http::flash('error', 'Tick the conversations to mark as read, or use Mark all as read.');
-            Http::redirect('/whatsapp');
+            Http::redirect('/whatsapp' . (CandidateMessages::period($_POST['days'] ?? 3) !== 3 ? '?days=' . CandidateMessages::period($_POST['days'] ?? 3) : ''));
         }
         $M = new CandidateMessages($this->app);
         Http::flash('ok', CandidateMessages::readMessage($all ? $M->markAllRead('whatsapp') : $M->markReadMany($ids, 'whatsapp'), $all));
-        Http::redirect('/whatsapp');
+        Http::redirect('/whatsapp' . (CandidateMessages::period($_POST['days'] ?? 3) !== 3 ? '?days=' . CandidateMessages::period($_POST['days'] ?? 3) : ''));
     }
 
     public function chat(int $id): never

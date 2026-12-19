@@ -1369,6 +1369,12 @@ body.public { background: var(--bg); }
 .wa-send textarea { flex: 1; resize: vertical; }
 /* WhatsApp: numbers not in Recruit (2 Dec 2026) */
 .wa-others { margin-top: 28px; }
+.wa-more { margin: 12px 0 0; display: flex; align-items: center; gap: 10px; }
+.wa-reports { width: 100%; table-layout: fixed; }
+.wa-reports th:nth-child(1), .wa-reports td:nth-child(1) { width: 17%; white-space: nowrap; }
+.wa-reports th:nth-child(2), .wa-reports td:nth-child(2) { width: 27%; }
+.wa-reports th:nth-child(3), .wa-reports td:nth-child(3) { width: 14%; white-space: nowrap; }
+.wa-reports td { vertical-align: top; overflow-wrap: anywhere; }
 .wa-others h2 { font-size: 1.05rem; margin: 0 0 4px; }
 .wa-other > summary { list-style: none; cursor: pointer; }
 .wa-other > summary::-webkit-details-marker { display: none; }
