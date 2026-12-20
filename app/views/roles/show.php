@@ -205,7 +205,7 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
     <?php return (string) ob_get_clean();
 };
 ?>
-<div class="page-head">
+<div class="page-head role-hero">
   <div style="display:flex;gap:16px;align-items:flex-start">
     <?= $isPool ? '' : client_logo($role, 'lg') ?>
     <div>
@@ -271,7 +271,7 @@ $row = function (array $a, ?int $rank = null) use ($stages, $role, $qs, $clientD
   $topScore = $likely ? (int) $fitRows[(int) $likely[0]['id']]['score'] : null;
   $budget = $role['ctc_max_lpa'] !== null ? (float) $role['ctc_max_lpa'] : null; ?>
 <?php // Number tiles in the new design (20 Nov 2026): label and icon on top, the number, a short line under it. ?>
-<div class="metrics five">
+<div class="metrics five orchid">
   <div class="metric m1"><span><?= icon('users', 'sm') ?>Total candidates</span><b><?= number_format($total) ?></b><small>Everyone on this position</small></div>
   <div class="metric m2"><span><?= icon('sparkles', 'sm') ?>Strong or possible</span><b><?= count($likely) ?></b><small>Claude's best matches, still to decide</small></div>
   <?php if (\Eshcol\Ats\Services\Engagement::of($role) === 'inhouse'): $ivN = count(array_filter($all, fn ($a) => in_array(\Eshcol\Ats\Services\Stages::code(\Eshcol\Ats\App::get(), (int) ($a['stage_id'] ?? 0)), ['interview', 'offer', 'joined'], true))); ?>
@@ -331,7 +331,7 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
     <p class="small" style="margin:0 0 8px;text-align:right"><a href="/roles/<?= (int) $role['id'] ?>/suitability"><?= icon('sparkles', 'sm') ?> Kind of work: does each CV match this job?</a> &nbsp;·&nbsp;
       <a href="/roles/<?= (int) $role['id'] ?>/screen"><?= icon('check', 'sm') ?> Screening rules: check who doesn't meet them</a></p>
   <?php endif; ?>
-  <nav class="stage-tabs who-tabs" aria-label="Candidates">
+  <nav class="stage-tabs who-tabs big-filters" aria-label="Candidates">
     <a href="<?= $tabUrl('responded') ?>" class="w-resp<?= $who === 'responded' ? ' on' : '' ?><?= $responded ? '' : ' zero' ?>"<?= $who === 'responded' ? ' aria-current="page"' : '' ?>>✓ Responded, ranked <b>(<?= count($responded) ?>)</b></a>
     <a href="<?= $tabUrl('waiting') ?>" class="w-wait<?= $who === 'waiting' ? ' on' : '' ?><?= $waitingList ? '' : ' zero' ?>"<?= $who === 'waiting' ? ' aria-current="page"' : '' ?>>✉ Yet to respond, ranked <b>(<?= count($waitingList) ?>)</b></a>
     <?php if (!$isPool): ?>

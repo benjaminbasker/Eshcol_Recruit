@@ -13,6 +13,8 @@ $unreadWa = (int) $db->col("SELECT COUNT(DISTINCT candidate_id) FROM candidate_m
 $isOwner = ($user['role'] ?? '') === 'owner';
 $isContractor = ($user['role'] ?? '') === 'contractor'; // sees only their own positions (B6, 14 Nov 2026)
 $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
+// The Orchid design (20 Dec 2026): the menu as a dark violet bar across the top. Only the position page for now.
+$navTop = (bool) preg_match('#^/roles/\d+$#', $path);
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -34,7 +36,7 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
 <body data-theme="<?= e($theme) ?>">
 <?php require __DIR__ . '/../partials/icons.php'; ?>
 <a href="#content" class="skip">Skip to content</a>
-<div class="shell" id="shell">
+<div class="shell<?= $navTop ? ' nav-top' : '' ?>" id="shell">
   <aside class="side" id="side" aria-label="Main">
     <a class="brand" href="/" aria-label="Eshcol Recruit: My day"><span class="mark"><img src="<?= asset('eshcol-mark.png') ?>" width="28" height="28" alt=""></span><div><b>eshcol</b><span>recruit</span></div></a>
     <nav class="nav">
@@ -73,7 +75,7 @@ $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
       <?php if ($isOwner): ?><a href="/settings"<?= $on('/settings') ?>><?= icon('sliders') ?>Settings</a><?php endif; ?>
       <?php if ($tucked): ?>
       <details class="nav-more"><summary><?= icon('chev-down') ?>More</summary>
-        <?php foreach ($tucked as $m) { echo $navLink($m); } ?>
+        <div class="nav-more-list"><?php foreach ($tucked as $m) { echo $navLink($m); } ?></div>
       </details>
       <?php endif; ?>
       <?php if (!$isContractor): ?><a href="/go/hrms"><?= icon('external') ?>Eshcol HRMS</a><?php endif; ?>

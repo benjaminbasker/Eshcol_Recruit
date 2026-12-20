@@ -1697,3 +1697,80 @@ td.stc select { width: 100%; }
 .flash.undo-offer{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100vw - 24px));box-shadow:0 8px 24px rgba(30,20,50,.18);margin:0}
 .flash.undo-offer>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .flash.undo-offer .undo-form{display:inline;margin:0}
+
+/* ── Orchid design for the position page (20 Dec 2026) ────────────────────────────────────────────────────────── */
+/* The menu as a dark violet bar across the top (the shell gets nav-top from the layout). Phones keep the slide-out menu. */
+@media (min-width: 901px) {
+  .shell.nav-top { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; }
+  .nav-top .main { display: contents; }
+  .nav-top .side { grid-column: 1; grid-row: 1; position: static; height: auto; overflow: visible; flex-direction: row; align-items: center; gap: 14px; padding: 10px 8px 10px 24px; background: #351066; }
+  .nav-top .top { grid-column: 2; grid-row: 1; position: static; align-self: stretch; background: #351066; backdrop-filter: none; border: 0; padding: 10px 24px 10px 8px; }
+  .nav-top .page { grid-column: 1 / -1; grid-row: 2; margin: 0 auto; max-width: 1580px; }
+  .nav-top .brand { padding: 0 10px 0 0; }
+  .nav-top .brand b { font-size: 20px; }
+  .nav-top .nav { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px; flex: 1; min-width: 0; }
+  .nav-top .nav .label { display: none; }
+  .nav-top .nav a, .nav-top .nav-more > summary { padding: 7px 10px; gap: 7px; font-size: 13.5px; white-space: nowrap; }
+  .nav-top .nav a .count { margin-left: 2px; }
+  .nav-top .nav a.on { background: #7024D7; box-shadow: none; }
+  .nav-top .nav a.on .i { color: #fff; }
+  .nav-top .nav-more { position: relative; }
+  .nav-top .nav-more-list { position: absolute; z-index: 50; top: calc(100% + 6px); left: 0; min-width: 210px; display: grid; gap: 2px; padding: 6px; border-radius: 12px; background: #351066; box-shadow: 0 10px 28px rgba(20, 6, 46, .35); }
+  .nav-top .side .who { margin: 0; padding: 0 0 0 10px; border-top: 0; border-left: 1px solid rgba(255, 255, 255, .15); }
+  .nav-top .side .who > div { display: none; }
+  .nav-top .side .who form { margin: 0; }
+  .nav-top .cmdk-trigger { width: 250px; flex: none; background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .18); color: #E7DAFB; box-shadow: none; }
+  .nav-top .cmdk-trigger:hover { border-color: rgba(255, 255, 255, .4); }
+  .nav-top .cmdk-trigger kbd { display: none; }
+  .nav-top .top .spacer { display: none; }
+  .nav-top .back-bar { top: 0; }
+}
+
+/* The header: a purple band with coloured circles, white title and facts, a yellow Upload CVs. */
+.main .page-head.role-hero { padding: 24px 28px; border-radius: 18px; color: #fff; align-items: center;
+  background: radial-gradient(circle at calc(100% - 40px) calc(100% + 70px), #FF7266 0 120px, transparent 121px), radial-gradient(circle at calc(100% - 200px) calc(100% + 120px), #AA45F6 0 170px, transparent 171px), linear-gradient(110deg, #35106B, #6E20D9); }
+.main .page .role-hero h1 { color: #fff; }
+.main .page .role-hero h1 .badge { background: #D4F9E6; color: #086446; }
+.main .role-hero .eyebrow, .main .role-hero .eyebrow a { color: #F5EAFF; }
+.main .role-hero .muted { color: #E9DCFF; }
+.main .role-hero > div:first-child a:not(.btn) { color: #fff; }
+.main .role-hero .role-meta > span:not(.chip):nth-child(n) { background: rgba(255, 255, 255, .14); color: #fff; }
+.main .role-hero .role-meta > span:not(.chip):nth-child(n) > .i { color: #FFD86B; }
+.main .role-hero .role-meta > span:not(.chip):nth-child(n) .muted { color: #F0E6FF; opacity: 1; }
+.main .role-hero .clogo { box-shadow: 0 0 0 3px rgba(255, 255, 255, .25); }
+.main .role-hero .btn.ghost { background: rgba(30, 8, 60, .28); color: #fff; border-color: rgba(255, 255, 255, .4); box-shadow: none; }
+.main .role-hero .btn.ghost:hover { background: rgba(30, 8, 60, .45); color: #fff; }
+.main .page-head.role-hero .actions .btn.btn:not(.ghost):not(.link):not(.gold):not(.danger) { background: #FFCE52; border-color: #FFCE52; color: #30134D; }
+.main .page-head.role-hero .actions .btn.btn:not(.ghost):not(.link):not(.gold):not(.danger):hover { background: #FFC233; }
+.main .role-hero .menu-list { color: var(--ink); }
+
+/* The five boxes in one row: each one bordered in its icon colour and filled with a lighter shade of it. */
+.metrics.five.orchid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 13px; margin: 18px 0 16px; }
+.metrics.orchid .metric { --v: #0871EE; --t: #EAF3FF; --d: #0A3F86; background: var(--t); color: var(--d); border: 2px solid var(--v); border-radius: 16px; padding: 16px 18px; min-height: 0; }
+.metrics.orchid .metric.m2 { --v: #149750; --t: #E6F8EC; --d: #0B5A30; }
+.metrics.orchid .metric.m3 { --v: #773FE0; --t: #F2ECFF; --d: #431C8F; }
+.metrics.orchid .metric.m4 { --v: #E94363; --t: #FFECF0; --d: #8E1C35; }
+.metrics.orchid .metric.m5 { --v: #008E9A; --t: #E1F7F8; --d: #00525A; }
+.metrics.orchid .metric::after { display: none; }
+.metrics.orchid .metric span { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 700; color: #1F1931; opacity: 1; }
+.metrics.orchid .metric span .i { flex: none; width: 32px; height: 32px; padding: 7px; margin: 0; border-radius: 10px; background: var(--v); color: #fff; opacity: 1; }
+.metrics.orchid .metric b { color: var(--d); font-size: 30px; margin-top: 10px; }
+.metrics.orchid .metric small { color: #4F4762; opacity: 1; }
+@media (max-width: 1100px) { .metrics.five.orchid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .metrics.five.orchid { grid-template-columns: 1fr 1fr; } }
+
+/* What the client asks, as a card, after the boxes. */
+.nav-top .asks-band { border-radius: 16px; padding: 16px 21px; gap: 10px 24px; }
+
+/* The candidate filters as large tinted buttons, one colour each. */
+.main .who-tabs.big-filters { padding: 0; border: 0; background: none; gap: 8px; }
+.main .who-tabs.big-filters a[class] { --v: #0871EE; --t: #EAF3FF; flex: 1 1 170px; justify-content: center; min-height: 58px; border-radius: 12px; font-size: 14px; background: var(--t); color: #1F1931; border: 2px solid transparent; }
+.main .who-tabs.big-filters a.w-resp { --v: #149750; --t: #E6F8EC; }
+.main .who-tabs.big-filters a.w-wait { --v: #E94363; --t: #FFECF0; }
+.main .who-tabs.big-filters a.w-short { --v: #773FE0; --t: #F2ECFF; }
+.main .who-tabs.big-filters a.w-found { --v: #008E9A; --t: #E1F7F8; }
+.main .who-tabs.big-filters a[class]::before { background: var(--v); width: 10px; height: 10px; margin-right: 6px; }
+.main .who-tabs.big-filters a[class]:hover { background: var(--t); filter: brightness(.98); }
+.main .who-tabs.big-filters a.on[class] { background: var(--t); color: #1F1931; border-color: var(--v); box-shadow: 0 2px 10px rgba(31, 17, 71, .12); }
+.main .who-tabs.big-filters a[class] b { color: #1F1931; background: #fff; border-radius: 10px; padding: 1px 8px; margin-left: 4px; }
+.main .who-tabs.big-filters a.zero[class] { background: var(--t) !important; color: #4F4762 !important; border: 2px dashed color-mix(in srgb, var(--v) 45%, transparent) !important; }
