@@ -13,8 +13,7 @@ $unreadWa = (int) $db->col("SELECT COUNT(DISTINCT candidate_id) FROM candidate_m
 $isOwner = ($user['role'] ?? '') === 'owner';
 $isContractor = ($user['role'] ?? '') === 'contractor'; // sees only their own positions (B6, 14 Nov 2026)
 $theme = user_theme($user ?? null); // each user's own colours (20 Nov 2026)
-// The Orchid design (20 Dec 2026): the menu as a dark violet bar across the top. Only the position page for now.
-$navTop = (bool) preg_match('#^/roles/\d+$#', $path);
+$navTop = true; // The Orchid design (20 Dec 2026): the menu as a dark violet bar across the top, on every page (his choice, 20 Dec; first on the position page only).
 ?><!doctype html>
 <html lang="en">
 <head>
