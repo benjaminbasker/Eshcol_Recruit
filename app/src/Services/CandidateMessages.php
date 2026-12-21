@@ -255,7 +255,9 @@ final class CandidateMessages
     public static function personal(string $body, array $sig, ?array $quote = null, ?array $user = null): array
     {
         $h = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $paras = implode('', array_map(fn ($p) => '<p style="margin:0 0 14px 0;">' . nl2br($h($p)) . '</p>', preg_split("/\n{2,}/", $body)));
+        // A web address in the text is a link they can tap (21 Dec 2026: the details-form link in replies).
+        $link = fn (string $t) => (string) preg_replace('~https?://[^\s<&]*[^\s<&.,;:!?)\'"]~u', '<a href="$0" style="color:#5B2A86;">$0</a>', $t);
+        $paras = implode('', array_map(fn ($p) => '<p style="margin:0 0 14px 0;">' . nl2br($link($h($p))) . '</p>', preg_split("/\n{2,}/", $body)));
         // The formatted signature (17 Nov 2026); the plain lines stay in the text version.
         $sigHtml = '<div style="margin:6px 0 0 0;">' . signature_html($user) . '</div>';
         $quoteHtml = $quote ? '<div style="margin:22px 0 0 0; padding:0 0 0 12px; border-left:3px solid #D8D2E4; color:#6E6780; font-size:14px; line-height:21px;">'

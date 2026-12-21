@@ -74,7 +74,7 @@ The full terms are set out in the offer letter, which you will receive and read 
 If you are interested, please reply to this email with:
 1. "Yes, I am interested"
 2. The earliest date you could join
-3. The area you would travel from, so that we can tell you the nearest pick-up point
+3. The area you would travel from, so that we can tell you the nearest pick-up point{form}
 
 If the role is not suitable for you, a one-line reply is welcome. We will close your application courteously and keep your profile for future opportunities.
 
@@ -110,11 +110,16 @@ TXT;
         return stripos($title, 'experienced') !== false ? 'exp' : 'fresh';
     }
 
-    /** The email for one version, before the first name goes in. @return array{0: string, 1: string} subject, body */
-    public static function email(string $variant): array
+    /**
+     * The email for one version, before the first name goes in. With $formLink (they are still waiting for their details,
+     * 21 Dec 2026) section 9 also asks them to complete their details form, with their own link.
+     * @return array{0: string, 1: string} subject, body
+     */
+    public static function email(string $variant, ?string $formLink = null): array
     {
         $v = self::VARIANTS[$variant] ?? self::VARIANTS['fresh'];
-        return [$v['subject'], str_replace(['{who}', '{pay}'], [$v['who'], $v['pay']], self::BODY)];
+        $form = $formLink ? "\n\nTo take your application forward, please also complete your details on this short form (about 3 minutes on your phone):\n$formLink" : '';
+        return [$v['subject'], str_replace(['{who}', '{pay}', '{form}'], [$v['who'], $v['pay'], $form], self::BODY)];
     }
 
     /** Candidate ids never to send it to (Benjamin's list). */
@@ -135,7 +140,7 @@ TXT;
         $db = $this->app->db;
         $skip = $this->skip();
         $onlySql = $only !== null ? ' AND a.candidate_id IN (' . (implode(',', array_map('intval', $only)) ?: '0') . ')' : ''; // tests
-        $rows = $db->all("SELECT a.candidate_id, a.role_id, a.applied_at, r.title, s.kind, s.name AS stage FROM applications a
+        $rows = $db->all("SELECT a.id, a.candidate_id, a.role_id, a.applied_at, r.title, s.kind, s.name AS stage FROM applications a
             JOIN roles r ON r.id = a.role_id JOIN stages s ON s.id = a.stage_id JOIN candidates c ON c.id = a.candidate_id
             WHERE r.title LIKE ? AND r.status = 'open' AND r.is_pool = 0
               AND c.email IS NOT NULL AND c.email <> '' AND COALESCE(c.do_not_contact, 0) = 0 AND c.removal_requested_at IS NULL$onlySql
@@ -168,7 +173,7 @@ TXT;
             if (isset($sentTo[$cid][self::VARIANTS[$variant]['subject']])) {
                 continue;
             }
-            $out[] = ['candidate_id' => $cid, 'role_id' => (int) $pick['role_id'], 'variant' => $variant];
+            $out[] = ['candidate_id' => $cid, 'role_id' => (int) $pick['role_id'], 'variant' => $variant, 'application_id' => (int) $pick['id'], 'waiting' => $pick['kind'] === 'active' && Questionnaires::waitingStage((string) $pick['stage'])];
             if (count($out) >= $limit) {
                 break;
             }
@@ -199,7 +204,14 @@ TXT;
                 $role = $db->one('SELECT * FROM roles WHERE id = ?', [$d['role_id']]);
                 $files[$d['role_id']] = $role ? array_values(array_filter(array_map(fn ($doc) => Documents::attachment($doc, Documents::KINDS[$doc['kind']] === 'Other' ? '' : Documents::KINDS[$doc['kind']]), $B->docs($role)))) : [];
             }
-            [$subject, $body] = self::email($d['variant']);
+            $link = null;
+            if ($d['waiting']) {
+                try {
+                    $link = (new Questionnaires($this->app))->linkFor($d['application_id']);
+                } catch (\Throwable) {
+                }
+            }
+            [$subject, $body] = self::email($d['variant'], $link);
             $r = $M->send((int) $c['id'], $owner, $subject, BulkMessage::personalise($body, $c), null, [], $files[$d['role_id']], false);
             $r['ok'] ? $sent[$d['variant']]++ : $skipped++;
         }

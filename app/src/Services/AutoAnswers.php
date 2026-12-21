@@ -236,7 +236,17 @@ final class AutoAnswers
                 $line .= ' Interview booked: ' . date('l j F Y, g:i a', strtotime((string) $iv['starts_at'])) . ($iv['address'] ? ', at ' . $iv['address'] : '') . ($iv['meeting_link'] ? ', online: ' . $iv['meeting_link'] : '') . '.';
             }
             $q = $db->one("SELECT id FROM questionnaires WHERE application_id = ? AND status IN ('sent','opened') AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY id DESC LIMIT 1", [$a['id']]);
-            if ($q) {
+            $linked = false;
+            // Still waiting for their details but the link expired or was never made (21 Dec 2026): a fresh one, so the reply carries it.
+            if (!$this->trial && $a['kind'] === 'active' && $a['role_status'] === 'open' && Questionnaires::waitingStage((string) $a['stage'])) {
+                try {
+                    $line .= ' A short details form is waiting for them: ' . (new Questionnaires($this->app))->linkFor((int) $a['id']) . ' (their own link). Whenever you mention the form, include this link in the reply.';
+                    $q = null;
+                    $linked = true;
+                } catch (\Throwable) {
+                }
+            }
+            if ($q && !$linked) {
                 try {
                     $line .= ' A short details form is waiting for them: ' . (new Questionnaires($this->app))->link((int) $q['id']) . ' (their own link).';
                 } catch (\Throwable) {

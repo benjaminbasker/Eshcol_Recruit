@@ -70,6 +70,15 @@ try {
     $facts = (new A($app))->facts($db->one('SELECT * FROM candidates WHERE id = ?', [$asha]));
     $check('their position and the job description as advertised', str_contains($facts, "Zz Answers Trainee $tag in Chennai") && str_contains($facts, 'Rs 21,500 a month gross'));
     $check('their stage in plain words, never the label in quotes', str_contains($facts, 'in progress (where it stands: ') && !str_contains($facts, 'at the stage "'), $facts);
+    // 21 Dec 2026 (Bharath): waiting for their details with no open form -> a fresh link, and the same link on the next message.
+    preg_match('~\S+/q/[A-Za-z0-9_-]{20,}~', $facts, $l1);
+    $check('waiting for their details, no open form: Claude is given a fresh link of their own', !empty($l1) && str_contains($facts, 'Whenever you mention the form, include this link'), $facts);
+    preg_match('~\S+/q/[A-Za-z0-9_-]{20,}~', (new A($app))->facts($db->one('SELECT * FROM candidates WHERE id = ?', [$asha])), $l2);
+    $check('the next message gets the same link, not another form', ($l1[0] ?? 'a') === ($l2[0] ?? 'b') && (int) $db->col('SELECT COUNT(*) FROM questionnaires WHERE candidate_id = ?', [$asha]) === 1);
+    $tr = new A($app);
+    $tr->trial = true;
+    $db->run("UPDATE questionnaires SET status = 'expired' WHERE candidate_id = ?", [$asha]);
+    $check('the trial never makes a form', !str_contains($tr->facts($db->one('SELECT * FROM candidates WHERE id = ?', [$asha])), '/q/') && (int) $db->col('SELECT COUNT(*) FROM questionnaires WHERE candidate_id = ?', [$asha]) === 1);
     $check('plain stage: with the client', A::plainStage('Submitted to client') === 'their profile is with the client now');
     $check('plain stage: waiting for details', str_contains(A::plainStage('Waiting for their details'), 'waiting for their details'));
     $check('plain stage: unknown label stays general', A::plainStage('Zz odd stage') === 'their application is being reviewed');

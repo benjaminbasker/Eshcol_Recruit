@@ -97,6 +97,16 @@ try {
     $check('personal: "Dear Zz," (their first name)', str_starts_with((string) ($asMsg['body'] ?? ''), 'Dear Zz,'));
     $att = array_column((array) (json_decode((string) ($asMsg['meta'] ?? ''), true)['attachments'] ?? []), 'name');
     $check('the position\'s files go with it (' . implode(', ', $att) . ')', count($att) >= 1);
+    // 21 Dec 2026: still waiting for their details -> their own form link in section 9; a held person gets none.
+    $maniMsg = array_values(array_filter($msgs, fn ($m) => (int) $m['candidate_id'] === $mani))[0] ?? [];
+    $check('waiting for their details: the email carries their own form link', (bool) preg_match('~please also complete your details on this short form.*\n\S+/q/[A-Za-z0-9_-]{20,}~s', (string) ($asMsg['body'] ?? '')));
+    $qOpen = (int) $db->col("SELECT COUNT(*) FROM questionnaires q JOIN applications a ON a.id = q.application_id WHERE a.candidate_id = ? AND q.status = 'sent'", [$asha]);
+    $check('one open form made for that position', $qOpen === 1);
+    $check('held on one position: no form link', !str_contains((string) ($maniMsg['body'] ?? ''), '/q/') && !str_contains((string) ($maniMsg['body'] ?? ''), 'short form'));
+    $html = \Eshcol\Ats\Services\CandidateMessages::personal("See https://recruit.example/q/Abc_12-x.\n\nThanks", ['Benjamin'])[0];
+    $check('a web address in a personal email is a link they can tap', str_contains($html, '<a href="https://recruit.example/q/Abc_12-x"'));
+    $check('linkFor reuses the open form', (new \Eshcol\Ats\Services\Questionnaires($app))->linkFor((int) $db->col('SELECT id FROM applications WHERE candidate_id = ?', [$asha])) !== ''
+        && (int) $db->col("SELECT COUNT(*) FROM questionnaires q JOIN applications a ON a.id = q.application_id WHERE a.candidate_id = ?", [$asha]) === 1);
     $check('a second run sends nothing more', $T->run(100, $all) === '' && count($T->due(100, $all)) === 0);
     $check('switched off with trainee_details_auto = 0', (function () use ($db, $app) {
         $db->run('INSERT INTO settings (k, v) VALUES (\'trainee_details_auto\', \'0\') ON DUPLICATE KEY UPDATE v = \'0\'');
@@ -126,6 +136,7 @@ try {
     $db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', ['trainee_details_skip', $keepSkip]);
     $in = implode(',', $all);
     $db->run("DELETE FROM email_queue WHERE candidate_id IN ($in)");
+    $db->run("DELETE FROM questionnaires WHERE candidate_id IN ($in)");
     $db->run("DELETE FROM candidates WHERE id IN ($in)");
     $db->run("DELETE FROM documents WHERE owner_type = 'role' AND owner_id = ?", [$fresh]);
     $db->run("DELETE FROM roles WHERE id IN ($fresh, $exp, $closed, $other)");

@@ -324,6 +324,24 @@ final class Questionnaires
         $this->app->db->run("UPDATE questionnaires SET $set WHERE id = ?" . ($withChildren ? ' OR parent_id = ?' : ''), $withChildren ? array_merge($params, [$id]) : $params);
     }
 
+    /**
+     * Their details-form link for one application (21 Dec 2026): the one still open, or a fresh one for that position
+     * when the earlier link expired or was never made. For anyone still waiting for their details, so every email that
+     * mentions the form carries a link that works.
+     */
+    public function linkFor(int $applicationId): string
+    {
+        $qid = (int) $this->app->db->col("SELECT COALESCE(parent_id, id) FROM questionnaires WHERE application_id = ? AND status IN ('sent','opened') AND expires_at > NOW() + INTERVAL 1 DAY ORDER BY id DESC LIMIT 1", [$applicationId]);
+        return $this->link($qid ?: $this->create($applicationId, null));
+    }
+
+    /** True when an application's stage is the first one, waiting for the candidate's details. Pure. */
+    public static function waitingStage(string $stage): bool
+    {
+        $s = mb_strtolower(trim($stage));
+        return str_contains($s, 'waiting for their details') || $s === 'applied';
+    }
+
     /** The personal link for a questionnaire. */
     public function link(int $qid): string
     {
