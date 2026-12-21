@@ -465,6 +465,11 @@ $tasks = [
         return (new \Eshcol\Ats\Services\PlacePoints($app))->run();
     }],
     // The joining-day email (1 Dec 2026): by date, each morning, never when a date is typed.
+    // The Trainee Technicians full-details email (21 Dec 2026), once to each person who passed screening, 8 am to 8 pm.
+    'trainee_details' => [fn () => $dueEvery('trainee_details', 10) && (int) date('G') >= 8 && (int) date('G') < 20 && !(new \Eshcol\Ats\Services\Migrator($app))->pending()
+            && \Eshcol\Ats\Services\TraineeDetailsEmail::enabled($app), function () use ($app) {
+        return (new \Eshcol\Ats\Services\TraineeDetailsEmail($app))->run();
+    }],
     'joining_day' => [fn () => $dueDaily('joining_day', \Eshcol\Ats\Services\JoiningDay::HOUR) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\JoiningDay($app))->run();
     }],
