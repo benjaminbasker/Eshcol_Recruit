@@ -85,12 +85,12 @@ TXT;
     public const VARIANTS = [
         'fresh' => [
             'subject' => 'Trainee Technician (Freshers), Thiruvallur: full details of the role, salary and benefits',
-            'who' => "- B.E. / B.Tech graduates who are freshers\n- Branches: Mechanical, EEE, Electrical, Mechatronics, Electromechanical, ECE, EIE, Electrical & Computer, Production / Manufacturing, Industrial\n- Candidates from any district are welcome if willing to relocate to Chennai / Thiruvallur",
+            'who' => "- B.E. / B.Tech freshers, or with up to 2 years of experience\n- Diploma holders with up to 3 years of experience\n- Branches: Mechanical, EEE, Electrical, Mechatronics, Electromechanical, ECE, EIE, Electrical & Computer, Production / Manufacturing, Industrial\n- Candidates from any district are welcome if willing to relocate to Chennai / Thiruvallur",
             'pay' => "- Monthly gross: ₹21,500\n- In hand each month: about ₹19,500\n- Annual CTC: about ₹3,03,000",
         ],
         'exp' => [
             'subject' => 'Trainee Technician (Experienced), Thiruvallur: full details of the role, salary and benefits',
-            'who' => "- B.E. / B.Tech with 1 to 3 years of experience, or a Diploma with 3 to 5 years of experience\n- Branches: Mechanical, EEE, Electrical, Mechatronics, Electromechanical, ECE, EIE, Electrical & Computer, Production / Manufacturing, Industrial\n- Experience in assembly, quality or warehouse work is an advantage\n- Candidates from any district are welcome if willing to relocate to Chennai / Thiruvallur",
+            'who' => "- B.E. / B.Tech with 2 years of experience or more\n- Diploma holders with 5 years of experience or more\n- Branches: Mechanical, EEE, Electrical, Mechatronics, Electromechanical, ECE, EIE, Electrical & Computer, Production / Manufacturing, Industrial\n- Experience in assembly, quality or warehouse work is an advantage\n- Candidates from any district are welcome if willing to relocate to Chennai / Thiruvallur",
             'pay' => "- Monthly gross: ₹23,200\n- In hand each month: about ₹21,200\n- Annual CTC: about ₹3,27,000",
         ],
     ];

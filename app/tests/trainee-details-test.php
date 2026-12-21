@@ -109,8 +109,8 @@ try {
     [$fs, $fb] = T::email('fresh');
     [$es, $eb] = T::email('exp');
     $b = $fb . $eb;
-    $check('freshers: ₹21,500 / about ₹19,500, freshers only, no experienced pay', str_contains($fb, '₹21,500') && str_contains($fb, '₹19,500') && !str_contains($fb, '₹23,200') && str_contains($fb, 'freshers') && str_contains($fs, '(Freshers)'));
-    $check('experienced: ₹23,200 / about ₹21,200, 1 to 3 years or diploma 3 to 5, no freshers pay', str_contains($eb, '₹23,200') && str_contains($eb, '₹21,200') && !str_contains($eb, '₹21,500') && str_contains($eb, '1 to 3 years') && str_contains($es, '(Experienced)'));
+    $check('freshers: ₹21,500 / about ₹19,500, freshers only, no experienced pay, up to 2 years B.E. or 3 years diploma', str_contains($fb, '₹21,500') && str_contains($fb, '₹19,500') && !str_contains($fb, '₹23,200') && str_contains($fb, 'freshers, or with up to 2 years') && str_contains($fb, 'Diploma holders with up to 3 years') && str_contains($fs, '(Freshers)'));
+    $check('experienced: ₹23,200 / about ₹21,200, B.E. 2+ years or diploma 5+, no freshers pay', str_contains($eb, '₹23,200') && str_contains($eb, '₹21,200') && !str_contains($eb, '₹21,500') && str_contains($eb, 'B.E. / B.Tech with 2 years of experience or more') && str_contains($eb, 'Diploma holders with 5 years of experience or more') && str_contains($es, '(Experienced)'));
     $check('no placeholder left in either', !str_contains($b, '{who}') && !str_contains($b, '{pay}'));
     $check('which version: by the position title', T::variant('Trainee Technicians (Experienced)') === 'exp' && T::variant('Trainee Technicians (Freshers)') === 'fresh');
     $check('names HINE and Eshcol as the employer', str_contains($b, 'HINE Hydraulics India') && str_contains($b, 'employed by Eshcol Global Services'));
@@ -120,6 +120,8 @@ try {
     $check('the cron runs it, 8 am to 8 pm, every 10 minutes', (bool) preg_match("~'trainee_details' => \[fn \(\) => \\\$dueEvery\('trainee_details', 10\)~", (string) file_get_contents(dirname(__DIR__) . '/bin/cron.php')));
     $mig = (string) file_get_contents(dirname(__DIR__) . '/migrations/121_trainee_details_email.sql');
     $check('update 121: on, Prathas and Sarpudin skipped, experienced pay in the JD', str_contains($mig, "'trainee_details_auto', '1'") && str_contains($mig, "'1681,1676'") && str_contains($mig, '₹23,200'));
+    $mig2 = (string) file_get_contents(dirname(__DIR__) . '/migrations/122_trainee_freshers_diploma_years.sql');
+    $check('update 122: HIN-0269 says Diploma up to 3 years', str_contains($mig2, 'Diploma 3 to 5 years.') && str_contains($mig2, 'Diploma up to 3 years.') && str_contains($mig2, 'id = 269'));
 } finally {
     $db->run('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', ['trainee_details_skip', $keepSkip]);
     $in = implode(',', $all);
