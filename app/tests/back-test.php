@@ -49,6 +49,14 @@ $check('on to another page for a next step (a new shortlist): goes there, carryi
 $check('the next application to review from My day: carries the back', B::afterPost('/candidates/90?review=12&from=dashboard#review-12', '/', $cand, false) === '/candidates/90?review=12&from=dashboard&back=%2F#review-12');
 $check('already going to the origin (its row): kept as it is', B::afterPost('/roles/3#app-9', '/roles/3', $cand, false) === '/roles/3#app-9');
 $check('a working page (a position opened from My day): an action stays there, keeping the back', B::afterPost('/roles/3#tab-pipeline', '/', '/roles/3', false) === '/roles/3?back=%2F#tab-pipeline');
+// 22 Dec 2026: the stage changed on a candidate opened from My day stays on the candidate (Back button still to My day).
+B::$stay = true;
+$check('stage changed on their page (opened from My day): stays there, keeping the back', B::afterPost("$cand?back=%2F#app-9", '/', "$cand?back=%2F", false) === "$cand?back=%2F#app-9");
+B::$stay = false;
+$check('without the stay flag, the same action still goes back to My day', B::afterPost("$cand?back=%2F#app-9", '/', "$cand?back=%2F", false) === '/');
+$check('onCandidatePage: their own page only', \Eshcol\Ats\Controllers\CandidateController::onCandidatePage('/candidates/12?back=%2F#app-5', 12)
+    && \Eshcol\Ats\Controllers\CandidateController::onCandidatePage('/candidates/12', 12) && !\Eshcol\Ats\Controllers\CandidateController::onCandidatePage('/candidates/123', 12)
+    && !\Eshcol\Ats\Controllers\CandidateController::onCandidatePage('/roles/3#app-5', 12));
 $check('no origin: unchanged', B::afterPost($cand, null, $cand, false) === $cand);
 $check('an off-site redirect (WhatsApp): unchanged', B::afterPost('https://wa.me/91?text=x', '/', $cand, false) === 'https://wa.me/91?text=x');
 

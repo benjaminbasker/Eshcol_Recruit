@@ -35,6 +35,7 @@ $editing = !empty($c['id']);
     <div class="row">
       <div class="field" style="flex-basis:100%"><label for="interview_address">Address for in-person interviews</label><textarea id="interview_address" name="interview_address" rows="2" placeholder="Company name, office, floor, building, street, area"><?= e($c['interview_address'] ?? '') ?></textarea></div>
       <div class="field" style="flex-basis:100%"><label for="maps_url">Google Maps link</label><input type="text" id="maps_url" name="maps_url" value="<?= e($c['maps_url'] ?? '') ?>" placeholder="https://maps.app.goo.gl/..."><?= $err('maps_url') ?></div>
+      <div class="field" style="flex-basis:100%"><label for="interview_note">Note for in-person interview letters</label><textarea id="interview_note" name="interview_note" rows="5" maxlength="2000" placeholder="Who to ask for at the gate, how many rounds, how to get there, what to bring. Lines starting with - become bullets."><?= e($c['interview_note'] ?? '') ?></textarea><p class="small muted" style="margin:4px 0 0">Goes into the interview letter after the address and map, and into the reminder on the day.</p></div>
     </div>
     <div class="row">
       <div class="field" style="flex:0 1 200px"><label for="work_start">Working hours: from</label><input type="time" id="work_start" name="work_start" value="<?= e(substr((string) ($c['work_start'] ?? ''), 0, 5)) ?>"></div>

@@ -22,6 +22,13 @@ final class Back
 {
     public const MAX = 400;
 
+    /**
+     * Set by an action that should keep you on the page it was done on, even when that page was opened from elsewhere
+     * (Benjamin, 22 Dec 2026: changing the stage on a candidate opened from My day threw him back to My day).
+     * The Back button still leads to the origin.
+     */
+    public static bool $stay = false;
+
     /** Pages where you work through many actions in a row: an action there stays on the page (keeping its back). */
     private const WORKING = '#^/(roles/\d+|calendar|emails$|candidates$|messages$|whatsapp$|clients/\d+/?$|settings|cv-requests|details-requests|joinings|placements|reports)#';
 
@@ -120,7 +127,7 @@ final class Back
         $hp = $here !== null ? self::pathOf($here) : null;
         if ($hp !== null && $tp === $hp) {
             $nextStep = (bool) preg_match('/\?(?!back=)./', strtok($to, '#') . '');
-            if ($failed || $nextStep || preg_match(self::WORKING, $hp)) {
+            if ($failed || $nextStep || self::$stay || preg_match(self::WORKING, $hp)) {
                 return self::with($to, $back);
             }
             return $back;

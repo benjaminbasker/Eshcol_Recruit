@@ -774,6 +774,7 @@ final class CandidateController extends Controller
         }
         Http::flash('ok', $reason ? 'Reason saved.' : 'Reason cleared.');
         $back = (string) ($_POST['back'] ?? '');
+        \Eshcol\Ats\Back::$stay = self::onCandidatePage($back, (int) $a['candidate_id']); // the reason saved on their page: stay there (22 Dec 2026)
         Http::redirect(preg_match('#^/(?![/\\\\])[^\s]*$#', $back) ? $back : '/candidates/' . $a['candidate_id']);
     }
 
@@ -940,6 +941,7 @@ final class CandidateController extends Controller
         // Only ever return to a page on this app (a path starting with one slash), and to this candidate's row in it
         // (17 Nov 2026: changing a stage from a list sent you back to the top).
         $back = self::backToRow((string) ($_POST['back'] ?? ''), $appId, '/roles/' . (int) $a['role_id']);
+        \Eshcol\Ats\Back::$stay = self::onCandidatePage($back, (int) $a['candidate_id']); // changed on their page: stay there (22 Dec 2026)
         if ($mark !== null) {
             \Eshcol\Ats\Services\StageUndo::offer($this->app, $a, $mark, $back);
         }
@@ -951,7 +953,14 @@ final class CandidateController extends Controller
     {
         [$ok, $msg, $back] = \Eshcol\Ats\Services\StageUndo::undo($this->app, (string) ($_POST['token'] ?? ''), (int) Auth::user()['id']);
         Http::flash($ok ? 'ok' : 'error', $msg);
+        \Eshcol\Ats\Back::$stay = (bool) preg_match('#^/candidates/\d+(?:[?\#]|$)#', $back); // undone on their page: stay there (22 Dec 2026)
         Http::redirect(preg_match('#^/(?![/\\\\])[^\s]*$#', $back) ? $back : '/');
+    }
+
+    /** True when $back is this candidate's own page ("/candidates/12?back=...#app-5"). Pure. */
+    public static function onCandidatePage(string $back, int $candidateId): bool
+    {
+        return (bool) preg_match('#^/candidates/' . $candidateId . '(?:[?\#]|$)#', $back);
     }
 
     /** $back (a path on this app, else $fallback) with "#app-{id}" for the row, replacing any anchor it had. Pure. */

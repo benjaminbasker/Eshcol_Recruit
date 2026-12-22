@@ -212,7 +212,7 @@ final class AutoAnswers
         $out = ['Candidate first name: ' . Questionnaires::firstName($c), 'Eshcol Global WhatsApp number: 81228 12340. Openings: https://www.eshcolglobal.com/jobs/'];
         $cf = new CandidateFacts($this->app);
         foreach ($db->all("SELECT a.id, a.stage_id, r.id AS role_id, r.title, r.location, r.work_mode, r.status AS role_status, r.jd_text, s.name AS stage, s.kind,
-                    cl.name AS client_name, cl.legal_name, cl.website, cl.is_self
+                    cl.name AS client_name, cl.legal_name, cl.website, cl.is_self, cl.interview_note
                 FROM applications a JOIN roles r ON r.id = a.role_id JOIN stages s ON s.id = a.stage_id LEFT JOIN clients cl ON cl.id = r.client_id
                 WHERE a.candidate_id = ? AND r.is_pool = 0 ORDER BY a.id DESC LIMIT 4", [$c['id']]) as $a) {
             $named = !empty($a['is_self']) || Shortlists::isShortlisted($this->app, (int) $a['stage_id']);
@@ -263,6 +263,9 @@ final class AutoAnswers
                 }
                 if ($lines) {
                     $line .= "\nFacts for candidates about this position:\n" . implode("\n", $lines);
+                }
+                if (($note = Interviews::note($a)) !== '') {
+                    $line .= "\nFor an in-person interview with this employer (22 Dec 2026):\n" . CandidateFacts::scrub($note, $names);
                 }
                 if (trim((string) $a['jd_text']) !== '') {
                     $line .= "\nJob description as advertised:\n" . mb_substr(trim((string) $a['jd_text']), 0, 2500);

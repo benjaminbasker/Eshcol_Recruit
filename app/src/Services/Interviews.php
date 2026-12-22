@@ -831,7 +831,8 @@ final class Interviews
             'headline' => $first !== '' ? "All the best today, $first." : 'All the best today.',
             'sub' => 'Your interview with ' . $a['client_display'] . ' for ' . self::roleLine($a) . " is at $at.",
             'details' => $rows, 'details_buttons' => $btns,
-            'action' => ['paras' => [[CandidateEmail::h($tip), $tip]], 'small' => 'If anything has changed, reply to this email or call me straight away.'],
+            'action' => ['paras' => array_merge([[CandidateEmail::h($tip), $tip]], ($iv['kind'] === 'in_person' && ($note = self::note($a)) !== '') ? [[CandidateEmail::plainHtml($note), $note]] : []),
+                'small' => 'If anything has changed, reply to this email or call me straight away.'],
         ];
     }
 
@@ -902,6 +903,35 @@ final class Interviews
             'subject' => $subject, 'html' => $html, 'text' => $text, 'meta' => $meta + ['attachments' => $files], 'priority' => $priority, 'created_by' => $userId]);
     }
 
+    /** The client's note for in-person interviews, trimmed ('' when none). Pure. */
+    public static function note(array $a): string
+    {
+        return trim(str_replace("\r\n", "\n", (string) ($a['interview_note'] ?? '')));
+    }
+
+    /** $body with $note at {{interview_note}}, else after the paragraph with the map link (or the address), else at the end. Pure. */
+    public static function withNote(string $body, string $note): string
+    {
+        if (str_contains($body, '{{interview_note}}')) {
+            return trim((string) preg_replace("/\n{3,}/", "\n\n", str_replace('{{interview_note}}', $note, $body)));
+        }
+        if ($note === '') {
+            return $body;
+        }
+        $paras = preg_split("/\n{2,}/", $body);
+        $at = null;
+        foreach ($paras as $i => $p) {
+            if (preg_match('/Map Link|Location:|Address:/i', $p)) {
+                $at = $i;
+            }
+        }
+        if ($at === null) {
+            return rtrim($body) . "\n\n" . $note;
+        }
+        array_splice($paras, $at + 1, 0, [$note]);
+        return implode("\n\n", $paras);
+    }
+
     /** The call letter, from the editable template for the round type. @return array{0:string,1:string} subject, body */
     public function letter(array $iv, array $a): array
     {
@@ -929,8 +959,13 @@ final class Interviews
             '{{address}}' => one_line($iv['address']), '{{maps_url}}' => (string) $iv['maps_url'],
             '{{role}}' => $a['title'], '{{round}}' => (string) $iv['round'],
         ];
+        $body = strtr($tpl, $vars);
+        // The client's own note for the day (22 Dec 2026, HINE: one round, ask at the gate, own transport): after the
+        // address and map, or where the template puts {{interview_note}}.
+        $note = $iv['kind'] === 'in_person' ? self::note($a) : '';
+        $body = self::withNote($body, $note);
         $first = $this->firstName($a);
-        $body = ($first !== '' ? "Dear $first," : 'Dear Candidate,') . "\n\n" . strtr($tpl, $vars);
+        $body = ($first !== '' ? "Dear $first," : 'Dear Candidate,') . "\n\n" . $body;
         $subject = 'Interview confirmed: ' . $a['title'] . ' with ' . $a['client_display'] . ', ' . date('j M Y, g:i A', strtotime($iv['starts_at']));
         return [$subject, $body];
     }
@@ -1124,7 +1159,7 @@ final class Interviews
     public function application(int $applicationId): ?array
     {
         $a = $this->app->db->one('SELECT a.id, a.role_id, a.candidate_id, c.full_name, c.first_name, c.email, c.phone, c.phone_norm, c.do_not_contact, c.removal_requested_at, c.unreliable_at,
-                                         r.title, r.location, r.client_id, r.engagement, cl.name AS client_name, cl.logo_path, cl.logo_updated_at, cl.legal_name, cl.website, cl.interview_address, cl.maps_url, cl.meeting_link
+                                         r.title, r.location, r.client_id, r.engagement, cl.name AS client_name, cl.logo_path, cl.logo_updated_at, cl.legal_name, cl.website, cl.interview_address, cl.maps_url, cl.meeting_link, cl.interview_note
                                   FROM applications a JOIN candidates c ON c.id = a.candidate_id JOIN roles r ON r.id = a.role_id JOIN clients cl ON cl.id = r.client_id WHERE a.id = ?', [$applicationId]);
         if ($a) {
             $a['client_display'] = $a['legal_name'] ?: $a['client_name'];
