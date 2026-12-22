@@ -54,7 +54,7 @@ Please note that this is not a design, software or electronics-development role.
 In-hand pay is after your Provident Fund contribution. The CTC includes the employer's PF, bonus and medical insurance. Overtime is paid at double wages. The final figure is confirmed in your offer letter.
 
 6. Working hours
-- 5 days a week: Monday to Friday, 8:30 am to 6:00 pm
+- 5 days a week: Monday to Friday, 8:30 am to 5:50 pm
 - Saturday and Sunday off, every week
 
 7. Benefits

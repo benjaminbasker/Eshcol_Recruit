@@ -89,6 +89,9 @@ try {
     $line = $T->run(100, $all);
     $check('the run says how many it queued (' . $line . ')', str_contains($line, '4 queued (3 freshers, 1 experienced)'));
     $msgs = $db->all('SELECT m.candidate_id, m.subject, m.body, e.meta FROM candidate_messages m JOIN email_queue e ON e.id = m.email_id WHERE m.direction = \'out\' AND m.subject IN (?, ?) AND m.candidate_id IN (' . implode(',', $all) . ')', array_column(T::VARIANTS, 'subject'));
+    foreach (['fresh', 'exp'] as $vv) {
+        $check("$vv: the hours are 8:30 am to 5:50 pm (22 Dec 2026)", str_contains(T::email($vv)[1], '8:30 am to 5:50 pm') && !str_contains(T::email($vv)[1], '6:00 pm'));
+    }
     $check('four emails, one each', count($msgs) === 4 && count(array_unique(array_column($msgs, 'candidate_id'))) === 4);
     $balaMsg = array_values(array_filter($msgs, fn ($m) => (int) $m['candidate_id'] === $bala))[0] ?? [];
     $check('the experienced email shows only ₹23,200; the freshers one only ₹21,500', str_contains((string) ($balaMsg['body'] ?? ''), '₹23,200') && !str_contains((string) ($balaMsg['body'] ?? ''), '₹21,500')
