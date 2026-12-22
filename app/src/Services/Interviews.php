@@ -39,11 +39,68 @@ final class Interviews
      */
     public function clashAt(int $clientId, string $startsAt, int $minutes, int $exceptInterview = 0): ?array
     {
+        if (self::batchClient($this->app, $clientId)) {
+            return null; // interviews in a batch (22 Dec 2026): several candidates may report at the same time
+        }
         return $this->app->db->one("SELECT i.id, i.starts_at, c.full_name, r.title FROM interviews i JOIN applications a ON a.id = i.application_id
             JOIN roles r ON r.id = a.role_id JOIN candidates c ON c.id = a.candidate_id
             WHERE r.client_id = ? AND i.status = 'booked' AND i.starts_at IS NOT NULL AND i.id <> ?
               AND i.starts_at < ? + INTERVAL ? MINUTE AND i.starts_at + INTERVAL i.duration_min MINUTE > ? LIMIT 1",
             [$clientId, $exceptInterview, $startsAt, $minutes, $startsAt]) ?: null;
+    }
+
+    /** True when this client sees candidates in a batch, at one reporting time (HINE, 22 Dec 2026). */
+    public static function batchClient(App $app, int $clientId): bool
+    {
+        try {
+            return (bool) $app->db->col('SELECT batch_interviews FROM clients WHERE id = ?', [$clientId]);
+        } catch (\PDOException) {
+            return false; // before update 124
+        }
+    }
+
+    /**
+     * Candidates on a position who can be booked for a round in a batch: submitted to the client, shortlisted, on
+     * hold by the client or at the interview stage, with an email, not silenced, and not yet booked for that round.
+     */
+    public function batchReady(int $roleId, int $round): array
+    {
+        $ids = array_values(array_filter(array_map(fn ($c) => Stages::id($this->app, $c), [Stages::SUBMITTED, Stages::SHORTLISTED, Stages::CLIENT_HOLD, Stages::INTERVIEW])));
+        if (!$ids) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $ids));
+        $rows = $this->app->db->all("SELECT a.id AS application_id, a.candidate_id, c.full_name, s.name AS stage FROM applications a
+            JOIN candidates c ON c.id = a.candidate_id JOIN stages s ON s.id = a.stage_id
+            WHERE a.role_id = ? AND a.stage_id IN ($in) AND c.email IS NOT NULL AND c.email <> '' AND COALESCE(c.do_not_contact, 0) = 0 AND c.removal_requested_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM interviews i WHERE i.application_id = a.id AND i.round = ? AND i.status = 'booked')
+            ORDER BY c.full_name", [$roleId, max(1, $round)]);
+        return $rows;
+    }
+
+    /**
+     * Books everyone ticked for the same in-person time (22 Dec 2026). Each gets their own letter (with the client's
+     * note) and the reminder on the day. Only for a client marked for interviews in a batch.
+     * @return array{0: int, 1: list<string>} how many were booked, and a line for each that was not
+     */
+    public function bookBatch(int $roleId, int $round, array $applicationIds, string $when, int $duration, int $userId): array
+    {
+        $clientId = (int) $this->app->db->col('SELECT client_id FROM roles WHERE id = ?', [$roleId]);
+        if (!self::batchClient($this->app, $clientId)) {
+            return [0, ['This client is not set for interviews in a batch.']];
+        }
+        $ready = array_column($this->batchReady($roleId, $round), null, 'application_id');
+        $booked = 0;
+        $not = [];
+        foreach (array_unique(array_map('intval', $applicationIds)) as $appId) {
+            if (!isset($ready[$appId])) {
+                $not[] = 'Application ' . $appId . ': not ready for this round';
+                continue;
+            }
+            [$ok, $msg] = $this->book($appId, $round, 'in_person', $when, $duration, [], $userId);
+            $ok ? $booked++ : ($not[] = $ready[$appId]['full_name'] . ': ' . $msg);
+        }
+        return [$booked, $not];
     }
 
     // ---------------------------------------------------------------- slots

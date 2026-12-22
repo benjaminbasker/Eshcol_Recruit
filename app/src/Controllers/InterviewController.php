@@ -71,6 +71,26 @@ final class InterviewController extends Controller
         Http::redirect($this->back("/roles/$roleId#interviews"));
     }
 
+    /** One in-person time for everyone ticked on a position (22 Dec 2026, HINE: candidates report together). */
+    public function bookBatch(int $roleId): never
+    {
+        $this->db->col('SELECT id FROM roles WHERE id = ?', [$roleId]) || Http::abort(404);
+        $ticked = array_map('intval', (array) ($_POST['batch'] ?? []));
+        if (!$ticked) {
+            Http::flash('error', 'Tick at least one candidate.');
+            Http::redirect($this->back("/roles/$roleId#interviews"));
+        }
+        [$n, $not] = (new Interviews($this->app))->bookBatch($roleId, max(1, (int) ($_POST['round'] ?? 1)), $ticked, (string) ($_POST['when'] ?? ''),
+            (int) ($_POST['duration'] ?? 60), (int) Auth::user()['id']);
+        if ($n) {
+            Http::flash('ok', "Booked $n candidate" . ($n === 1 ? '' : 's') . ' for ' . date('D j M, g:i A', (int) strtotime(str_replace('T', ' ', (string) ($_POST['when'] ?? '')))) . '. Each gets their own call letter.');
+        }
+        if ($not) {
+            Http::flash('error', 'Not booked: ' . implode('; ', array_slice($not, 0, 8)) . (count($not) > 8 ? '; and ' . (count($not) - 8) . ' more' : '') . '.');
+        }
+        Http::redirect($this->back("/roles/$roleId#interviews"));
+    }
+
     /** Corrects an interview's round without emailing anyone (23 Nov 2026). */
     public function correctRound(int $id): never
     {

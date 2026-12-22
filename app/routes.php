@@ -190,6 +190,7 @@ $router->post('/account/profile', [SettingsController::class, 'saveProfile']);
 $router->post('/roles/{id}/slots', [\Eshcol\Ats\Controllers\InterviewController::class, 'addSlots']);
 $router->post('/slots/{id}/delete', [\Eshcol\Ats\Controllers\InterviewController::class, 'deleteSlot']);
 $router->post('/roles/{id}/interviews/invite', [\Eshcol\Ats\Controllers\InterviewController::class, 'inviteShortlisted']);
+$router->post('/roles/{id}/interviews/batch', [\Eshcol\Ats\Controllers\InterviewController::class, 'bookBatch']); // one time for all ticked (22 Dec 2026)
 $router->post('/applications/{id}/interview/invite', [\Eshcol\Ats\Controllers\InterviewController::class, 'invite']);
 $router->post('/applications/{id}/interview/book', [\Eshcol\Ats\Controllers\InterviewController::class, 'book']);
 $router->post('/interviews/{id}/outcome', [\Eshcol\Ats\Controllers\InterviewController::class, 'outcome']);
