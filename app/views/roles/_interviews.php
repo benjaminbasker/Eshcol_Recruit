@@ -57,10 +57,11 @@ for ($r = 1; $r <= 3; $r++) {
           <p class="small" style="margin:0 0 4px"><label><input type="checkbox" data-check-all="batch[]" checked> All</label></p>
           <ul class="iv-ready" id="iv-batch-apps"><?php foreach ($batch as $p): ?><li><label><input type="checkbox" name="batch[]" value="<?= (int) $p['application_id'] ?>" checked> <?= e($p['full_name']) ?> <span class="small muted">· <?= e($p['stage']) ?></span></label></li><?php endforeach; ?></ul>
           <div class="row" style="align-items:flex-end;margin-top:8px">
-            <div class="field" style="flex:0 1 230px"><label for="ivb-when">Date and reporting time</label><input type="datetime-local" id="ivb-when" name="when" required min="<?= date('Y-m-d\TH:i') ?>"></div>
             <div class="field" style="flex:0 1 90px"><label for="ivb-round">Round</label><input type="number" id="ivb-round" name="round" min="1" max="9" value="1"></div>
             <div class="field" style="flex:0 1 130px"><label for="ivb-dur">Length</label><select id="ivb-dur" name="duration"><?php foreach ([60, 90, 120, 180] as $d): ?><option value="<?= $d ?>"<?= $d === 120 ? ' selected' : '' ?>><?= $d >= 120 ? ($d / 60) . ' hours' : $d . ' min' ?></option><?php endforeach; ?></select></div>
           </div>
+          <p class="small" style="margin:10px 0 4px"><b>Date and reporting time</b></p>
+          <?php $wpId = 'ivb'; $wpValue = null; include __DIR__ . '/../partials/when_picker.php'; ?>
           <button class="btn" type="submit" data-confirm-click="Book every ticked candidate for this time? Each gets their own call letter by email straight away.">Book the ticked</button>
           <p class="hint" style="margin:6px 0 0">Each candidate gets the call letter with the client's address, map and interview note, and the reminder on the day. Change or cancel one on their page.</p>
         </form>

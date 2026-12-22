@@ -78,6 +78,24 @@ try {
     [$n3, $not3] = $svc->bookBatch($role2, 1, [$b2], $when, 60, $uid);
     $check('…and "book a batch" is not offered for it', $n3 === 0 && str_contains($not3[0] ?? '', 'not set for interviews in a batch'));
 
+    echo "\nDay and time as buttons (22 Dec 2026)\n";
+    $check('a day button and a time button', I::postedWhen(['when_date' => '2026-12-23', 'when_time' => '11:00']) === '2026-12-23 11:00');
+    $check('"Another day" and "Another time" win over the buttons', I::postedWhen(['when_date' => '2026-12-23', 'when_date_other' => '2027-01-08', 'when_time' => '11:00', 'when_time_other' => '14:15']) === '2027-01-08 14:15');
+    $check('half a choice: nothing (so "Choose a date and time" shows)', I::postedWhen(['when_date' => '2026-12-23']) === '' && I::postedWhen(['when_time' => '11:00']) === '');
+    $check('the old single field still works', I::postedWhen(['when' => '2026-12-23T11:00']) === '2026-12-23T11:00');
+    $views = ['views/candidates/_interviews.php', 'views/roles/_interviews.php', 'views/calendar/index.php'];
+    $check('no browser date-and-time wheel left in the booking forms', !array_filter($views, fn ($v) => str_contains((string) file_get_contents(dirname(__DIR__) . "/$v"), 'datetime-local')));
+    $check('Book directly, Change the time, Book a batch and the calendar use the buttons', count(array_filter($views, fn ($v) => str_contains((string) file_get_contents(dirname(__DIR__) . "/$v"), 'partials/when_picker.php'))) === 3);
+    $i = 'the page\'s own $i';
+    $wpId = 'zz';
+    $wpValue = strtotime('tomorrow 11:00');
+    ob_start();
+    include dirname(__DIR__) . '/views/partials/when_picker.php';
+    $html = (string) ob_get_clean();
+    $check('the picker shows day and time buttons', substr_count($html, 'name="when_date"') >= 12 && str_contains($html, 'value="11:00"') && str_contains($html, '11:00 AM'));
+    $check('Change the time: the booked day and time come ticked', (bool) preg_match('~name="when_date" value="' . date('Y-m-d', $wpValue) . '" checked~', $html) || date('N', $wpValue) === '7');
+    $check('…and 11:00 is ticked', str_contains($html, 'name="when_time" value="11:00" checked'));
+    $check('the picker never overwrites the page\'s variables', $i === 'the page\'s own $i');
     echo "\nThe pages\n";
     $view = (string) file_get_contents(dirname(__DIR__) . '/views/roles/_interviews.php');
     $check('the position page has "Book a batch" for a batch client', str_contains($view, 'Book a batch: one time for everyone ticked') && str_contains($view, '/interviews/batch') && str_contains($view, 'data-check-all="batch[]"'));

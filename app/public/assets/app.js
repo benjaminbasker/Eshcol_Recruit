@@ -709,3 +709,20 @@ document.querySelectorAll('[data-ck-tools]').forEach(function (bar) {
   dividers.forEach(function (d) { var nx = d.nextElementSibling; if (nx && nx.dataset.rank) { d.dataset.before = nx.dataset.rank; } });
   q.addEventListener('input', draw); sort.addEventListener('change', draw); show.addEventListener('change', draw);
 });
+
+// One day and one time as buttons (22 Dec 2026): a button clears its "Another day/time" box, and typing there
+// clears the buttons, so only one choice is ever sent.
+document.addEventListener('change', function (e) {
+  var t = e.target, box = t && t.closest && t.closest('[data-when-picker]');
+  if (!box) { return; }
+  var pairs = { when_date: 'when_date_other', when_time: 'when_time_other' };
+  if (t.type === 'radio' && pairs[t.name]) {
+    var o = box.querySelector('input[name="' + pairs[t.name] + '"]');
+    if (o) { o.value = ''; }
+  } else if (t.name === 'when_date_other' || t.name === 'when_time_other') {
+    if (t.value) {
+      var radio = t.name === 'when_date_other' ? 'when_date' : 'when_time';
+      box.querySelectorAll('input[name="' + radio + '"]').forEach(function (r) { r.checked = false; });
+    }
+  }
+});

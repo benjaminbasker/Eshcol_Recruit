@@ -49,6 +49,20 @@ final class Interviews
             [$clientId, $exceptInterview, $startsAt, $minutes, $startsAt]) ?: null;
     }
 
+    /**
+     * The date and time posted by the day-and-time buttons (views/partials/when_picker.php, 22 Dec 2026) as
+     * 'Y-m-d H:i', or the old single field "when". '' when either half is missing. Pure.
+     */
+    public static function postedWhen(array $p): string
+    {
+        $date = trim((string) ($p['when_date_other'] ?? '')) ?: trim((string) ($p['when_date'] ?? ''));
+        $time = trim((string) ($p['when_time_other'] ?? '')) ?: trim((string) ($p['when_time'] ?? ''));
+        if ($date !== '' || $time !== '') {
+            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && preg_match('/^\d{2}:\d{2}$/', $time) ? "$date $time" : '';
+        }
+        return trim((string) ($p['when'] ?? ''));
+    }
+
     /** True when this client sees candidates in a batch, at one reporting time (HINE, 22 Dec 2026). */
     public static function batchClient(App $app, int $clientId): bool
     {

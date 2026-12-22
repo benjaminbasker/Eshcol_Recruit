@@ -55,8 +55,7 @@ $today = date('Y-m-d'); ?>
                   <form method="post" action="/interviews/<?= $ivId ?>/reschedule" class="cal-form"><?= csrf() ?><input type="hidden" name="back" value="<?= e($ivBack) ?>">
                     <input type="hidden" name="kind" value="<?= e($x['kind']) ?>"><input type="hidden" name="round" value="<?= (int) $x['round'] ?>">
                     <input type="hidden" name="meeting_link" value="<?= e((string) ($x['meeting_link'] ?? '')) ?>"><input type="hidden" name="address" value="<?= e((string) ($x['address'] ?? '')) ?>"><input type="hidden" name="maps_url" value="<?= e((string) ($x['maps_url'] ?? '')) ?>">
-                    <label class="small" for="rs-<?= $ivId ?>">New date and time</label>
-                    <input id="rs-<?= $ivId ?>" type="datetime-local" name="when" step="900" required value="<?= e(date('Y-m-d\TH:i', $t)) ?>">
+                    <?php $wpId = 'rs-' . $ivId; $wpValue = $t; include __DIR__ . '/../partials/when_picker.php'; ?>
                     <label class="small" for="rd-<?= $ivId ?>">Length</label>
                     <select id="rd-<?= $ivId ?>" name="duration"><?php foreach ([30, 45, 60, 90] as $dm): ?><option value="<?= $dm ?>"<?= $dm === (int) $x['duration_min'] ? ' selected' : '' ?>><?= $dm ?> min</option><?php endforeach; ?></select>
                     <button class="btn small" type="submit">Move it and tell everyone</button>

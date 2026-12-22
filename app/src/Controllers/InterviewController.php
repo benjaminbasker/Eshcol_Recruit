@@ -80,10 +80,10 @@ final class InterviewController extends Controller
             Http::flash('error', 'Tick at least one candidate.');
             Http::redirect($this->back("/roles/$roleId#interviews"));
         }
-        [$n, $not] = (new Interviews($this->app))->bookBatch($roleId, max(1, (int) ($_POST['round'] ?? 1)), $ticked, (string) ($_POST['when'] ?? ''),
+        [$n, $not] = (new Interviews($this->app))->bookBatch($roleId, max(1, (int) ($_POST['round'] ?? 1)), $ticked, Interviews::postedWhen($_POST),
             (int) ($_POST['duration'] ?? 60), (int) Auth::user()['id']);
         if ($n) {
-            Http::flash('ok', "Booked $n candidate" . ($n === 1 ? '' : 's') . ' for ' . date('D j M, g:i A', (int) strtotime(str_replace('T', ' ', (string) ($_POST['when'] ?? '')))) . '. Each gets their own call letter.');
+            Http::flash('ok', "Booked $n candidate" . ($n === 1 ? '' : 's') . ' for ' . date('D j M, g:i A', (int) strtotime(str_replace('T', ' ', Interviews::postedWhen($_POST)))) . '. Each gets their own call letter.');
         }
         if ($not) {
             Http::flash('error', 'Not booked: ' . implode('; ', array_slice($not, 0, 8)) . (count($not) > 8 ? '; and ' . (count($not) - 8) . ' more' : '') . '.');
@@ -107,7 +107,7 @@ final class InterviewController extends Controller
         $iv = $this->db->one('SELECT i.*, a.candidate_id FROM interviews i JOIN applications a ON a.id = i.application_id WHERE i.id = ?', [$id]);
         $iv || Http::abort(404);
         $round = isset($_POST['round']) && $_POST['round'] !== '' ? (int) $_POST['round'] : null;
-        [$ok, $msg] = (new Interviews($this->app))->reschedule($id, (string) ($_POST['when'] ?? ''), (int) ($_POST['duration'] ?? 0), (string) ($_POST['kind'] ?? ''),
+        [$ok, $msg] = (new Interviews($this->app))->reschedule($id, Interviews::postedWhen($_POST), (int) ($_POST['duration'] ?? 0), (string) ($_POST['kind'] ?? ''),
             ['meeting_link' => $_POST['meeting_link'] ?? '', 'address' => $_POST['address'] ?? '', 'maps_url' => $_POST['maps_url'] ?? ''], $round, (int) Auth::user()['id']);
         Http::flash($ok ? 'ok' : 'error', $msg);
         Http::redirect($this->back("/candidates/{$iv['candidate_id']}#interviews"));
@@ -129,7 +129,7 @@ final class InterviewController extends Controller
         $a = $this->db->one('SELECT candidate_id FROM applications WHERE id = ?', [$appId]);
         $a || Http::abort(404);
         [$ok, $msg] = (new Interviews($this->app))->book($appId, max(1, (int) ($_POST['round'] ?? 1)), (string) ($_POST['kind'] ?? 'virtual'),
-            (string) ($_POST['when'] ?? ''), (int) ($_POST['duration'] ?? 30),
+            Interviews::postedWhen($_POST), (int) ($_POST['duration'] ?? 30),
             ['meeting_link' => $_POST['meeting_link'] ?? '', 'address' => $_POST['address'] ?? '', 'maps_url' => $_POST['maps_url'] ?? ''], (int) Auth::user()['id']);
         Http::flash($ok ? 'ok' : 'error', $msg);
         Http::redirect($this->back("/candidates/{$a['candidate_id']}#interviews"));

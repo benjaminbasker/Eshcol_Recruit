@@ -78,11 +78,11 @@ $whereFields = function (array $v) use ($client): string {
             <details class="iv-act"><summary class="btn small">Change the time</summary>
               <form method="post" action="/interviews/<?= (int) $i['id'] ?>/reschedule" class="book-form"><?= csrf() ?><input type="hidden" name="back" value="<?= e($back) ?>">
                 <div class="row" style="align-items:flex-end">
-                  <div class="field" style="flex:1 1 190px"><label>New date and time</label><input type="datetime-local" name="when" step="900" required value="<?= e(date('Y-m-d\TH:i', strtotime((string) $i['starts_at']))) ?>"></div>
                   <div class="field" style="flex:0 1 110px"><label>Length</label><select name="duration"><?php foreach ([30, 45, 60, 90] as $d): ?><option value="<?= $d ?>"<?= $d === (int) $i['duration_min'] ? ' selected' : '' ?>><?= $d ?> min</option><?php endforeach; ?></select></div>
                   <div class="field" style="flex:0 1 130px"><label>Type</label><select name="kind"><?php foreach ($kinds as $k => $v): ?><option value="<?= $k ?>"<?= $k === $i['kind'] ? ' selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></div>
                   <div class="field" style="flex:0 1 80px"><label>Round</label><select name="round"><?php for ($r = 1; $r <= 3; $r++): ?><option value="<?= $r ?>"<?= $r === (int) $i['round'] ? ' selected' : '' ?>><?= $r ?></option><?php endfor; ?></select></div>
                 </div>
+                <?php $wpId = 'rs-' . (int) $i['id']; $wpValue = strtotime((string) $i['starts_at']); include __DIR__ . '/../partials/when_picker.php'; ?>
                 <?= $whereFields($i) ?>
                 <button class="btn small" type="submit">Move it and tell everyone</button>
                 <span class="hint">Same interview, same round: the candidate gets the new call letter, the client is told straight away (old and new time), and their calendar entry is replaced. To fix only the round, without emailing anyone, use "Wrong round? Correct it".</span>
@@ -135,9 +135,9 @@ $whereFields = function (array $v) use ($client): string {
           <div class="row" style="align-items:flex-end">
             <div class="field" style="flex:0 1 80px"><label>Round</label><select name="round"><?php for ($r = 1; $r <= 3; $r++): ?><option value="<?= $r ?>"<?= $r === min(3, $next) ? ' selected' : '' ?>><?= $r ?></option><?php endfor; ?></select></div>
             <div class="field" style="flex:0 1 140px"><label>Type</label><select name="kind" data-kind><?php foreach ($kinds as $k => $v): ?><option value="<?= $k ?>"<?= $k === $defaultKind ? ' selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></div>
-            <div class="field" style="flex:1 1 190px"><label>Date and time</label><input type="datetime-local" name="when" step="900" required></div>
             <div class="field" style="flex:0 1 110px"><label>Length</label><select name="duration"><?php foreach ([30, 45, 60, 90] as $d): ?><option value="<?= $d ?>"><?= $d ?> min</option><?php endforeach; ?></select></div>
           </div>
+          <?php $wpId = 'bk-' . (int) $a['id']; $wpValue = null; include __DIR__ . '/../partials/when_picker.php'; ?>
           <?= $whereFields([]) ?>
           <button class="btn small" type="submit">Book and send the call letter</button>
           <span class="hint">The letter (your format for the round type), the JD<?= $defaultKind === 'in_person' ? ', the company profile' : '' ?> and a calendar invite go to the candidate; the client gets a confirmation.</span>
