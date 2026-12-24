@@ -437,6 +437,7 @@ $tasks = [
                 $n++;
             }
         }
+        $n += \Eshcol\Ats\Services\ReadGuard::prune($app); // marks of files that stopped the reader, after 30 days
         $app->db->run('DELETE FROM auth_throttle WHERE window_start < NOW() - INTERVAL 1 DAY');
         (new \Eshcol\Ats\Services\DayHidden($app))->prune(); // My day sections put away on earlier days (29 Nov 2026)
         return "$n temporary file(s) removed";
@@ -484,15 +485,20 @@ $tasks = [
 ];
 
 // Emails go before the slow work (reading CVs, Claude), so a long reading never delays them (audit F8, 14 Nov 2026).
-$tasks = ['mail' => $tasks['mail']] + $tasks;
 // Every run is recorded for Settings › System › Scheduled jobs (B8, 14 Nov 2026), once the table exists.
 $runs = !(new \Eshcol\Ats\Services\Migrator($app))->pending();
+// A task that stopped the last run dead (out of memory or time) is recorded, and goes last this time (audit H1, 24 Dec 2026).
+$health = new \Eshcol\Ats\Services\JobsHealth($app);
+$stopped = $health->recordStopped($runs);
+$stopped !== null && $log("$stopped STOPPED the last run without finishing; it goes last this time");
+$tasks = \Eshcol\Ats\Services\JobsHealth::order($tasks, $stopped);
 foreach ($tasks as $name => [$isDue, $run]) {
     if (!$isDue()) {
         continue;
     }
     $t0 = microtime(true);
     $started = date('Y-m-d H:i:s');
+    $health->starting($name);
     try {
         $out = (string) $run();
         if ($out !== '') {
@@ -506,6 +512,7 @@ foreach ($tasks as $name => [$isDue, $run]) {
         $runs && $db->run('INSERT INTO job_runs (task, started_at, seconds, ok, message) VALUES (?, ?, ?, 0, ?)', [$name, $started, round(microtime(true) - $t0, 2), mb_substr($e->getMessage(), 0, 500)]);
     }
 }
+$health->finished();
 $runs && $db->run('DELETE FROM job_runs WHERE started_at < NOW() - INTERVAL 14 DAY');
 $db->run('INSERT INTO settings (k, v) VALUES (\'cron_heartbeat\', NOW()) ON DUPLICATE KEY UPDATE v = NOW()');
 flock($lock, LOCK_UN);

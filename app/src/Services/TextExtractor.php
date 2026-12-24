@@ -15,8 +15,23 @@ final class TextExtractor
 {
     public const ALLOWED = ['pdf', 'docx', 'doc', 'txt', 'rtf', 'jpg', 'jpeg', 'png'];
 
-    /** @return array{text: string, status: string} status is ok|needs_ocr|failed */
+    /**
+     * A file whose last read never finished (out of memory or time) is not opened again: a PDF goes on as a scan does,
+     * to be read by Claude or by a person (audit H1, 24 Dec 2026; see ReadGuard).
+     * @return array{text: string, status: string} status is ok|needs_ocr|failed
+     */
     public function extract(string $path, string $ext): array
+    {
+        [$ran, $r] = ReadGuard::read($path, fn () => $this->read($path, $ext));
+        if (!$ran) {
+            \Eshcol\Ats\App::logErrorHourly('CV reader ' . basename($path), new \RuntimeException('This file stopped the reader last time, so it was not opened again.'));
+            return ['text' => '', 'status' => in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true) ? 'needs_ocr' : 'failed'];
+        }
+        return $r;
+    }
+
+    /** @return array{text: string, status: string} */
+    private function read(string $path, string $ext): array
     {
         try {
             $text = match ($ext) {
@@ -33,7 +48,7 @@ final class TextExtractor
 
         $text = $this->tidy($text);
         // Links behind clickable words ("LinkedIn", "Portfolio") are not in the text: add them at the end.
-        $links = array_values(array_filter($this->links($path, $ext), fn ($u) => !str_contains($text, $u)));
+        $links = array_values(array_filter($this->findLinks($path, $ext), fn ($u) => !str_contains($text, $u)));
         if ($links) {
             $text .= "\n\nLinks in the CV: " . implode(' ', $links);
         }
@@ -104,6 +119,12 @@ final class TextExtractor
      * @return string[]
      */
     public function links(string $path, string $ext): array
+    {
+        return ReadGuard::read($path, fn () => $this->findLinks($path, $ext))[1] ?? [];
+    }
+
+    /** @return string[] */
+    private function findLinks(string $path, string $ext): array
     {
         $found = [];
         try {

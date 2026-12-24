@@ -130,17 +130,32 @@ final class Retention
         Audit::log('candidate_deleted', 'candidate', $candidateId, ['reason' => $reason, 'suppressed' => $suppress]);
     }
 
+    /** A joining record with nobody in it, in the shape the HRMS expects. */
+    public const EMPTY_JOINING = '{"format":"eshcol.joining","version":1,"person":{"full_name":"(removed)"},"job":{},"source_ref":{}}';
+
     /**
      * Stage 4 (9 Dec 2026, DPDP): the rows that are not removed with the person by the database itself. WhatsApp messages
      * both ways, email delivery records, the CV-inbox log (kept only as "an email was read", so it is never imported again),
      * upload lists, client turn-downs, the AI's suitability checks and the website form's answers. An HRMS exit record is
      * an employment record: it stays, without the link to them. A placement (invoice) record keeps its name for the accounts.
+     * Audit H2 (24 Dec 2026): also the automatic WhatsApp replies, what they asked before we knew them, the answer trial,
+     * what Recruit changed by itself on their record, and the copy of a joining record made for the HRMS.
+     * tests/erasure-test.php fails when a new table holds a person's number, email or id and is not cleared here.
      */
     public static function eraseTraces(\Eshcol\Ats\Db $db, array $c): void
     {
         $id = (int) $c['id'];
         $wa = WaBridge::number((string) ($c['phone'] ?? '')) ?? WaBridge::number((string) ($c['phone_norm'] ?? ''));
         $db->run('DELETE FROM whatsapp_queue WHERE candidate_id = ?' . ($wa ? ' OR to_number = ?' : ''), $wa ? [$id, $wa] : [$id]);
+        // Before the inbox goes: these point to its messages.
+        foreach (['wa_auto_replies', 'stranger_answers'] as $t) {
+            $db->run("DELETE FROM $t WHERE inbox_id IN (SELECT id FROM whatsapp_inbox WHERE candidate_id = ?)" . ($wa ? ' OR from_number = ?' : ''), $wa ? [$id, $wa] : [$id]);
+        }
+        $db->run('DELETE FROM wa_auto_replies WHERE candidate_id = ?', [$id]);
+        $db->run('DELETE FROM answer_trials WHERE candidate_id = ?' . ($wa ? ' OR from_number = ?' : ''), $wa ? [$id, $wa] : [$id]);
+        $db->run('DELETE FROM auto_changes WHERE candidate_id = ?', [$id]);
+        // The HRMS reads this record: emptied but still valid, so one it has not imported yet is marked withdrawn there and its copy emptied too.
+        $db->run("UPDATE joinings SET full_name = '(removed)', payload = ?, status = IF(status IN ('ready', 'downloaded'), 'withdrawn', status) WHERE candidate_id = ?", [self::EMPTY_JOINING, $id]);
         $db->run('DELETE FROM whatsapp_inbox WHERE candidate_id = ?' . ($wa ? ' OR from_number = ?' : ''), $wa ? [$id, $wa] : [$id]);
         $email = (string) ($c['email_norm'] ?? '');
         $db->run('DELETE FROM email_events WHERE candidate_id = ?' . ($email !== '' ? ' OR to_email = ?' : ''), $email !== '' ? [$id, $email] : [$id]);

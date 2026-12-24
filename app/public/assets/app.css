@@ -142,7 +142,7 @@ textarea { min-height: 88px; resize: vertical; }
 .field { margin-bottom: 14px; }
 .row { display: flex; gap: 14px; flex-wrap: wrap; }
 .row > .field { flex: 1 1 160px; }
-fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; margin: 0 0 16px; background: var(--white); }
+fieldset { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; margin: 0 0 16px; background: var(--white); }
 legend { padding: 0 6px; font-family: var(--display); font-weight: 650; color: var(--ink); font-size: 14px; }
 
 /* ── Buttons ──────────────────────────────────────────────────────────── */
@@ -540,8 +540,8 @@ a.stat:hover { border-color: var(--lilac); }
 .field.missing input, .field.missing select, .field.missing textarea { border-color: var(--red); background: #FFF7F8; box-shadow: 0 0 0 3px rgba(192, 54, 74, .12); }
 .field.missing label { color: var(--red); }
 .field.filled input, .field.filled select, .field.filled textarea { border-color: #8CCB9E; background: #F3FAF5; }
-.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.jd-drop { padding: 22px 20px; margin-bottom: 18px; }
+.visually-hidden { position: absolute !important; width: 1px !important; min-width: 0 !important; height: 1px !important; padding: 0 !important; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.jd-drop { padding: 22px 20px; margin-bottom: 18px; position: relative; }
 .jd-drop .i { width: 28px; height: 28px; color: var(--grape); display: block; margin: 0 auto 6px; }
 .jd-drop b { font-size: 16px; }
 .jd-drop.busy { opacity: .7; cursor: progress; }

@@ -71,7 +71,7 @@ $fitChip = function (array $a, bool $compact = false) use ($fit, $sentToClient):
         $o = \Eshcol\Ats\App::get()->db->one("SELECT f.score, f.band, f.status, r.title FROM roles r LEFT JOIN applications a ON a.role_id = r.id AND a.candidate_id = ?
             LEFT JOIN fit_assessments f ON f.application_id = a.id WHERE r.id = ?", [$a['candidate_id'], $f['skipped_for']]);
         if ($o) {
-            return $sentChip . '<span class="chip ' . ($o['status'] === 'done' ? (['Strong' => 'yes', 'Possible' => 'sand', 'Weak' => 'no'][$o['band']] ?? '') : '') . '" style="text-decoration:none" title="One assessment per client: assessed for ' . e($o['title']) . '">'
+            return $sentChip . '<span class="chip ' . ($o['status'] === 'done' ? (['Strong' => 'yes', 'Possible' => 'sand', 'Weak' => 'no'][$o['band'] ?? ''] ?? '') : '') . '" style="text-decoration:none" title="One assessment per client: assessed for ' . e($o['title']) . '">'
                 . ($o['status'] === 'done' ? 'Claude ' . (int) $o['score'] . ' · ' . e($o['band']) . ' (for ' . e($o['title']) . ')' : 'Claude: assessing for ' . e($o['title'])) . '</span>';
         }
     }
@@ -90,7 +90,7 @@ $fitChip = function (array $a, bool $compact = false) use ($fit, $sentToClient):
     if ($compact) { // the score badge on the row shows Claude's score (position page rework, 15 Dec 2026)
         return $sentChip . $staleChip;
     }
-    return $sentChip . $staleChip . '<span class="chip ' . (['Strong' => 'yes', 'Possible' => 'sand', 'Weak' => 'no'][$f['band']] ?? '') . '" style="text-decoration:none" title="Assessed by Claude">Claude ' . (int) $f['score'] . ' · ' . e($f['band']) . '</span>';
+    return $sentChip . $staleChip . '<span class="chip ' . (['Strong' => 'yes', 'Possible' => 'sand', 'Weak' => 'no'][$f['band'] ?? ''] ?? '') . '" style="text-decoration:none" title="Assessed by Claude">Claude ' . (int) $f['score'] . ' · ' . e($f['band']) . '</span>';
 };
 // The screening checklist on every ranked row (position page rework, 15 Dec 2026): the same seven points as the
 // candidate page, as chips, with "Meets 5 of 7". Built from what Recruit already holds, for the first 80 ranked rows.

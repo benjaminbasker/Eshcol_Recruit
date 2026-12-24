@@ -88,6 +88,11 @@ $person = function (string $name, int $roleId) use ($imp, $tmp, $owner, $tag, $d
 };
 [$cMine, $aMine, $fMine] = $person('Smoke Mineonly', $mine);
 [$cOther, $aOther] = $person('Smoke Otherrole', $other);
+// Audit L2 (24 Dec 2026): a candidate on a position without a score yet, and one on no position: both pages used to show a warning.
+[$cBare, $aBare] = $person('Smoke Noscore', $mine);
+$db->run('UPDATE applications SET score = NULL, score_breakdown = NULL WHERE id = ?', [$aBare]);
+[$cNone, $aNone] = $person('Smoke Noposition', $mine);
+$db->run('DELETE FROM applications WHERE candidate_id = ?', [$cNone]);
 @unlink($tmp);
 // "Remove my details" (24 Nov 2026): one person asked, a working link to the confirm page, and a used link.
 $db->run('UPDATE candidates SET removal_requested_at = NOW() WHERE id = ?', [$cOther]);
@@ -151,6 +156,7 @@ $pages = [
     ["/roles/$mine/questions", 200, ''], ["/roles/$mine/shortlist/new", 200, ''],
     ['/candidates?scans=1', 200, 'scan or photo'], ['/candidates?removal=1', 200, 'Smoke Otherrole'],['/candidates?removal=1', 200, 'Delete the ticked'],["/u/$rmTok/remove", 200, 'Delete my details permanently'], ["/u/$usedTok", 200, 'Your details have been deleted'],
     ['/candidates', 200, 'Smoke Mineonly'], ["/candidates/$cMine", 200, 'Add interview feedback'], ["/candidates/$cMine/edit", 200, ''],
+    ["/candidates/$cBare", 200, 'Smoke Noscore'], ["/candidates/$cNone", 200, 'Smoke Noposition'],
     ["/candidates/$cMine/whatsapp", 303, ''], ["/candidates/$cMine/data", 200, ''], ["/cv/$fMine", 200, ''], ["/applications/$aMine/why", 200, ''],
     ["/shortlists/$short", 200, 'Smoke Mineonly'], ["/shortlists/$short/email", 200, ''],
     ['/details-requests', 200, ''], ['/cv-requests', 200, ''], ['/messages', 200, ''], ['/emails', 200, ''], ['/upload', 200, ''],

@@ -323,6 +323,25 @@ $check('only a page of this mailbox\'s inbox is ever resumed', MailIntake::valid
     && !MailIntake::validResume('/users/other%40x.com/mailFolders/inbox/messages?a', '/users/resume%40eshcolglobal.com')
     && !MailIntake::validResume('https://evil.example/x', '/users/resume%40eshcolglobal.com'));
 
+echo "\nAudit H1 (24 Dec 2026): an email whose file stopped the job twice is put aside\n";
+$badMail = ['id' => 'm9', 'internetMessageId' => "<h1-$tag@x>", 'subject' => 'My CV', 'from' => ['emailAddress' => ['address' => "zed.$tag@candidates.test", 'name' => 'Zed']],
+    'receivedDateTime' => gmdate('Y-m-d\TH:i:s\Z'), 'hasAttachments' => true, 'categories' => [], 'att' => [$att('Zed.txt', $cv('Zed Bad', "zed.$tag@candidates.test"))]];
+$goodMail = ['id' => 'm8', 'internetMessageId' => "<h1ok-$tag@x>", 'subject' => 'My CV', 'from' => ['emailAddress' => ['address' => "yas.$tag@candidates.test", 'name' => 'Yas']],
+    'receivedDateTime' => gmdate('Y-m-d\TH:i:s\Z'), 'hasAttachments' => true, 'categories' => [], 'att' => [$att('Yas.txt', $cv('Yasmin Good', "yas.$tag@candidates.test"))]];
+$msgs = [$badMail, $goodMail];
+$hk = hash('sha256', "<h1-$tag@x>");
+$db->run("INSERT INTO settings (k, v) VALUES ('reading_mail_intake', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", ["$hk|1"]);
+$check('stopped once: it gets a second try', \Eshcol\Ats\Services\ReadGuard::stops($app, 'mail_intake', $hk) < \Eshcol\Ats\Services\ReadGuard::MAX_STOPS);
+$db->run("UPDATE settings SET v = ? WHERE k = 'reading_mail_intake'", ["$hk|2"]);
+(new MailIntake($app, $http))->run();
+$h1 = $db->one('SELECT * FROM mail_intake WHERE message_key = ?', [$hk]);
+$check('stopped twice: put aside with what to do, not opened', $h1 && $h1['outcome'] === 'failed' && $h1['detail'] === MailIntake::PUT_ASIDE && !$db->col('SELECT 1 FROM candidates WHERE email = ?', ["zed.$tag@candidates.test"]));
+$check('My day names the email and who it is from', in_array(['the email "My CV" from Zed', '/settings/inbox'], (new \Eshcol\Ats\Services\JobsHealth($app))->putAside(), true));
+$yas = (int) $db->col('SELECT id FROM candidates WHERE email = ?', ["yas.$tag@candidates.test"]);
+$made[] = $yas;
+$check('and the next email is read as usual', $yas > 0);
+$db->run("DELETE FROM settings WHERE k = 'reading_mail_intake'");
+
 $db->run("UPDATE settings SET v = '0' WHERE k = 'mail_intake_on'");
 $check('paused: nothing is read', (new MailIntake($app, $http))->run() === 'skipped (CV inbox not connected)');
 exit(0);

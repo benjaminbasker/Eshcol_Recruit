@@ -22,6 +22,50 @@ final class JobsHealth
     {
     }
 
+    /** What a run that stopped without finishing is recorded as. */
+    public const STOPPED = 'Stopped without finishing (out of memory or time). It now runs after the other jobs.';
+
+    // Audit H1 (24 Dec 2026): running out of memory or time stops the whole five-minute job at once, and nothing can
+    // catch it. So each task is noted before it starts; a note still there at the next run is the task that stopped it.
+
+    public function starting(string $task): void
+    {
+        $this->app->db->run("INSERT INTO settings (k, v) VALUES ('cron_running', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [$task . '|' . date('Y-m-d H:i:s')]);
+    }
+
+    public function finished(): void
+    {
+        $this->app->db->run("UPDATE settings SET v = '' WHERE k = 'cron_running'");
+    }
+
+    /** The task that stopped the last run, if one did: recorded as a failure, once. */
+    public function recordStopped(bool $canRecord = true): ?string
+    {
+        [$task, $at] = array_pad(explode('|', (string) $this->app->setting('cron_running', ''), 2), 2, '');
+        if ($task === '') {
+            return null;
+        }
+        if ($canRecord) {
+            $this->app->db->run('INSERT INTO job_runs (task, started_at, seconds, ok, message) VALUES (?, ?, 0, 0, ?)', [$task, $at ?: date('Y-m-d H:i:s'), self::STOPPED]);
+        }
+        $this->finished();
+        return $task;
+    }
+
+    /** Emails first, and the task that stopped the last run at the very end, so it can't hold up the others again. */
+    public static function order(array $tasks, ?string $stopped): array
+    {
+        if (isset($tasks['mail'])) {
+            $tasks = ['mail' => $tasks['mail']] + $tasks;
+        }
+        if ($stopped !== null && isset($tasks[$stopped])) {
+            $t = $tasks[$stopped];
+            unset($tasks[$stopped]);
+            $tasks[$stopped] = $t;
+        }
+        return $tasks;
+    }
+
     /** Each task: its last run, its last failure, and failures in a row. */
     public function tasks(): array
     {
@@ -59,6 +103,23 @@ final class JobsHealth
             'Assessments waiting' => $n("SELECT COUNT(*) FROM fit_assessments WHERE status = 'pending'"),
             'Assessments with Claude (batch)' => $n("SELECT COUNT(*) FROM fit_assessments WHERE status = 'batched'"),
         ];
+    }
+
+    /**
+     * Emails and WhatsApp files put aside in the last 7 days because they stopped the reader twice (audit H1, 24 Dec 2026):
+     * a person may be waiting behind them, so My day names them. @return list<array{0: string, 1: string}> who it is from, and the page
+     */
+    public function putAside(): array
+    {
+        $db = $this->app->db;
+        $out = [];
+        foreach ($db->all('SELECT from_name, from_email, subject FROM mail_intake WHERE outcome = ? AND detail = ? AND created_at > NOW() - INTERVAL 7 DAY ORDER BY id DESC LIMIT 5', ['failed', MailIntake::PUT_ASIDE]) as $m) {
+            $out[] = ['the email "' . mb_strimwidth((string) $m['subject'], 0, 60, '…') . '" from ' . (trim((string) $m['from_name']) ?: $m['from_email']), '/settings/inbox'];
+        }
+        foreach ($db->all("SELECT from_number FROM whatsapp_inbox WHERE handled = 'cv_failed_stopped' AND received_at > NOW() - INTERVAL 7 DAY ORDER BY id DESC LIMIT 5") as $w) {
+            $out[] = ['a WhatsApp file from +' . $w['from_number'], '/whatsapp'];
+        }
+        return $out;
     }
 
     /** Tasks that failed at least twice in a row, for My day. */

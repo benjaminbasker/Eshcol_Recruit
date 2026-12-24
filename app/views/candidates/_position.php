@@ -36,7 +36,7 @@ $pid = (int) $a['id'];
   <div class="cp-lead"><small><?= e(implode(" · ", array_filter([$a["code"], $a["role_location"], "added " . nice_date($a["applied_at"])]))) ?></small>
     <h2><a href="/roles/<?= (int) $a['role_id'] ?>"><?= e($a['title']) ?></a></h2><?= e($a['client']) ?>
     <?= $appShort ? ' <span class="chip shorted" style="text-decoration:none">✓ ' . e($a['stage'] ?? 'Shortlisted') . '</span>' : '' ?></div>
-  <?php $tr = fn (?string $s): string => ['good' => '#006400', 'watch' => '#c2410c', 'bad' => '#dc143c'][$s] ?? '#9b95ad'; // colour rules, 15 Dec 2026 ?>
+  <?php $tr = fn (?string $s): string => ['good' => '#006400', 'watch' => '#c2410c', 'bad' => '#dc143c'][$s ?? ''] ?? '#9b95ad'; // colour rules, 15 Dec 2026 ?>
   <?= $ring($eff === null ? '–' : (string) $eff, $eff ?? 0, $tr($eff === null ? null : ($eff >= 70 ? 'good' : ($eff >= 40 ? 'watch' : 'bad'))), 'Score', $isOwn ? 'includes your own points' : 'Recruit\'s ranking', 'score-ring-' . $pid) ?>
   <?php if ($ck): ?><?= $ring($ckOk . '/' . count($ck['lines']), count($ck['lines']) ? $ckOk / count($ck['lines']) * 100 : 0, $tr(count($ck['lines']) - $ckOk <= 0 ? 'good' : (count($ck['lines']) - $ckOk === 1 ? 'watch' : 'bad')), 'Checklist', 'points met') ?><?php endif; ?>
   <?php if ($mustRule): ?><?= $ring('✓', 100, $tr(!empty($must['fresher']) && (float) ($must['points'] ?? 0) < (float) ($must['max'] ?? 50) ? 'watch' : 'good'), 'Must-haves', e($mustRule)) ?><?php elseif ($mustTotal): ?><?= $ring($mustMet . '/' . $mustTotal, $mustMet / $mustTotal * 100, $tr($mustTotal - $mustMet <= 0 ? 'good' : ($mustTotal - $mustMet === 1 ? 'watch' : 'bad')), 'Must-haves', 'found or confirmed') ?><?php endif; ?>

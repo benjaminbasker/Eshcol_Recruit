@@ -68,7 +68,9 @@ final class WaCvIntake
         $counts = ['imported' => 0, 'skipped' => 0, 'failed' => 0];
         $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' AND is_active = 1 ORDER BY id LIMIT 1");
         foreach ($db->all("SELECT * FROM whatsapp_inbox WHERE kind = 'document' AND handled IS NULL AND $where ORDER BY id LIMIT " . (int) $max, [$this->since()]) as $row) {
-            [$handled, $cid] = $this->one($row, $owner, $quiet);
+            // Audit H1 (24 Dec 2026): a file that stopped the whole job twice is put aside, so it can't stop every run.
+            [$handled, $cid] = ReadGuard::stops($this->app, 'wa_cv', (string) $row['id']) >= ReadGuard::MAX_STOPS ? ['cv_failed_stopped', null]
+                : ReadGuard::item($this->app, 'wa_cv', (string) $row['id'], fn () => $this->one($row, $owner, $quiet));
             $db->run('UPDATE whatsapp_inbox SET handled = ?, candidate_id = COALESCE(?, candidate_id) WHERE id = ?', [mb_substr($handled, 0, 40), $cid, $row['id']]);
             $counts[str_starts_with($handled, 'cv_failed') ? 'failed' : (str_starts_with($handled, 'cv_skipped') ? 'skipped' : 'imported')]++;
         }
@@ -272,6 +274,7 @@ final class WaCvIntake
             str_ends_with($h, '_fwd') => 'Forwarded by someone else: added, sender not messaged',
             $h === 'cv_skipped_type' => 'Not a CV file (photo or other type): open it on the phone',
             $h === 'cv_failed_read' => 'Could not be read: open it on the phone',
+            $h === 'cv_failed_stopped' => 'The file stopped the reader twice, so it was put aside: open it on the phone',
             $h === 'cv_failed_download', $h === 'cv_failed_link', $h === 'cv_failed_no_link' => 'Could not be downloaded: open it on the phone',
             default => $h,
         };

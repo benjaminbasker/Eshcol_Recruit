@@ -76,6 +76,7 @@ final class Consents
         if (!$c) {
             return null;
         }
+        $wa = WaBridge::number((string) ($c['phone'] ?? '')) ?? WaBridge::number((string) ($c['phone_norm'] ?? ''));
         unset($c['email_norm'], $c['phone_norm'], $c['field_sources']);
         return [
             'exported_at' => date('c'), 'reference' => ref_candidate($candidateId),
@@ -105,6 +106,11 @@ final class Consents
                 $db->all("SELECT r.title AS position, f.score, f.band, f.result, f.breakdown, f.updated_at FROM fit_assessments f JOIN roles r ON r.id = f.role_id
                     WHERE f.candidate_id = ? AND f.status = 'done' ORDER BY f.id", [$candidateId])),
             'screening_checklists' => $this->checklists($candidateId),
+            // Audit H2 (24 Dec 2026): the automatic replies, what they asked before we knew them, and Recruit's own corrections.
+            'whatsapp_automatic_replies' => $db->all('SELECT their_text AS they_wrote, keyword, status, created_at FROM wa_auto_replies WHERE candidate_id = ?' . ($wa ? ' OR from_number = ?' : '') . ' ORDER BY id', $wa ? [$candidateId, $wa] : [$candidateId]),
+            'whatsapp_before_we_knew_them' => $wa ? $db->all('SELECT their_text AS they_wrote, reply, created_at FROM stranger_answers WHERE from_number = ? ORDER BY id', [$wa]) : [],
+            'answer_trial_not_sent' => $db->all("SELECT their_text AS they_wrote, reply AS trial_reply, done_at FROM answer_trials WHERE status = 'done' AND (candidate_id = ?" . ($wa ? ' OR from_number = ?' : '') . ') ORDER BY id', $wa ? [$candidateId, $wa] : [$candidateId]),
+            'changed_by_recruit' => $db->all('SELECT summary, created_at, undone_at FROM auto_changes WHERE candidate_id = ? ORDER BY id', [$candidateId]),
         ];
     }
 

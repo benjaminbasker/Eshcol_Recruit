@@ -115,6 +115,10 @@ final class DashboardController extends Controller
                 foreach ((new \Eshcol\Ats\Services\JobsHealth($this->app))->failing() as $t) {
                     $alerts[] = ['error', '<b>' . e($t['name']) . '</b> failed ' . (int) $t['failing'] . ' times in a row: ' . e(mb_strimwidth((string) $t['last']['message'], 0, 160, '…')) . ' <a href="/settings/system#jobs">See the jobs</a>.'];
                 }
+                if ($aside = (new \Eshcol\Ats\Services\JobsHealth($this->app))->putAside()) {
+                    $alerts[] = ['warn', 'Put aside, because the attached file stopped the reader twice: ' . implode('; ', array_map(fn ($x) => '<a href="' . $x[1] . '">' . e($x[0]) . '</a>', $aside))
+                        . '. Open it yourself; if it is a CV, ask for it as a Word file.'];
+                }
                 $rate = (new \Eshcol\Ats\Services\EmailHealth($this->app))->summary()['bounce_rate'];
                 if ($rate !== null && $rate >= 5) {
                     $alerts[] = ['error', "Emails bounced at <b>$rate%</b> in the last 30 days. Above about 5% Brevo may stop your sending. <a href=\"/settings/email-delivery\">See the bounces</a>."];

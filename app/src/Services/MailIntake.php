@@ -30,6 +30,8 @@ use Eshcol\Ats\Secrets;
 final class MailIntake
 {
     public const CATEGORY = 'In Eshcol Recruit';
+    /** What the inbox list says about an email whose files stopped the job twice. */
+    public const PUT_ASIDE = 'The attached file stopped the reader twice, so it was put aside. Open the email in Outlook; if it is a real CV, ask for it as a Word file.';
     private const GRAPH = 'https://graph.microsoft.com/v1.0';
     private const DOC_TYPES = ['pdf', 'docx', 'doc', 'rtf', 'txt'];
     private const IMG_TYPES = ['jpg', 'jpeg', 'png'];
@@ -176,38 +178,46 @@ final class MailIntake
                     $counts['no_cv']++;
                     continue;
                 }
+                // Audit H1 (24 Dec 2026): an email whose files stopped the whole job twice is put aside, so it can't stop every run.
+                if (ReadGuard::stops($this->app, 'mail_intake', $key) >= ReadGuard::MAX_STOPS) {
+                    $db->insert('mail_intake', $row + ['outcome' => 'failed', 'detail' => self::PUT_ASIDE]);
+                    $counts['failed']++;
+                    continue;
+                }
                 $notes = [];
                 $cands = [];
-                foreach ($files as [$name, $bytes]) {
-                    $tmp = $this->app->storage('uploads-tmp/mail-' . bin2hex(random_bytes(8)));
-                    file_put_contents($tmp, $bytes);
-                    try {
-                        $r = (new CandidateImporter($this->app))->import($tmp, $name, $roleId, $userId, 'email', self::channelOf($from, $subject, $name));
-                    } finally {
-                        @unlink($tmp);
+                ReadGuard::item($this->app, 'mail_intake', $key, function () use ($files, $roleId, $userId, $from, $replyTo, $replyName, $fromName, $subject, $text, $cfg, $sendAck, $ack, &$notes, &$cands): void {
+                    foreach ($files as [$name, $bytes]) {
+                        $tmp = $this->app->storage('uploads-tmp/mail-' . bin2hex(random_bytes(8)));
+                        file_put_contents($tmp, $bytes);
+                        try {
+                            $r = (new CandidateImporter($this->app))->import($tmp, $name, $roleId, $userId, 'email', self::channelOf($from, $subject, $name));
+                        } finally {
+                            @unlink($tmp);
+                        }
+                        $notes[] = "$name: " . $r['message'];
+                        if (!empty($r['candidate_id']) && in_array($r['outcome'], ['new', 'updated', 'duplicate_file'], true)) {
+                            $cid = (int) $r['candidate_id'];
+                            $cands[] = $cid;
+                            $this->fillEmail($cid, $replyTo !== '' && $this->isCandidateAddress($replyTo, $cfg['mailbox']) ? $replyTo : $from, $cfg['mailbox']);
+                            $this->fillName($cid, $this->nameFromEmail($subject, $replyTo, $replyName, $from, $fromName, $cfg['mailbox']));
+                            if ($roleId === null) {
+                                // The job they asked for isn't a position in the app (17 Nov 2026): keep its name, so they
+                                // are filed in that job's talent pool and the thank-you names it.
+                                $this->fillAppliedFor($cid, self::appliedFromSubject($subject));
+                            }
+                            // Stage 3 (9 Dec 2026): the website form's answers (pay, notice, location, area) go on their
+                            // record first, so the thank-you's details form doesn't ask them again.
+                            if (self::channelOf($from, $subject, $name) === 'website') {
+                                (new WebFormAnswers($this->app))->apply($cid, $roleId, WebFormAnswers::parse($text));
+                            }
+                            if ($sendAck && $r['outcome'] !== 'duplicate_file') {
+                                $a = $ack->acknowledge($cid, $roleId, $userId);
+                                $notes[] = $a['message'];
+                            }
+                        }
                     }
-                    $notes[] = "$name: " . $r['message'];
-                    if (!empty($r['candidate_id']) && in_array($r['outcome'], ['new', 'updated', 'duplicate_file'], true)) {
-                        $cid = (int) $r['candidate_id'];
-                        $cands[] = $cid;
-                        $this->fillEmail($cid, $replyTo !== '' && $this->isCandidateAddress($replyTo, $cfg['mailbox']) ? $replyTo : $from, $cfg['mailbox']);
-                        $this->fillName($cid, $this->nameFromEmail($subject, $replyTo, $replyName, $from, $fromName, $cfg['mailbox']));
-                        if ($roleId === null) {
-                            // The job they asked for isn't a position in the app (17 Nov 2026): keep its name, so they
-                            // are filed in that job's talent pool and the thank-you names it.
-                            $this->fillAppliedFor($cid, self::appliedFromSubject($subject));
-                        }
-                        // Stage 3 (9 Dec 2026): the website form's answers (pay, notice, location, area) go on their
-                        // record first, so the thank-you's details form doesn't ask them again.
-                        if (self::channelOf($from, $subject, $name) === 'website') {
-                            (new WebFormAnswers($this->app))->apply($cid, $roleId, WebFormAnswers::parse($text));
-                        }
-                        if ($sendAck && $r['outcome'] !== 'duplicate_file') {
-                            $a = $ack->acknowledge($cid, $roleId, $userId);
-                            $notes[] = $a['message'];
-                        }
-                    }
-                }
+                });
                 $ok = (bool) $cands;
                 $intakeId = $db->insert('mail_intake', $row + ['outcome' => $ok ? 'imported' : 'failed', 'detail' => mb_substr(implode("\n", $notes), 0, 4000),
                     'candidate_ids' => $cands ? implode(',', array_unique($cands)) : null]);

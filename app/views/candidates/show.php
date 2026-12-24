@@ -67,7 +67,7 @@ $ring = function (string $val, float $pct, string $colour, string $label, string
 // Yearly pay with its monthly figure underneath (15 Dec 2026).
 $perMonth = fn ($v): string => $v !== null && (float) $v > 0 ? '<em>' . e(\Eshcol\Ats\Services\ScreeningRules::rupees(round((float) $v * 100000 / 12 / 100) * 100)) . ' a month</em>' : '';
 // Ring colours by rule (15 Dec 2026): green good, amber watch, red a problem, grey nothing yet. Claude's ring stays grape.
-$traffic = fn (?string $state): string => ['good' => '#006400', 'watch' => '#c2410c', 'bad' => '#dc143c'][$state] ?? '#9b95ad';
+$traffic = fn (?string $state): string => ['good' => '#006400', 'watch' => '#c2410c', 'bad' => '#dc143c'][$state ?? ''] ?? '#9b95ad';
 $scoreState = fn ($s): ?string => $s === null ? null : ((int) $s >= 75 ? 'good' : ((int) $s >= 55 ? 'watch' : 'bad'));
 $countState = fn (int $missing): string => $missing <= 0 ? 'good' : ($missing === 1 ? 'watch' : 'bad');
 $report ??= null;
@@ -95,7 +95,7 @@ foreach ($hdrClients as $hdrCl) {
     $hdrCom = $hdrOff ? $hdrCm->between($c['locality'] ?? null, $c['location'] ?? null, $hdrOff, $c['pin_code'] ?? null) : null;
     if (!$hdrCom) { continue; }
     $kmFirst ??= $hdrCom + ['office' => $hdrOff['locality']];
-    $hdrWord = ['near' => 'near', 'moderate' => 'moderate', 'far' => 'far'][$hdrCom['level']] ?? '';
+    $hdrWord = ['near' => 'near', 'moderate' => 'moderate', 'far' => 'far'][$hdrCom['level'] ?? ''] ?? '';
     $kmLines[] = '<span title="From ' . e(\Eshcol\Ats\Services\Commute::place($c['locality'] ?? null, $c['location'])) . ' to ' . e($hdrCl['name']) . '\'s office at ' . e($hdrOff['locality']) . (!empty($hdrCom['road']) ? '. By road (Google).">' : '. A straight-line guide, not road distance or travel time.">')
         . e(isset($hdrCom['km']) ? \Eshcol\Ats\Services\Commute::text($hdrCom) . ' from ' . $hdrOff['locality'] . ($hdrWord !== '' ? " ($hdrWord)" : '') : $hdrCom['label'] . ' (office at ' . $hdrOff['locality'] . ')') . '</span>';
 }
@@ -406,7 +406,7 @@ $canMove = $mainApp && empty($mainApp['is_pool']) && ($mainApp['stage_kind'] ?? 
           <div class="cp-tint cp-role">
             <div class="cp-role-top"><div><b>#<?= $i + 1 ?> <a href="/roles/<?= $r['id'] ?>"><?= e($r['title']) ?></a></b><br><span class="small muted"><?= e($r['code']) ?> · <?= e($r['client']) ?></span></div>
               <span><?php if ($r['on_role']): ?><span class="pill p">On this role</span> <?php endif; ?>
-                <?php if ($r['claude']): ?><span class="pill <?= ['Strong' => '', 'Possible' => 'o', 'Weak' => 'r'][$r['claude']['band']] ?? 'p' ?>">Claude <?= (int) $r['claude']['score'] ?>, <?= e($r['claude']['band']) ?></span> <?php endif; ?>
+                <?php if ($r['claude']): ?><span class="pill <?= ['Strong' => '', 'Possible' => 'o', 'Weak' => 'r'][$r['claude']['band'] ?? ''] ?? 'p' ?>">Claude <?= (int) $r['claude']['score'] ?>, <?= e($r['claude']['band']) ?></span> <?php endif; ?>
                 <span class="pill p" title="The free check: must-have keywords, experience, qualification, location, notice and salary">score <?= (int) $r['score'] ?></span></span></div>
             <?php if ($r['on_role']): ?>
               <p class="small" style="margin:6px 0 0"><a href="#tab-positions">See the checklist and score on the Positions tab ›</a></p>
