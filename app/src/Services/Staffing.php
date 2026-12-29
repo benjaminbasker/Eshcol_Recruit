@@ -205,7 +205,7 @@ final class Staffing
             $pfBase = min($wage, $v['pf_ceiling'] ?? 15000);
             return [
                 'pf' => $pfBase * (($v['pf_employer_pct'] ?? 12) + ($v['pf_admin_pct'] ?? 0)) / 100,
-                'esi' => $g <= ($v['esi_ceiling'] ?? 21000) ? $g * ($v['esi_employer_pct'] ?? 3.25) / 100 : 0.0,
+                'esi' => $wage <= ($v['esi_ceiling'] ?? 21000) ? $wage * ($v['esi_employer_pct'] ?? 3.25) / 100 : 0.0, // on wages, not gross (Code on Social Security)
                 'bonus' => $bonusInGross ? 0.0 : ($wage <=($v['bonus_eligibility'] ?? 21000) ? ($v['bonus_pct'] ?? 8.33) / 100 * min($wage, max($v['bonus_calc_ceiling'] ?? 7000, (float) $minWage)) : 0.0),
                 'gratuity' => $wage * ($v['gratuity_pct'] ?? 4.81) / 100,
                 'leave' => $g * ($v['leave_pct'] ?? 0) / 100,

@@ -364,6 +364,26 @@ $tasks = [
         }
         return "$n candidate(s): salary under 1 LPA read as monthly and put right";
     }],
+    // Once (28 Dec 2026): an engineer's trainee and apprentice jobs count as experience. Every candidate's figure from a CV
+    // reading is worked out again, then every score. Figures the candidate gave or Benjamin confirmed are not touched.
+    'trainee_experience_20261228' => [fn () => $app->setting('trainee_experience_20261228') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('trainee_experience_20261228', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $x = (new \Eshcol\Ats\Services\AiReading($app))->experienceFromHistory();
+        $imp = new \Eshcol\Ats\Services\CandidateImporter($app);
+        $n = 0;
+        foreach ($app->db->all('SELECT id FROM applications') as $a) {
+            $imp->scoreApplication((int) $a['id']);
+            $n++;
+        }
+        \Eshcol\Ats\Audit::log('rescored', null, null, ['free' => $n, 'experience_changed' => $x, 'why' => 'trainee and apprentice jobs count for engineers']);
+        return "$x experience figure(s) now count trainee and apprentice jobs; $n score(s) worked out again";
+    }],
+    // Once (29 Dec 2026), after the trainee figures above: HINE's two trainee positions take their new experience ranges.
+    'hine_windows_20261229' => [fn () => $app->setting('hine_windows_20261229') === null && $app->setting('trainee_experience_20261228') !== null, function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('hine_windows_20261229', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        [$ids, $back] = (new \Eshcol\Ats\Services\PositionCopy($app))->hineWindows20261229();
+        return $ids ? 'Trainee Technicians #' . implode(', #', $ids) . ": new experience ranges; candidates scored and sorted again, $back brought back" : 'no open trainee positions';
+    }],
     // Once, after update 117 (15 Dec 2026): experience from the work history where every job has dates, then every
     // score worked out again with each position's own measures (qualification windows, any-one must-haves, region-wide location).
     'rescore_20261215' => [fn () => $app->setting('rescored_20261215') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

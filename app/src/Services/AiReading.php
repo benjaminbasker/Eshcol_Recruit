@@ -352,7 +352,7 @@ final class AiReading
             FROM cv_ai_reads r WHERE r.status = 'done' AND r.raw IS NOT NULL
               AND r.id = (SELECT MAX(r2.id) FROM cv_ai_reads r2 WHERE r2.candidate_id = r.candidate_id AND r2.status = 'done')");
         foreach ($rows as $r) {
-            $jobs = (array) ((json_decode((string) $r['raw'], true) ?: [])['jobs'] ?? []);
+            $jobs = CvReader::jobs(json_decode((string) $r['raw'], true) ?: []);
             if (!CvReader::jobsComplete($jobs)) {
                 continue;
             }
@@ -491,7 +491,7 @@ final class AiReading
     public static function currentJobStart(array $raw): ?string
     {
         $best = null;
-        foreach ((array) ($raw['jobs'] ?? []) as $j) {
+        foreach (CvReader::jobs($raw) as $j) {
             if (!empty($j['internship']) || !preg_match('/present|current|till|now/i', (string) ($j['end'] ?? ''))) {
                 continue;
             }
@@ -663,16 +663,18 @@ final class AiReading
 
     /**
      * The work history as Claude read it, in the shape CvReport uses, or null if no reading.
-     * Internships and articleship are kept but treated like courses (not counted as work).
+     * Internships and articleship are kept but treated like courses (not counted as work); an engineer's trainee and
+     * apprentice jobs count (CvReader::jobs).
      */
     public function history(int $candidateId): ?array
     {
         $raw = $this->app->db->col("SELECT r.raw FROM cv_ai_reads r WHERE r.candidate_id = ? AND r.status = 'done'
             AND r.cv_file_id = (SELECT MAX(id) FROM cv_files WHERE candidate_id = ?) LIMIT 1", [$candidateId, $candidateId]);
-        $jobs = $raw ? (json_decode((string) $raw, true)['jobs'] ?? null) : null;
-        if (!is_array($jobs)) {
+        $read = $raw ? json_decode((string) $raw, true) : null;
+        if (!is_array($read['jobs'] ?? null)) {
             return null;
         }
+        $jobs = CvReader::jobs($read);
         $now = (int) date('Y') * 12 + (int) date('n');
         $out = [];
         foreach ($jobs as $j) {
@@ -698,7 +700,7 @@ final class AiReading
             $intern = !empty($j['internship']);
             $out[] = ['label' => mb_strimwidth(($label ?: 'Untitled') . ($intern ? ' (internship)' : ''), 0, 90, '…'),
                 'from' => $this->ymLabel($s, $sx), 'to' => $current ? 'Present' : $this->ymLabel($e, $ex), 'start' => $s, 'end' => $e,
-                'current' => $current, 'exact' => $sx && ($ex || $current), 'education' => $intern, 'future' => false, 'break' => false];
+                'current' => $current, 'exact' => $sx && ($ex || $current), 'education' => $intern, 'intern' => $intern, 'future' => false, 'break' => false];
         }
         usort($out, fn ($a, $b) => $b['start'] <=> $a['start']);
         return $out;

@@ -75,7 +75,7 @@ final class Examples
         }
         $text = "Example $n. " . ($parts ? implode('. ', $parts) . '.' : '');
         $jobs = [];
-        foreach ((array) ($read['jobs'] ?? []) as $j) {
+        foreach (CvReader::jobs($read) as $j) {
             if (!is_array($j) || !empty($j['internship'])) {
                 continue;
             }

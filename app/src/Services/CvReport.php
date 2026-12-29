@@ -305,7 +305,10 @@ final class CvReport
         if ($xc['check']) {
             $f[] = ['kind' => 'dates', 'text' => $xc['note']];
         } elseif ($months !== null && $months >= 24 && !$jobs) {
-            $f[] = ['kind' => 'dates', 'text' => 'No job dates found in the CV to support ' . experience($months) . ' of experience.'];
+            // Dates that are there but belong to internships or articleship are not "no dates" (28 Dec 2026).
+            $f[] = ['kind' => 'dates', 'text' => array_filter($history, fn ($h) => !empty($h['intern']))
+                ? 'The dated entries in the CV are internships or articleship, not counted in the ' . experience($months) . ' of experience.'
+                : 'No job dates found in the CV to support ' . experience($months) . ' of experience.'];
         }
         if ($xc['old']) {
             $f[] = ['kind' => 'old_cv', 'text' => !empty($c['cv_has_current_job']) ? 'The CV looks old: it seems to have been written around ' . $xc['old_since'] . ' (its stated total is less than its job dates up to today).' : 'The CV may be out of date: its newest date is ' . $xc['old_since'] . ' and it lists no current job.', 'since' => $xc['old_since']];

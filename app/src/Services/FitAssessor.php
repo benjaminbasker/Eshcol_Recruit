@@ -565,7 +565,7 @@ final class FitAssessor
         $ladder = $this->ladder($role);
         $text = trim((string) $db->col('SELECT text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1', [$c['id']]));
         $raw = $db->col("SELECT raw FROM cv_ai_reads WHERE candidate_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1", [$c['id']]);
-        $jobs = $raw ? (json_decode((string) $raw, true)['jobs'] ?? []) : [];
+        $jobs = $raw ? CvReader::jobs(json_decode((string) $raw, true) ?: []) : [];
         // Analyser 6: the position's examples (blind profiles) join the cached role block; which set it saw is kept.
         try {
             $examples = (new Examples($this->app))->block((int) $role['id']);
@@ -649,7 +649,7 @@ final class FitAssessor
         $cand = $db->one('SELECT * FROM candidates WHERE id = ?', [$fit['candidate_id']]) ?: [];
         $text = (string) $db->col('SELECT text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1', [$fit['candidate_id']]);
         $raw = $db->col("SELECT raw FROM cv_ai_reads WHERE candidate_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1", [$fit['candidate_id']]);
-        $jobs = $raw ? (json_decode((string) $raw, true)['jobs'] ?? []) : [];
+        $jobs = $raw ? CvReader::jobs(json_decode((string) $raw, true) ?: []) : [];
         [$res] = self::checkQuotes($res, $text . "\n" . self::blind($text, $cand) . "\n" . json_encode($jobs, JSON_UNESCAPED_UNICODE));
         // What the candidate told us about gaps in the CV (B7) still counts after a new assessment.
         $res = GapQuestions::apply($res, $reqs, (new GapQuestions($this->app))->answers((int) $fit['application_id']));
@@ -1108,7 +1108,7 @@ Rules:
   Evidence: a short quote from the CV (under 25 words), or "not in the CV". Reason: one plain line on why you chose that verdict.
 - "transferable": 0 to 3 skills or experiences the role didn't ask for by name that would carry over (for example "Five years on Zoho Books: close to Tally"). "trainable": 0 to 3 gaps that are quick to learn on the job (for example "TDS returns: does GST, TDS is a short step"). Leave them empty rather than stretch.
 - Questions for the call: aim them at the "related" and "not_mentioned" requirements first, so a short call settles them.
-- Relevant experience: months of paid work that is the same kind of work as this role (internships, articleship and unrelated jobs do not count; overlapping jobs count once).
+- Relevant experience: months of paid work that is the same kind of work as this role (an engineer's trainee and apprentice jobs count; internships, articleship and unrelated jobs do not; overlapping jobs count once).
 - Seniority: "right" when their responsibilities match the role's level, "above" when clearly more senior (e.g. a finance head for an executive role), "below" when clearly more junior.
 - Qualification level against the ladder given: "top", "higher", "base" or "below" ("not_required" if the role sets none). A level only being pursued, or appeared for without clearing, counts as the level below it.
 - Stability: "good" (steady tenures, gaps explained), "mixed" (one or two short stints or an unexplained gap), "poor" (repeated short stints or long unexplained gaps).

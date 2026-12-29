@@ -122,8 +122,8 @@ try {
     [$fs, $fb] = T::email('fresh');
     [$es, $eb] = T::email('exp');
     $b = $fb . $eb;
-    $check('freshers: ₹21,500 / about ₹19,500, freshers only, no experienced pay, up to 2 years B.E. or 3 years diploma', str_contains($fb, '₹21,500') && str_contains($fb, '₹19,500') && !str_contains($fb, '₹23,200') && str_contains($fb, 'freshers, or with up to 2 years') && str_contains($fb, 'Diploma holders with up to 3 years') && str_contains($fs, '(Freshers)'));
-    $check('experienced: ₹23,200 / about ₹21,200, B.E. 2+ years or diploma 5+, no freshers pay', str_contains($eb, '₹23,200') && str_contains($eb, '₹21,200') && !str_contains($eb, '₹21,500') && str_contains($eb, 'B.E. / B.Tech with 2 years of experience or more') && str_contains($eb, 'Diploma holders with 5 years of experience or more') && str_contains($es, '(Experienced)'));
+    $check('freshers: ₹21,500 / about ₹19,500, freshers only, no experienced pay, up to 2 years B.E. or diploma below 4', str_contains($fb, '₹21,500') && str_contains($fb, '₹19,500') && !str_contains($fb, '₹23,200') && str_contains($fb, 'freshers, or with up to 2 years') && str_contains($fb, 'with less than 4 years of experience') && str_contains($fs, '(Freshers)'));
+    $check('experienced: ₹23,200 / about ₹21,200, B.E. 2+ years or diploma 4 to 5, no freshers pay', str_contains($eb, '₹23,200') && str_contains($eb, '₹21,200') && !str_contains($eb, '₹21,500') && str_contains($eb, 'B.E. / B.Tech with 2 years of experience or more') && str_contains($eb, 'Diploma holders with 4 to 5 years of experience') && str_contains($es, '(Experienced)'));
     $check('no placeholder left in either', !str_contains($b, '{who}') && !str_contains($b, '{pay}'));
     $check('which version: by the position title', T::variant('Trainee Technicians (Experienced)') === 'exp' && T::variant('Trainee Technicians (Freshers)') === 'fresh');
     $check('names HINE and Eshcol as the employer', str_contains($b, 'HINE Hydraulics India') && str_contains($b, 'employed by Eshcol Global Services'));

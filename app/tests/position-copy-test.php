@@ -87,3 +87,18 @@ $fr2 = $db->one('SELECT * FROM roles WHERE id = ?', [$fresh]);
 $check('B.E. 0 to 2 years, Diploma 3 to 5 years', json_decode((string) $fr2['exp_by_qual'], true) === ['degree' => [0, 2], 'diploma' => [3, 5]] && (float) $fr2['exp_max'] === 5.0);
 $mid = ['qualifications' => 'B.E. Mechanical', 'exp_months' => 15, 'exp_as_of' => date('Y-m-d')];
 $check('B.E. with 1 yr 3 mos now fits the freshers\' position (it was outside 0 to 0.5)', $inW($fr2, $mid));
+
+echo "\nThe ranges of 29 Dec 2026: B.E. 2+ and Diploma 4 to 5 are experienced, the rest freshers\n";
+$db->update('roles', ['jd_text' => "Intro\r\n\r\nWho can apply: B.E. / B.Tech freshers or up to 2 years; Diploma up to 3 years. Branches: Mechanical, EEE."], $fresh);
+[$ids] = $pc->hineWindows20261229();
+$check('both positions are changed', $ids === [$fresh, $draft]);
+$f3 = $db->one('SELECT * FROM roles WHERE id = ?', [$fresh]);
+$e3 = $db->one('SELECT * FROM roles WHERE id = ?', [$draft]);
+$check('freshers: B.E. 0 to 2, Diploma 0 to 4', json_decode((string) $f3['exp_by_qual'], true) === ['degree' => [0, 2], 'diploma' => [0, 4]] && (float) $f3['exp_min'] === 0.0 && (float) $f3['exp_max'] === 4.0);
+$check('experienced: B.E. 2+, Diploma 4 to 5', json_decode((string) $e3['exp_by_qual'], true) === ['degree' => [2, 30], 'diploma' => [4, 5]] && (float) $e3['exp_min'] === 2.0);
+$check('the freshers\' description, the rest kept', $f3['jd_text'] === "Intro\r\n\r\nWho can apply: B.E. / B.Tech freshers or up to 2 years; Diploma freshers or below 4 years. Branches: Mechanical, EEE.");
+$check('the experienced description, the rest kept', str_contains((string) $e3['jd_text'], 'or more; Diploma with 4 to 5 years of experience. Branches: Mechanical.'));
+$p = fn (string $q, int $m) => ['qualifications' => $q, 'exp_months' => $m, 'exp_as_of' => date('Y-m-d')];
+foreach ([['Diploma EEE', 36, true], ['Diploma EEE', 12, true], ['Diploma EEE', 54, false], ['B.E. Mechanical', 12, true], ['B.E. Mechanical', 30, false]] as [$q, $m, $isFresh]) {
+    $check("$q, $m months: " . ($isFresh ? 'freshers' : 'experienced') . ' only', $inW($f3, $p($q, $m)) === $isFresh && $inW($e3, $p($q, $m)) === !$isFresh);
+}

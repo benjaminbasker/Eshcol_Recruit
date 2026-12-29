@@ -306,7 +306,7 @@ final class BestFit
      * Returns [brought back, looked at].
      * @return array{0: int, 1: int}
      */
-    public function recheckClient(int $clientId, int $userId): array
+    public function recheckClient(int $clientId, int $userId, string $rules = 'the rules of 15 Dec 2026 (experience by qualification, lowest salary, region)'): array
     {
         $db = $this->app->db;
         $first = (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1");
@@ -336,9 +336,9 @@ final class BestFit
                 continue;
             }
             $was = (int) $a['stage_id'];
-            (new StageMover($this->app))->move($a, $first, 'Brought back: passes the rules of 15 Dec 2026 (experience by qualification, lowest salary, region)', $userId, true);
+            (new StageMover($this->app))->move($a, $first, 'Brought back: passes ' . $rules, $userId, true);
             $db->run('UPDATE applications SET fit_note = NULL WHERE id = ? AND fit_note LIKE ?', [(int) $a['id'], 'Screened out%']);
-            (new AutoChanges($this->app))->record('best_fit', ($cand['full_name'] ?? 'Candidate') . ': brought back on ' . $a['title'] . ' (passes the 15 Dec rules).',
+            (new AutoChanges($this->app))->record('best_fit', ($cand['full_name'] ?? 'Candidate') . ': brought back on ' . $a['title'] . ' (passes ' . $rules . ').',
                 ['application_id' => (int) $a['id'], 'stage_id' => $was], (int) $a['role_id'], (int) $a['candidate_id']);
             $touched[(int) $a['candidate_id']] = true;
             $back++;

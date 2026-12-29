@@ -97,6 +97,15 @@ $check('Sonnet asks claude-sonnet-5-5 with the refusal fallback', ($body['model'
 $jobs = $answer()['jobs'];
 $check('experience from job dates: overlaps once, internships never', CvReader::monthsFromJobs($jobs, '2026-11-07') === (2026 * 12 + 10) - (2019 * 12 + 5) + 1
     && CvReader::monthsFromJobs([['start' => '2020-01', 'end' => '2020-12', 'internship' => false], ['start' => '2020-06', 'end' => '2021-05', 'internship' => false]], '2026-11-07') === 17);
+$tr = fn (array $quals, string $title) => CvReader::toFields(['stated_total_experience_years' => '3', 'qualifications' => $quals,
+    'jobs' => [['title' => $title, 'company' => 'ZF Rane', 'start' => '2023-09', 'end' => '2026-09', 'internship' => true]]], '2026-12-28');
+$check('an engineer\'s trainee job counts from its dates (Sep 2023 to Sep 2026, 28 Dec 2026)', ($tr(['Diploma in Mechanical Engineering'], 'Trainee - Automotive Manufacturing')['exp_dates_months'] ?? null) === 37);
+$check('so do an apprentice with a B.E. and one with an ITI', ($tr(['BE EEE'], 'Graduate Apprentice Trainee')['exp_dates_months'] ?? null) === 37
+    && ($tr(['ITI Instrument Mechanic'], 'Technician Apprentice')['exp_dates_months'] ?? null) === 37);
+$check('an internship, articleship or project training still does not', !isset($tr(['BE EEE'], 'Internship Trainee')['exp_dates_months'])
+    && !isset($tr(['BE EEE'], 'Mechanical Engineering Intern')['exp_dates_months']) && !isset($tr(['BE EEE'], 'SQL Intern (Project Trainee)')['exp_dates_months']));
+$check('nor an apprentice or trainee from another field', !isset($tr(['B.Com', 'CA Inter'], 'Audit Assistant (Articleship Trainee)')['exp_dates_months'])
+    && !isset($tr(['B.Com', 'Diploma in Taxation Law'], 'Apprentice')['exp_dates_months']));
 $noStated = CvReader::toFields($answer(['stated_total_experience_years' => '']), '2026-11-07');
 $check('no stated total: experience comes from the dates', $noStated['exp_months'] === 90 && !isset($noStated['exp_stated_months']));
 $check('an age or nonsense is not taken as experience', !isset(CvReader::toFields(['stated_total_experience_years' => '72', 'jobs' => []])['exp_months']));

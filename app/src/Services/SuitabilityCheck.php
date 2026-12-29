@@ -136,7 +136,7 @@ final class SuitabilityCheck
         $file = $db->one('SELECT id, text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1', [$c['id']]);
         $text = trim((string) ($file['text'] ?? ''));
         $raw = $db->col("SELECT raw FROM cv_ai_reads WHERE candidate_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1", [$c['id']]);
-        $jobsArr = $raw ? (array) (json_decode((string) $raw, true)['jobs'] ?? []) : [];
+        $jobsArr = $raw ? CvReader::jobs(json_decode((string) $raw, true) ?: []) : [];
         $jobLines = [];
         foreach (array_slice($jobsArr, 0, 12) as $j) {
             $jobLines[] = '- ' . trim(($j['title'] ?? '') . ', ' . ($j['company'] ?? ''), ', ') . ' (' . ($j['start'] ?? '?') . ' to ' . ($j['end'] ?? '?') . ')' . (!empty($j['internship']) ? ' [internship]' : '');

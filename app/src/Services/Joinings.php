@@ -93,7 +93,8 @@ final class Joinings
             'pay' => [
                 'gross_month' => $n($gross), 'annual_ctc_lpa' => $n($offer['ctc_lpa'] ?? null), 'wages_month' => $n($wage),
                 'pf_applicable' => true,
-                'esi_applicable' => $gross !== null ? (float) $gross <= ($v['esi_ceiling'] ?? 21000) : null,
+                // ESI goes by wages, not gross. Wages not known: only a gross within the limit settles it.
+                'esi_applicable' => $wage !== null ? (float) $wage <= ($v['esi_ceiling'] ?? 21000) : ($gross !== null && (float) $gross <= ($v['esi_ceiling'] ?? 21000) ? true : null),
                 'bonus_eligible' => $wage !== null ? (float) $wage <= ($v['bonus_eligibility'] ?? 21000) : null,
                 'wage_rule' => $calc['wage_rule'] ?? null, 'employer_costs_month' => $calc['parts'] ?? null, 'who_pays' => $calc['payers'] ?? null, 'cost_month' => $n($calc['cost'] ?? null),
                 'note' => 'Worked out in Recruit at offer approval from the statutory rates confirmed then. The HRMS payroll recalculates every month.',

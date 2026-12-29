@@ -215,6 +215,6 @@ final class CategoryController extends Controller
     private function jobs(int $id): array
     {
         $raw = $this->db->col("SELECT raw FROM cv_ai_reads WHERE candidate_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1", [$id]);
-        return $raw ? (array) (json_decode((string) $raw, true)['jobs'] ?? []) : [];
+        return $raw ? \Eshcol\Ats\Services\CvReader::jobs(json_decode((string) $raw, true) ?: []) : [];
     }
 }

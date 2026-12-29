@@ -33,39 +33,41 @@ $v = ['wage_share_pct' => 50, 'pf_employer_pct' => 12, 'pf_admin_pct' => 1, 'pf_
     'insurance_month' => 0, 'overhead_pct' => 0, 'gst_pct' => 18];
 
 echo "The monthly sums, by hand\n";
-// ₹18,000 gross: wages 9,000; PF 13% of 9,000 = 1,170; ESI 3.25% of 18,000 = 585; bonus 8.33% of max(7,000, 12,500 min wage) capped at
-// wages 9,000 = 749.70; gratuity 4.81% of 9,000 = 432.90. Cost 20,937.60. A 10% fee: bill 23,031.36, margin 2,093.76 (9.09%), GST 4,145.64.
+// ₹18,000 gross: wages 9,000; PF 13% of 9,000 = 1,170; ESI 3.25% of 9,000 = 292.50; bonus 8.33% of max(7,000, 12,500 min wage) capped at
+// wages 9,000 = 749.70; gratuity 4.81% of 9,000 = 432.90. Cost 20,645.10. A 10% fee: bill 22,709.61, margin 2,064.51 (9.09%), GST 4,087.73.
 $c = S::calc(18000, ['billing_model' => 'markup', 'markup_pct' => 10, 'gst_pct' => 18, 'wage_rule' => 'gross'], null, $v, 12500);
 $check('PF on half the pay, with admin charges', $near($c['parts']['pf'], 1170.00));
-$check('ESI at 3.25 % (pay under ₹21,000)', $near($c['parts']['esi'], 585.00));
+$check('ESI at 3.25 % of the wages of ₹9,000, not of the gross', $near($c['parts']['esi'], 292.50));
 $check('bonus on the minimum wage, capped at the wages', $near($c['parts']['bonus'], 749.70));
 $check('gratuity', $near($c['parts']['gratuity'], 432.90));
-$check('cost ₹20,937.60', $near($c['cost'], 20937.60));
-$check('bill with a 10 % fee: ₹23,031.36', $near($c['bill'], 23031.36));
-$check('margin ₹2,093.76 = 9.09 % of the bill', $near($c['margin'], 2093.76) && $near($c['margin_pct'], 9.09));
-$check('GST 18 % on the gross bill: ₹4,145.64; invoice ₹27,177.00', $near($c['gst'], 4145.64) && $near($c['invoice'], 27177.00));
+$check('cost ₹20,645.10', $near($c['cost'], 20645.10));
+$check('bill with a 10 % fee: ₹22,709.61', $near($c['bill'], 22709.61));
+$check('margin ₹2,064.51 = 9.09 % of the bill', $near($c['margin'], 2064.51) && $near($c['margin_pct'], 9.09));
+$check('GST 18 % on the gross bill: ₹4,087.73; invoice ₹26,797.34', $near($c['gst'], 4087.73) && $near($c['invoice'], 26797.34));
 $c2 = S::calc(30000, ['billing_model' => 'fixed_fee', 'fixed_fee' => 2500, 'gst_pct' => 18, 'wage_rule' => 'gross'], null, $v, 12500);
 // ₹30,000 gross: wages 15,000, so still bonus-eligible (eligibility goes by wages, not gross): 8.33 % of the 12,500 minimum wage.
-$check('above ₹21,000: no ESI; PF stops at the ₹15,000 ceiling; bonus still due on wages of ₹15,000', $c2['parts']['esi'] == 0 && $near($c2['parts']['pf'], 1950.00) && $near($c2['parts']['bonus'], 1041.25));
+$check('gross ₹30,000, wages ₹15,000: ESI on the wages (₹487.50); PF stops at the ₹15,000 ceiling; bonus still due', $near($c2['parts']['esi'], 487.50) && $near($c2['parts']['pf'], 1950.00) && $near($c2['parts']['bonus'], 1041.25));
 $c4 = S::calc(50000, ['billing_model' => 'markup', 'markup_pct' => 10, 'wage_rule' => 'gross'], null, $v, 12500);
-$check('wages above ₹21,000 (₹50,000 gross): no bonus', $c4['parts']['bonus'] == 0);
+$check('wages above ₹21,000 (₹50,000 gross): no bonus and no ESI', $c4['parts']['bonus'] == 0 && $c4['parts']['esi'] == 0);
+$check('wages of exactly ₹21,000 (₹42,000 gross): ESI ₹682.50; a rupee more: none', $near(S::calc(42000, ['wage_rule' => 'gross'], null, $v)['parts']['esi'], 682.50) && S::calc(42002, ['wage_rule' => 'gross'], null, $v)['parts']['esi'] == 0);
 $check('a fixed fee adds to the cost', $near($c2['bill'] - $c2['cost'], 2500));
 $c3 = S::calc(18000, ['billing_model' => 'rate', 'gst_pct' => 18, 'wage_rule' => 'gross'], 22000, $v, 12500);
-$check('a monthly bill rate: margin is the rate less the cost', $near($c3['bill'], 22000) && $near($c3['margin'], 22000 - 20937.60));
+$check('a monthly bill rate: margin is the rate less the cost', $near($c3['bill'], 22000) && $near($c3['margin'], 22000 - 20645.10));
 
 echo "\nHINE: the client's own basic share and a bonus paid within the gross (24 Nov 2026)\n";
 // ₹21,500 gross: basic 70 % = 15,050 (HINE only; everyone else stays on the general 50 %), HRA 27 %, bonus 3 % paid monthly
 // inside the gross. 8 % on the total cost; PF ceiling ₹25,000; LWF ₹40 a year; Skilled Zone B minimum wage ₹15,955.
-// PF 13 % of 15,050 = 1,956.50 (employer 1,806 + admin/EDLI 150.50); gratuity 4.81 % = 723.91; LWF 3.33; no ESI (over ₹21,000);
-// no bonus on top. Cost 24,183.74; fee 8 % = 1,934.70; bill 26,118.44.
+// PF 13 % of 15,050 = 1,956.50 (employer 1,806 + admin/EDLI 150.50); gratuity 4.81 % = 723.91; LWF 3.33; ESI 3.25 % of
+// 15,050 = 489.13 (24 Dec 2026: on wages, not gross); no bonus on top. Cost 24,672.86; fee 8 % = 1,973.83; bill 26,646.69.
 $hine = ['billing_model' => 'markup', 'markup_pct' => 8, 'markup_base' => 'cost', 'wage_rule' => 'gross', 'wage_share_pct' => '70.00', 'bonus_in_gross' => 1, 'gst_pct' => 18,
     'payers' => json_encode(['pf' => 'proof', 'esi' => 'proof', 'insurance' => 'bill', 'bonus' => 'bill', 'leave' => 'bill', 'lwf' => 'bill', 'gratuity' => 'bill'])];
 $vH = ['pf_ceiling' => 25000, 'lwf_employer_year' => 40] + $v;
 $h = S::calc(21500, $hine, null, $vH, 15955);
 $check('basic is HINE\'s own 70 %: ₹15,050', $near($h['wage'], 15050) && $h['wage_share_pct'] == 70.0);
-$check('PF and charges 13 % of 15,050 = ₹1,956.50; gratuity ₹723.91; no ESI', $near($h['parts']['pf'], 1956.50) && $near($h['parts']['gratuity'], 723.91) && $h['parts']['esi'] == 0);
+$check('PF and charges 13 % of 15,050 = ₹1,956.50; gratuity ₹723.91; ESI ₹489.13', $near($h['parts']['pf'], 1956.50) && $near($h['parts']['gratuity'], 723.91) && $near($h['parts']['esi'], 489.13));
 $check('the bonus is inside the gross: nothing added on top', $h['parts']['bonus'] == 0 && $h['bonus_in_gross'] === true);
-$check('8 % on the total cost: cost ₹24,183.74, fee ₹1,934.70, bill ₹26,118.44', $near($h['cost'], 24183.74) && $near($h['fee'], 1934.70) && $near($h['bill'], 26118.44));
+$check('8 % on the total cost: cost ₹24,672.86, fee ₹1,973.83, bill ₹26,646.69', $near($h['cost'], 24672.86) && $near($h['fee'], 1973.83) && $near($h['bill'], 26646.69));
+$check('the annual CTC counts the employer ESI: ₹2.94 lakh', $h['ctc_lpa'] === 2.94);
 $other = S::calc(21500, ['wage_share_pct' => null, 'bonus_in_gross' => 0] + $hine, null, $vH, 15955);
 $check('a client with no share of its own: the general 50 % (₹10,750), and the bonus added', $near($other['wage'], 10750) && $other['parts']['bonus'] > 0);
 $check('terms saved before update 078 (no such fields): as before', $near(S::calc(21500, ['markup_base' => 'cost', 'wage_rule' => 'gross'] + array_diff_key($hine, ['wage_share_pct' => 1, 'bonus_in_gross' => 1]), null, $vH, 15955)['wage'], 10750));
@@ -80,7 +82,7 @@ $check('the law: PF 13 % of 15,400 = 2,002; bonus 8.33 % of 15,400 = 1,282.82; g
 $check('the law: no extra-cost warning', $law['law_extra'] == 0);
 $prac = S::calc(18000, ['billing_model' => 'markup', 'markup_pct' => 10, 'markup_base' => 'gross', 'wage_rule' => 'gross', 'payers' => []], null, $v25, 15400);
 $check('common practice: wages ₹9,000 (half the gross)', $near($prac['wage'], 9000));
-$check('common practice: the extra cost if the law is applied (2,002 + 1,282.82 + 740.74 − 1,170 − 749.70 − 432.90 = 1,672.96)', $near($prac['law_extra'], 1672.96));
+$check('common practice: the extra cost if the law is applied (2,002 + 500.50 + 1,282.82 + 740.74 − 1,170 − 292.50 − 749.70 − 432.90 = 1,880.96)', $near($prac['law_extra'], 1880.96));
 $hi = S::calc(40000, ['billing_model' => 'markup', 'markup_pct' => 10, 'wage_rule' => 'law', 'payers' => []], null, $v25, 15400);
 $check('the law: half the gross above the minimum wage stays half the gross (₹20,000)', $near($hi['wage'], 20000));
 $lo = S::calc(15400, ['billing_model' => 'markup', 'markup_pct' => 10, 'payers' => []], null, $v25, 15400);
@@ -100,7 +102,7 @@ $check('gratuity on proof: reimbursed later, not monthly', $near($bear['reimburs
 $onCost = S::calc(18000, ['billing_model' => 'markup', 'markup_pct' => 10, 'markup_base' => 'cost', 'payers' => []], null, $v25, 15400);
 $check('fee % on the whole cost', $near($onCost['fee'], $onCost['cost'] * 0.10) && $near($onCost['margin'], $onCost['fee']));
 $old = S::calc(18000, ['billing_model' => 'markup', 'markup_pct' => 10, 'wage_rule' => 'gross'], null, $v, 12500);
-$check('terms saved before 16 Nov: fee on the whole cost, everything in the monthly bill (as before)', $near($old['bill'], 23031.36) && $old['reimbursed'] == 0);
+$check('terms saved before 16 Nov: fee on the whole cost, everything in the monthly bill (as before)', $near($old['bill'], 22709.61) && $old['reimbursed'] == 0);
 
 echo "\nThe client's terms and wages by the 7th\n";
 $check('month-end invoice due in 5 days: safe', S::safeguard(['invoice_timing' => 'month_end', 'payment_due_days' => 5, 'deposit_months' => 0]) !== null);

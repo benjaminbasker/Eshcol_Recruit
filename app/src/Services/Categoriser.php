@@ -412,7 +412,7 @@ final class Categoriser
         $file ??= $db->one('SELECT id, text FROM cv_files WHERE candidate_id = ? AND text IS NOT NULL ORDER BY id DESC LIMIT 1', [$candidateId]);
         $text = trim((string) ($file['text'] ?? ''));
         $raw = $db->col("SELECT raw FROM cv_ai_reads WHERE candidate_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1", [$candidateId]);
-        $jobs = $raw ? (array) (json_decode((string) $raw, true)['jobs'] ?? []) : [];
+        $jobs = $raw ? CvReader::jobs(json_decode((string) $raw, true) ?: []) : [];
         $useClaude = ($this->client || CvReader::available($this->app)) && preg_match_all('/\p{L}/u', $text) >= 200;
         if ($useClaude && $this->usedThisMonth() >= $this->limit()) {
             throw new \RuntimeException('stop:This month\'s limit of ' . $this->limit() . ' categorisations is reached. Raise it in Settings › Categories.');

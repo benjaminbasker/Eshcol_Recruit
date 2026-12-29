@@ -79,6 +79,16 @@ $check('format eshcol.joining v1', $p['format'] === 'eshcol.joining' && $p['vers
 $check('the person', $p['person']['full_name'] === 'Selvi Zzjoin' && str_starts_with((string) $p['person']['email'], 'selvi.'));
 $check('the job: staffing, joins 1 Dec 2026, 12-month contract to 30 Nov 2027', $p['job']['type'] === 'staffing' && $p['job']['joining_date'] === '2026-12-01' && $p['job']['contract_end'] === '2027-11-30');
 $check('the pay: ₹18,000 gross, ESI applies, bonus eligible', $p['pay']['gross_month'] == 18000 && $p['pay']['esi_applicable'] === true && $p['pay']['bonus_eligible'] === true);
+// ESI goes by wages, not gross (24 Dec 2026): a HINE fresher on ₹21,500 has wages of ₹15,050.
+$was = $db->one('SELECT gross_month, calc FROM offer_approvals WHERE application_id = ?', [$appOf($staffRole)]);
+$esiFor = function (?float $gross, ?float $wage) use ($db, $j, $appOf, $staffRole, $was) {
+    $db->run('UPDATE offer_approvals SET gross_month = ?, calc = ? WHERE application_id = ?', [$gross, json_encode($wage === null ? array_diff_key(json_decode($was['calc'], true), ['wage' => 1]) : ['wage' => $wage] + json_decode($was['calc'], true)), $appOf($staffRole)]);
+    return $j->build($appOf($staffRole))['pay']['esi_applicable'];
+};
+$check('gross ₹21,500 with wages of ₹15,050: ESI applies', $esiFor(21500, 15050) === true);
+$check('wages of ₹21,001: it does not', $esiFor(30002, 21001) === false);
+$check('wages not known: a gross within ₹21,000 settles it, a higher one is left for HR', $esiFor(20000, null) === true && $esiFor(21500, null) === null);
+$db->run('UPDATE offer_approvals SET gross_month = ?, calc = ? WHERE application_id = ?', [$was['gross_month'], $was['calc'], $appOf($staffRole)]);
 $check('the deployment: the client (with its Recruit id), its GSTIN and site, the bill and terms', $p['deployment']['client_id'] === $client && $p['deployment']['client_gstin'] === '33ABCDE1234F1Z5' && str_contains((string) $p['deployment']['client_site'], 'Gummidipoondi')
     && abs($p['deployment']['bill_month'] - $calc['bill']) < 0.01 && $p['deployment']['terms']['version_id'] === $termsId && $p['deployment']['terms']['conversion_fee_pct']['within_6_months'] == 8.33);
 $check('the documents received (3), with dates', count($p['documents']) === 3 && $p['documents'][0]['received_on'] === '2026-11-20');

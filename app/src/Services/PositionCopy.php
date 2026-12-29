@@ -76,6 +76,58 @@ final class PositionCopy
     }
 
     /**
+     * Once (29 Dec 2026, his figures): experienced = B.E. 2 years or more, Diploma 4 to 5 years; everyone below that is a
+     * fresher (B.E. up to 2, Diploma below 4), so nobody falls between the two. Both job descriptions say the same.
+     * Everyone on either position is scored and sorted again, and those the old Diploma minimum of 3 years screened out
+     * are looked at again. Returns [position ids, brought back].
+     * @return array{0: list<int>, 1: int}
+     */
+    public function hineWindows20261229(): array
+    {
+        $db = $this->app->db;
+        $sets = [
+            '%(Freshers)%' => [['degree' => [0, 2], 'diploma' => [0, 4]], 0, 4,
+                'Who can apply: B.E. / B.Tech freshers or up to 2 years; Diploma freshers or below 4 years.'],
+            '%(Experienced)%' => [['degree' => [2, 30], 'diploma' => [4, 5]], 2, 30,
+                'Who can apply: B.E. / B.Tech with 2 years of experience or more; Diploma with 4 to 5 years of experience.'],
+        ];
+        $ids = [];
+        $clientId = 0;
+        foreach ($sets as $title => [$win, $min, $max, $who]) {
+            $r = $db->one("SELECT r.* FROM roles r JOIN clients c ON c.id = r.client_id
+                WHERE c.name LIKE 'HINE%' AND r.is_pool = 0 AND r.status = 'open' AND r.title LIKE 'Trainee Technicians%' AND r.title LIKE ? ORDER BY r.id LIMIT 1", [$title]);
+            if (!$r) {
+                continue;
+            }
+            $jd = (string) $r['jd_text'];
+            $jd = preg_replace('/Who can apply:.*?(?=\s*Branches:)/su', $who, $jd, 1) ?? $jd;
+            $db->update('roles', ['exp_by_qual' => json_encode($win), 'exp_min' => $min, 'exp_max' => $max, 'jd_text' => $jd], (int) $r['id']);
+            Audit::log('role_updated', 'role', (int) $r['id'], ['why' => 'experience windows 29 Dec 2026',
+                'was' => ['exp_by_qual' => $r['exp_by_qual'], 'exp_min' => $r['exp_min'], 'exp_max' => $r['exp_max'], 'jd_text' => $r['jd_text']]]);
+            $ids[] = (int) $r['id'];
+            $clientId = (int) $r['client_id'];
+        }
+        $owner = (int) $db->col("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1");
+        if (!$ids) {
+            return [[], 0];
+        }
+        $in = implode(',', $ids);
+        $imp = new CandidateImporter($this->app);
+        foreach ($db->all("SELECT id FROM applications WHERE role_id IN ($in)") as $a) {
+            $imp->scoreApplication((int) $a['id']);
+        }
+        if (!$owner) {
+            return [$ids, 0];
+        }
+        $router = new RoleRouter($this->app);
+        foreach ($db->all("SELECT DISTINCT candidate_id FROM applications WHERE role_id IN ($in)") as $a) {
+            $router->route((int) $a['candidate_id'], null, $owner);
+        }
+        [$back] = (new BestFit($this->app))->recheckClient($clientId, $owner, 'the experience ranges of 29 Dec 2026');
+        return [$ids, $back];
+    }
+
+    /**
      * Once (15 Dec 2026): HINE's experienced trainee position, beside the freshers' one. Returns the new id, or null when
      * it already exists or the freshers' position isn't open. The candidates on the freshers' position are then checked
      * against it, so those with the experience are added.

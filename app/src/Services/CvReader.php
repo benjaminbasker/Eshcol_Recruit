@@ -179,7 +179,8 @@ final class CvReader
             return $v !== '' && is_numeric($v) ? (float) $v : null;
         };
         $stated = $num('stated_total_experience_years');
-        $fromJobs = self::monthsFromJobs((array) ($r['jobs'] ?? []), $today);
+        $jobs = self::jobs($r);
+        $fromJobs = self::monthsFromJobs($jobs, $today);
         $quals = array_values(array_filter(array_map('trim', (array) ($r['qualifications'] ?? []))));
         $notice = $num('notice_period_days');
         return array_filter([
@@ -193,7 +194,7 @@ final class CvReader
             'locality' => $s('locality'),
             'qualifications' => implode(', ', $quals),
             // From the work history when every job has its dates; otherwise the stated total (Benjamin, 15 Dec 2026).
-            'exp_months' => $fromJobs !== null && self::jobsComplete((array) ($r['jobs'] ?? [])) ? $fromJobs
+            'exp_months' => $fromJobs !== null && self::jobsComplete($jobs) ? $fromJobs
                 : ($stated !== null && $stated > 0 && $stated <= 50 ? (int) round($stated * 12) : $fromJobs),
             'exp_stated_months' => $stated !== null && $stated > 0 && $stated <= 50 ? (int) round($stated * 12) : null,
             'exp_dates_months' => $fromJobs,
@@ -210,7 +211,38 @@ final class CvReader
         ], fn ($v) => $v !== null && $v !== '');
     }
 
-    /** Months of paid work covered by the jobs' dates; overlaps count once, internships not at all. */
+    /**
+     * The jobs in a CV reading, with an engineer's trainee and apprentice jobs counted as work (Benjamin, 28 Dec 2026:
+     * on the HINE positions "trainee / apprenticeship should be considered as experience"). Claude marks them as internships.
+     * Only for people with an engineering degree, engineering diploma or ITI. Internships, articleship and in-plant or
+     * project training stay out, and so does everyone from another field (a B.Com apprentice at a bank). Pure.
+     */
+    public static function jobs(array $read): array
+    {
+        $jobs = (array) ($read['jobs'] ?? []);
+        $title = fn ($j) => (string) (is_array($j) ? ($j['title'] ?? '') : '');
+        $counts = fn ($j) => is_array($j) && !empty($j['internship']) && preg_match('/\b(?:trainee|apprentice(?:ship)?)s?\b/i', $title($j))
+            && !preg_match('/\bintern(?:s|ship)?\b|article|articling|in-?\s?plant|project\s+trainee|student/i', $title($j));
+        if (!array_filter($jobs, $counts) || !self::isEngineer($read)) {
+            return $jobs;
+        }
+        return array_map(fn ($j) => $counts($j) ? ['internship' => false] + $j : $j, $jobs);
+    }
+
+    /** An engineering degree, engineering diploma or ITI among the qualifications Claude read. Pure. */
+    private static function isEngineer(array $read): bool
+    {
+        $quals = array_merge((array) ($read['qualifications'] ?? []), array_map(fn ($e) => is_array($e) ? ($e['degree'] ?? '') : '', (array) ($read['education'] ?? [])));
+        foreach ($quals as $q) {
+            foreach (EngineeringBranches::parse((string) $q) as $p) {
+                if (in_array($p['level'], ['master', 'degree', 'iti'], true) || ($p['level'] === 'diploma' && ($p['branches'] || preg_match('/engineer|engg/i', (string) $q)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** True when every job (internships aside) has a start and an end the app can read: the history is complete. Pure. */
     public static function jobsComplete(array $jobs): bool
     {
@@ -230,6 +262,7 @@ final class CvReader
         return $n > 0;
     }
 
+    /** Months of paid work covered by the jobs' dates; overlaps count once, internships not at all. */
     public static function monthsFromJobs(array $jobs, ?string $today = null): ?int
     {
         $now = (int) date('Y', strtotime($today ?? 'today')) * 12 + (int) date('n', strtotime($today ?? 'today')) - 1;

@@ -379,7 +379,7 @@ $canMove = $mainApp && empty($mainApp['is_pool']) && ($mainApp['stage_kind'] ?? 
         <?php foreach ($workHistory ?? [] as $h): ?>
           <div class="cp-job<?= $h['education'] ? ' edu' : '' ?>"><small><?= e($h['from']) ?> – <?= e($h['to']) ?> · <?= e($span($h)) ?></small><b><?= e($h['label']) ?><?= $h['current'] ? ' <span class="pill">now</span>' : '' ?></b></div>
         <?php endforeach; ?>
-        <?php if (!empty($workHistory)): ?><p class="small muted" style="margin:6px 0 0">Read from the CV by Claude. Internships and articleship are shown but not counted as work experience.</p><?php endif; ?>
+        <?php if (!empty($workHistory)): ?><p class="small muted" style="margin:6px 0 0">Read from the CV by Claude. Internships and articleship are shown but not counted as work experience. An engineer’s trainee and apprentice jobs are counted.</p><?php endif; ?>
         <?php if (!empty($education)): ?>
           <h3>Education</h3>
           <?php foreach ($education as $ed): $done = in_array(strtolower((string) $ed['status']), ['completed', 'complete', ''], true); ?>
