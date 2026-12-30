@@ -40,7 +40,7 @@ final class ShortlistController extends Controller
         if (empty($_GET['all'])) {
             $apps = array_values(array_filter($apps, fn ($a) => $a['preselect']));
         }
-        $contact = $this->db->one('SELECT name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL ORDER BY id LIMIT 1', [$role['client_id']]) ?: ['name' => '', 'email' => ''];
+        $contact = (new \Eshcol\Ats\Services\RoleContacts($this->app))->forRole((int) $role['id']) ?? ['name' => '', 'email' => '', 'cc' => ''];
         $this->view('shortlist/create', ['title' => 'Send a shortlist · ' . $role['title'], 'role' => $role, 'apps' => $apps, 'contact' => $contact, 'error' => null, 'old' => [],
             'everyone' => $everyone, 'showingAll' => !empty($_GET['all'])]);
     }

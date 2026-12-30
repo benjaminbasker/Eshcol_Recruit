@@ -306,6 +306,14 @@ $router->get('/u/{token}/keep', [\Eshcol\Ats\Controllers\CvRequestController::cl
 $router->post('/u/{token}/keep', [\Eshcol\Ats\Controllers\CvRequestController::class, 'keep'], public: true);
 $router->get('/u/{token}/remove', [\Eshcol\Ats\Controllers\CvRequestController::class, 'removePage'], public: true);
 $router->post('/u/{token}/remove', [\Eshcol\Ats\Controllers\CvRequestController::class, 'remove'], public: true);
+// Old CVs asked first, for one position (30 Dec 2026).
+$router->get('/interest/{id}', [\Eshcol\Ats\Controllers\InterestController::class, 'show']);
+$router->get('/interest/{id}/preview', [\Eshcol\Ats\Controllers\InterestController::class, 'preview']);
+$router->post('/interest/{id}/move', [\Eshcol\Ats\Controllers\InterestController::class, 'move']);
+$router->post('/interest/{id}/email', [\Eshcol\Ats\Controllers\InterestController::class, 'email']);
+$router->post('/interest/{id}/approve', [\Eshcol\Ats\Controllers\InterestController::class, 'approve']);
+$router->post('/interest/{id}/pause', [\Eshcol\Ats\Controllers\InterestController::class, 'pause']);
+$router->post('/candidates/{id}/end-hold', [\Eshcol\Ats\Controllers\InterestController::class, 'release']);
 $router->get('/cv-requests', [\Eshcol\Ats\Controllers\CvRequestController::class, 'index']);
 $router->post('/cv-requests/start', [\Eshcol\Ats\Controllers\CvRequestController::class, 'start']);
 $router->post('/cv-requests/settings', [\Eshcol\Ats\Controllers\CvRequestController::class, 'settings']);

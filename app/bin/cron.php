@@ -219,6 +219,23 @@ $tasks = [
     'suitability' => [fn () => \Eshcol\Ats\Services\SuitabilityCheck::mode($app) !== 'off' && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\SuitabilityCheck($app))->runBatch(40, 60);
     }],
+    // Old CVs uploaded with "Ask them first": sorted by the kind of hiring they have done (Claude Haiku; 30 Dec 2026).
+    'ask_first' => [fn () => !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\Interest($app))->sortBatch(60, 60);
+    }],
+    // Once: scores on positions that ask for "any graduate" worked out again (30 Dec 2026). Free.
+    'graduate_rescore' => [fn () => $app->setting('graduate_rescored') === null && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        $app->db->run("INSERT INTO settings (k, v) VALUES ('graduate_rescored', NOW()) ON DUPLICATE KEY UPDATE v = NOW()");
+        $imp = new \Eshcol\Ats\Services\CandidateImporter($app);
+        $n = 0;
+        foreach ($app->db->all("SELECT DISTINCT c.role_id FROM role_criteria c JOIN roles r ON r.id = c.role_id WHERE c.kind = 'qualification' AND r.is_pool = 0 AND r.status IN ('open','on_hold','draft') AND c.value REGEXP 'graduat|degree|bachelor'") as $r) {
+            foreach ($app->db->all('SELECT id FROM applications WHERE role_id = ?', [$r['role_id']]) as $a) {
+                $imp->scoreApplication((int) $a['id']);
+                $n++;
+            }
+        }
+        return "$n score(s) worked out again (any graduate)";
+    }],
     // Then Claude assesses the candidates the free check found relevant to their roles:
     // in half-price batches (results within the hour, usually), or one by one when batches are off.
     'fit' => [fn () => \Eshcol\Ats\Services\FitAssessor::enabled($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

@@ -214,6 +214,7 @@ final class CandidateMessages
             $subject = $orig && ($orig['source'] ?? '') === 'form' && !$orig['subject'] ? 'Your question to Eshcol Global' : ($orig && $orig['subject'] ? (preg_match('/^\s*re\s*:/i', $orig['subject']) ? $orig['subject'] : 'Re: ' . $orig['subject']) : 'A message from Eshcol Global');
         }
         $u = $db->one('SELECT name, title, mobile, email, role FROM users WHERE id = ?', [$userId]) ?: ['name' => 'Eshcol Global'];
+        $u = candidate_sender($u);
         $first = Questionnaires::firstName($c);
         $quote = $orig && ($orig['source'] ?? '') === 'form' ? ['On your application form you asked:', (string) $orig['body']] : null;
         $quote ??= $orig ? ['On ' . date('j M Y, g:i a', strtotime((string) $orig['received_at'])) . ', ' . ($c['full_name'] ?: $to) . ' wrote:', (string) $orig['body']] : null;

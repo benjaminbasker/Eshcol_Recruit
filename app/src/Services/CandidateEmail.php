@@ -212,7 +212,7 @@ final class CandidateEmail
         $sigName = (string) ($p['signature']['name'] ?? (trim((string) ($sigUser['name'] ?? '')) ?: 'Benjamin Basker'));
         $sigLines = (array) ($p['signature']['lines'] ?? [trim((string) ($sigUser['title'] ?? '')) ?: 'Director', 'Eshcol Global Services (P) Ltd']);
         // Benjamin's formatted signature (17 Nov 2026): logo, name, title, company, mobile, website, social icons.
-        $html[] = '<tr><td class="px" style="padding:18px 40px 0 40px;">' . signature_html($p['signature']['user'] ?? null) . '</td></tr>';
+        $html[] = '<tr><td class="px" style="padding:18px 40px 0 40px;">' . signature_html(candidate_sender($sigUser)) . '</td></tr>';
         $text[] = '';
         $text[] = 'Regards,';
         $text[] = '';

@@ -20,7 +20,7 @@
 <form method="post" action="/account/profile" class="card" style="max-width:520px">
   <?= csrf() ?>
   <h2>Your signature</h2>
-  <p class="small">Used at the end of emails to clients and candidates, on the cover page of every CV you send, and in call letters.</p>
+  <p class="small">Used at the end of emails to clients and candidates, on the cover page of every CV you send, and in call letters. Candidates see the company number, <?= e(COMPANY_MOBILE) ?>, in place of your mobile.</p>
   <div class="field"><label for="p_name">Name</label><input type="text" id="p_name" name="name" value="<?= e($me['name']) ?>" required></div>
   <div class="field"><label for="p_title">Title</label><input type="text" id="p_title" name="title" value="<?= e((string) $me['title']) ?>" placeholder="e.g. Managing Director"></div>
   <div class="field"><label for="p_mobile">Mobile</label><input type="text" id="p_mobile" name="mobile" value="<?= e((string) $me['mobile']) ?>" placeholder="+91 98765 43210"></div>

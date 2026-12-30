@@ -14,7 +14,7 @@ final class JobsHealth
 {
     public const NAMES = [
         'mail' => 'Sending emails', 'mail_intake' => 'Reading the resume@ inbox', 'ai_read' => 'Claude reading CVs', 'categorise' => 'Categorising CVs',
-        'fit' => "Claude's assessments (batches)", 'questionnaires' => 'Details-request reminders', 'cv_requests' => '"Share your updated CV" emails', 'interviews' => 'Interview reminders', 'backup' => 'Nightly backup',
+        'fit' => "Claude's assessments (batches)", 'questionnaires' => 'Details-request reminders', 'cv_requests' => '"Share your updated CV" emails', 'ask_first' => 'Sorting old CVs', 'interviews' => 'Interview reminders', 'backup' => 'Nightly backup',
         'cv_sync' => 'Off-site copy of CVs', 'retention' => 'Keeping-period check', 'digest' => 'Monday summary', 'cleanup' => 'Clean-up', 'audit_trim' => 'Activity log trim',
     ];
 

@@ -145,7 +145,7 @@ final class CvRequests
     }
 
     /** Why someone is left out of the campaign, or null. */
-    private function leaveOut(array $c, EmailHealth $health, bool $asked, bool $recent): ?string
+    public function leaveOut(array $c, EmailHealth $health, bool $asked, bool $recent): ?string
     {
         return match (true) {
             Contact::silenced($c) => 'Do not contact, or asked to be removed',
@@ -217,6 +217,42 @@ final class CvRequests
         return max(0, (int) $this->app->setting('cvreq_reserve', '25'));
     }
 
+    /** One reminder for a list that was asked first (Interest); the group's own days otherwise. */
+    private function daysFor(array $r): array
+    {
+        return empty($r['campaign_id']) ? $this->reminderDays((int) $r['grp']) : Interest::REMINDER_DAYS;
+    }
+
+    /**
+     * The lists asked first (30 Dec 2026): reminders, then new emails, each list within its own day's number and all
+     * within the overall one. @return array{0:int,1:int,2:int,3:string} sent, reminded, left out, a note
+     */
+    private function tickLists(int $room): array
+    {
+        $db = $this->app->db;
+        $I = new Interest($this->app);
+        $sent = $reminded = $skipped = 0;
+        $note = '';
+        foreach ($db->all("SELECT c.*, r.status AS role_status, r.title FROM interest_campaigns c JOIN roles r ON r.id = c.role_id WHERE c.status = 'sending' ORDER BY c.id") as $camp) {
+            if ($camp['role_status'] !== 'open') {
+                continue; // filled or on hold: nobody else is asked
+            }
+            if ($I->checkBounces($camp)) {
+                $note = $camp['title'] . ' list paused: too many addresses failed';
+                continue;
+            }
+            foreach ($db->all("SELECT * FROM cv_requests WHERE status = 'sent' AND campaign_id = ? AND next_at <= ? AND reminders < ? ORDER BY grp, rank_key LIMIT " . $room,
+                [$camp['id'], date('Y-m-d H:i:s', $this->now()), count(Interest::REMINDER_DAYS)]) as $r) {
+                $this->send($r, 'reminder') ? $reminded++ + $room-- : $skipped++;
+            }
+            $n = min($room, $I->room($camp, $this->now()));
+            foreach ($n > 0 ? $db->all("SELECT * FROM cv_requests WHERE status = 'queued' AND campaign_id = ? ORDER BY grp, rank_key LIMIT " . $n, [$camp['id']]) : [] as $r) {
+                $this->send($r, 'first') ? $sent++ + $room-- : $skipped++;
+            }
+        }
+        return [$sent, $reminded, $skipped, $note];
+    }
+
     public function tick(): string
     {
         $db = $this->app->db;
@@ -224,7 +260,11 @@ final class CvRequests
         // Unanswered after the last reminder: no answer (costs no email).
         $closed = 0;
         foreach ($db->all("SELECT * FROM cv_requests WHERE status = 'sent' AND next_at IS NOT NULL AND next_at <= ? AND reminders >= 0", [date('Y-m-d H:i:s', $now)]) as $r) {
-            if ((int) $r['reminders'] >= count($this->reminderDays((int) $r['grp']))) {
+            if (!empty($r['campaign_id']) && (new Interest($this->app))->wroteBack($r)) {
+                $db->run("UPDATE cv_requests SET status = 'answered', answered_at = NOW(), next_at = NULL, skip_reason = 'Wrote back' WHERE id = ?", [$r['id']]);
+                continue; // he answers them; never "no answer"
+            }
+            if ((int) $r['reminders'] >= count($this->daysFor($r))) {
                 $this->noAnswer($r);
                 $closed++;
             }
@@ -240,18 +280,23 @@ final class CvRequests
         $sent = $reminded = $skipped = 0;
         if ($room > 0) {
             // Reminders first, then new emails; each in group order, best first.
-            $due = $db->all("SELECT * FROM cv_requests WHERE status = 'sent' AND next_at <= ? ORDER BY grp, rank_key LIMIT " . (int) $room, [date('Y-m-d H:i:s', $now)]);
+            $due = $db->all("SELECT * FROM cv_requests WHERE status = 'sent' AND campaign_id IS NULL AND next_at <= ? ORDER BY grp, rank_key LIMIT " . (int) $room, [date('Y-m-d H:i:s', $now)]);
             foreach ($due as $r) {
                 $this->send($r, 'reminder') ? $reminded++ : $skipped++;
             }
             $room -= $reminded;
             if ($room > 0) {
-                foreach ($db->all("SELECT * FROM cv_requests WHERE status = 'queued' ORDER BY grp, rank_key LIMIT " . (int) $room) as $r) {
+                foreach ($db->all("SELECT * FROM cv_requests WHERE status = 'queued' AND campaign_id IS NULL ORDER BY grp, rank_key LIMIT " . (int) $room) as $r) {
                     $this->send($r, 'first') ? $sent++ : $skipped++;
                 }
             }
         }
-        $bits = array_filter([$sent ? "$sent sent" : '', $reminded ? "$reminded reminders" : '', $skipped ? "$skipped left out" : '', $closed ? "$closed no answer" : '']);
+        $note = '';
+        if (($left = $room - $sent) > 0) {
+            [$s, $m, $k, $note] = $this->tickLists($left);
+            [$sent, $reminded, $skipped] = [$sent + $s, $reminded + $m, $skipped + $k];
+        }
+        $bits = array_filter([$note, $sent ? "$sent sent" : '', $reminded ? "$reminded reminders" : '', $skipped ? "$skipped left out" : '', $closed ? "$closed no answer" : '']);
         return implode(', ', $bits);
     }
 
@@ -271,7 +316,7 @@ final class CvRequests
         $sentAt = $step === 'first' ? $this->now() : strtotime((string) $r['sent_at']);
         $reminders = $step === 'first' ? 0 : (int) $r['reminders'] + 1;
         $db->run('UPDATE cv_requests SET status = ?, email_id = ?, sent_at = ?, reminders = ?, next_at = ? WHERE id = ?',
-            ['sent', $emailId, date('Y-m-d H:i:s', $sentAt), $reminders, $this->nextAt((int) $r['grp'], $sentAt, $reminders), $r['id']]);
+            ['sent', $emailId, date('Y-m-d H:i:s', $sentAt), $reminders, $this->nextAt((int) $r['grp'], $sentAt, $reminders, $this->daysFor($r)), $r['id']]);
         if ($step === 'first') {
             (new Consents($this->app))->record((int) $c['id'], 'notice_sent', 'cv_request', $emailId);
         }
@@ -279,9 +324,9 @@ final class CvRequests
     }
 
     /** When the next step is due: the next reminder, or (after the last one) the no-answer mark a week later. */
-    public function nextAt(int $grp, int $sentAt, int $remindersSent): string
+    public function nextAt(int $grp, int $sentAt, int $remindersSent, ?array $days = null): string
     {
-        $days = $this->reminderDays($grp);
+        $days ??= $this->reminderDays($grp);
         $d = $days[$remindersSent] ?? ((end($days) ?: 0) + self::NO_ANSWER_AFTER_DAYS);
         return date('Y-m-d H:i:s', $sentAt + $d * 86400);
     }
@@ -327,6 +372,10 @@ final class CvRequests
         $site = isset(CHANNELS[$c['channel'] ?? '']) && !in_array($c['channel'], ['email', 'database', 'other', 'referral', 'walk_in'], true) ? CHANNELS[$c['channel']] : null;
         $where = $site ? "on $site" : '';
         $link = $this->link($r);
+        if (!empty($r['campaign_id']) && ($camp = (new Interest($this->app))->campaign((int) $r['campaign_id']))) {
+            $p = (new Interest($this->app))->email($camp, $first, $link, $step, $site);
+            return [$p['title'], ...CandidateEmail::render($p)];
+        }
         $why = (int) $r['grp'] === 1 ? 'it matches a current requirement of one of our clients' : 'we would like to consider you for current and upcoming requirements of our clients';
         $b = fn (string $s) => '<strong style="color:#320A67;">' . $s . '</strong>';
         $subject = $step === 'first' ? 'Thank you for your application' . ($site ? " on $site" : '') : 'Reminder: please share your updated CV';
@@ -395,6 +444,10 @@ final class CvRequests
             $consents->record($cid, 'withdrawn', 'cv_request');
         } else {
             $consents->record($cid, 'given', 'cv_request', null, $answer === 'keep' ? 'Keep me for the future' : 'Shared an updated CV');
+            if (!empty($r['campaign_id'])) {
+                // A yes puts them on the position; "not now" ends the hold, but that position never takes them by itself.
+                $answer === 'share' ? (new Interest($this->app))->accept($r) : Interest::release($this->app, $cid);
+            }
         }
         Audit::log('cv_request_' . $answer, 'candidate', $cid, ['request' => (int) $r['id']]);
     }
@@ -408,6 +461,7 @@ final class CvRequests
     /** A details link for them: on their position for group 1, otherwise a general one. Returns the link. */
     public function detailsLink(array $r): string
     {
+        $r = $this->app->db->one('SELECT * FROM cv_requests WHERE id = ?', [$r['id']]) ?: $r; // the application a yes has just made
         $q = new Questionnaires($this->app);
         $open = $q->openLead((int) $r['candidate_id']);
         $appOk = $r['application_id'] && $this->app->db->col("SELECT 1 FROM applications a JOIN roles r ON r.id = a.role_id WHERE a.id = ? AND r.status = 'open'", [$r['application_id']]);
@@ -422,7 +476,7 @@ final class CvRequests
     {
         $rows = $this->app->db->all("SELECT grp, COUNT(*) AS total, SUM(status = 'queued') AS queued, SUM(sent_at IS NOT NULL) AS sent, SUM(opened_at IS NOT NULL) AS opened,
             SUM(cv_at IS NOT NULL) AS cvs, SUM(answer = 'share') AS share, SUM(answer = 'keep') AS keep_, SUM(answer = 'remove') AS remove_,
-            SUM(status = 'no_answer') AS no_answer, SUM(status = 'skipped') AS skipped, SUM(reminders) AS reminders FROM cv_requests GROUP BY grp ORDER BY grp");
+            SUM(status = 'no_answer') AS no_answer, SUM(status = 'skipped') AS skipped, SUM(reminders) AS reminders FROM cv_requests WHERE campaign_id IS NULL GROUP BY grp ORDER BY grp");
         $out = [];
         foreach ($rows as $r) {
             $out[(int) $r['grp']] = array_map('intval', $r);

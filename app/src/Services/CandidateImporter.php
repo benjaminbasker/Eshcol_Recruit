@@ -26,6 +26,10 @@ final class CandidateImporter
      * stays their latest unless both are dated and this one is newer; this one only fills details we're missing.
      */
     public bool $older = false;
+    /** "Ask them first" (30 Dec 2026): the list these CVs join; everyone on it is held (see Interest). */
+    public ?int $askList = null;
+    /** Added to a position by a person, or by their own yes: a hold does not stop it. */
+    public bool $byHand = false;
 
     /** An updated CV sent by a known candidate through their personal page ("share your updated CV"). */
     public function importFor(int $candidateId, string $tmpPath, string $originalName, int $userId): array
@@ -76,7 +80,10 @@ final class CandidateImporter
     {
         $this->channel = isset(CHANNELS[$channel ?? '']) ? $channel : self::channelFromFilename($originalName);
         $r = $this->importOnly($tmpPath, $originalName, $roleId, $userId, $source);
-        if ($r['candidate_id'] && !$this->forCandidate && in_array($r['outcome'], ['updated', 'duplicate_file'], true)) {
+        if ($r['candidate_id'] && $this->askList) {
+            (new Interest($this->app))->add($this->askList, (int) $r['candidate_id']); // held before anything can sort them in
+        } elseif ($r['candidate_id'] && !$this->forCandidate && in_array($r['outcome'], ['updated', 'duplicate_file'], true)) {
+            (new Interest($this->app))->applied((int) $r['candidate_id'], $userId); // no longer held; a list that asked them has its yes
             CvRequests::reapplied($this->app, (int) $r['candidate_id']); // applied again: "no answer" no longer holds
         }
         if ($r['candidate_id'] && $this->channel) {
@@ -271,6 +278,12 @@ final class CandidateImporter
     {
         $db = $this->app->db;
         if ($db->col('SELECT id FROM applications WHERE candidate_id = ? AND role_id = ?', [$candidateId, $roleId])) {
+            return false;
+        }
+        // Held until they are asked, or they said "not now" to this position: nothing automatic adds them (30 Dec 2026).
+        if ($this->byHand) {
+            Interest::release($this->app, $candidateId);
+        } elseif (in_array($source, ['database', 'routed'], true) && Interest::blocked($this->app, $candidateId, $roleId)) {
             return false;
         }
         $first = (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1");

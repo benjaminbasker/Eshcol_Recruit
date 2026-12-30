@@ -551,6 +551,11 @@ final class RoleController extends Controller
         if (!(new \Eshcol\Ats\Services\Migrator($this->app))->pending()) {
             $data['interview_rounds'] = ($v = $this->num('interview_rounds')) !== null ? max(1, min(9, (int) $v)) : null;
             $data['decision_maker'] = $this->str('decision_maker', 160);
+            // Who at the client gets this position's emails (30 Dec 2026); only when the form showed the choice.
+            if (isset($_POST['has_contacts'])) {
+                [$data['client_contact_id'], $data['client_cc_ids']] = (new \Eshcol\Ats\Services\RoleContacts($this->app))
+                    ->clean((int) $data['client_id'], (int) ($_POST['client_contact_id'] ?? 0), (array) ($_POST['client_cc'] ?? []));
+            }
         }
         // Who the position is for (15 Nov 2026): client recruitment, staffing or our own team (update 048).
         if (!$isPool && !(new \Eshcol\Ats\Services\Migrator($this->app))->pending()) {

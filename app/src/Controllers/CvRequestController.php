@@ -25,7 +25,7 @@ final class CvRequestController extends Controller
     {
         $r = $this->usable((string) $token);
         $this->svc()->opened($r);
-        $this->public('cvrequest/share', ['token' => (string) $token, 'first' => $this->first($r), 'error' => null]);
+        $this->public('cvrequest/share', ['token' => (string) $token, 'first' => $this->first($r), 'error' => null, 'ask' => $this->asked($r)]);
     }
 
     /** The upload on the main page: their updated CV, then on to the details form. */
@@ -35,9 +35,13 @@ final class CvRequestController extends Controller
         $r = $this->usable($token);
         $error = $this->takeCv($r);
         if ($error !== null) {
-            $this->public('cvrequest/share', ['token' => $token, 'first' => $this->first($r), 'error' => $error]);
+            $this->public('cvrequest/share', ['token' => $token, 'first' => $this->first($r), 'error' => $error, 'ask' => $this->asked($r)]);
         }
         $svc = $this->svc();
+        if ($this->asked($r) && ($for = trim(mb_substr((string) ($_POST['hired_for'] ?? ''), 0, 500))) !== '') {
+            $this->db->run('UPDATE cv_requests SET hired_for = ? WHERE id = ?', [$for, $r['id']]);
+            $this->db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $r['candidate_id'], 'user_id' => null, 'body' => 'Has hired for (told us in the form): ' . $for]);
+        }
         $svc->answer($r, 'share');
         Http::redirect((string) parse_url($svc->detailsLink($r), PHP_URL_PATH)); // same site, whatever address they came in on
     }
@@ -139,6 +143,13 @@ final class CvRequestController extends Controller
         return $r;
     }
 
+    /** The position we asked about, for a list that was asked first: ['title', 'place', 'hiring'] or null. */
+    private function asked(array $r): ?array
+    {
+        $c = !empty($r['campaign_id']) ? (new \Eshcol\Ats\Services\Interest($this->app))->campaign((int) $r['campaign_id']) : null;
+        return $c && $c['role_status'] === 'open' ? ['title' => (string) $c['title'], 'place' => (string) $c['place'], 'hiring' => \Eshcol\Ats\Services\Interest::hiring((string) $c['title'])] : null;
+    }
+
     private function first(array $r): string
     {
         return Questionnaires::firstName($this->db->one('SELECT first_name, full_name FROM candidates WHERE id = ?', [$r['candidate_id']]));
@@ -162,7 +173,7 @@ final class CvRequestController extends Controller
     {
         $svc = $this->svc();
         $chosen = array_values(array_filter(array_map('intval', (array) ($_GET['batch'] ?? []))));
-        $this->view('cvrequest/index', ['title' => 'Share your updated CV', 'svc' => $svc, 'summary' => $svc->summary(), 'batches' => $svc->batches(),
+        $this->view('cvrequest/index', ['lists' => (new \Eshcol\Ats\Services\Interest($this->app))->all(), 'title' => 'Share your updated CV', 'svc' => $svc, 'summary' => $svc->summary(), 'batches' => $svc->batches(),
             'chosen' => $chosen, 'plan' => $chosen ? $svc->plan($chosen) : null, 'usedToday' => $svc->usedToday(),
             'owner' => (Auth::user()['role'] ?? '') === 'owner']);
     }

@@ -741,7 +741,9 @@ final class CandidateController extends Controller
             Http::flash('error', 'Choose an open role.');
             Http::redirect("/candidates/$id");
         }
-        $added = (new CandidateImporter($this->app))->attach($id, $roleId, (int) Auth::user()['id'], 'database');
+        $imp = new CandidateImporter($this->app);
+        $imp->byHand = true;
+        $added = $imp->attach($id, $roleId, (int) Auth::user()['id'], 'database');
         Audit::log('added_from_database', 'role', $roleId, ['candidate' => $id]);
         $reason = $added ? $this->db->col("SELECT stage_reason FROM applications WHERE candidate_id = ? AND role_id = ?", [$id, $roleId]) : null;
         $title = (string) $this->db->col('SELECT title FROM roles WHERE id = ?', [$roleId]);

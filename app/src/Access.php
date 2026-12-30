@@ -20,6 +20,8 @@ final class Access
      * with hidden positions; tests/access-routes-test.php fails if a route is added without an entry.
      */
     public const KINDS = [
+        'InterestController::show' => 'none', 'InterestController::preview' => 'none', 'InterestController::move' => 'none', 'InterestController::email' => 'none',
+        'InterestController::approve' => 'none', 'InterestController::pause' => 'none', 'InterestController::release' => 'candidate', // owner only (30 Dec 2026)
         'ClientController::show' => 'none', 'ClientController::edit' => 'none', 'ClientController::logo' => 'none', 'ClientController::update' => 'none',
         'ClientController::addContact' => 'none', 'ClientController::portalAccess' => 'none',
         'SkillsInventoryController::nqrFile' => 'none', 'OutreachController::show' => 'none',

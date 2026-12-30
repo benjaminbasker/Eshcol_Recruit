@@ -629,7 +629,7 @@ final class Interviews
         $db->run('UPDATE interviews SET letter_email_id = ? WHERE id = ?', [$emailId, $id]);
         $this->whatsApp($id, $a, false, $oldTs);
         $told = '';
-        $contact = $db->one('SELECT name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL ORDER BY id LIMIT 1', [$a['client_id']]);
+        $contact = (new RoleContacts($this->app))->forRole((int) $a['role_id']);
         if ($contact) {
             $cfirst = greeting_name(null, (string) $contact['name']);
             $where = $kind === 'virtual' ? "Online: {$iv['meeting_link']}" : ($kind === 'in_person' ? 'In person at: ' . one_line($iv['address']) : 'By phone');
@@ -637,7 +637,7 @@ final class Interviews
             $body = ($cfirst !== '' ? "$cfirst," : 'Hello,') . "\n\nPlease note that the round $round interview with {$a['full_name']} (" . ref_candidate($a['candidate_id']) . ") for the {$a['title']} position has been rescheduled$fix:\n\n"
                 . "Was: $oldWhen\nNow: " . $this->when($iv) . "\n$where\n\nThe updated calendar invite is attached and replaces the earlier one.";
             $this->queue('client_interview', ['email' => $contact['email'], 'full_name' => $contact['name'], 'candidate_id' => null], "Interview rescheduled: {$a['full_name']}, {$a['title']}, " . date('j M, g:i A', $ts),
-                $body, $u, ['interview' => $id, 'rescheduled' => true], [['ics' => $this->ics($iv, $a, true), 'name' => 'Interview.ics']], 12, $userId);
+                $body, $u, ['cc' => $contact['cc'] ?? ''] + ['interview' => $id, 'rescheduled' => true], [['ics' => $this->ics($iv, $a, true), 'name' => 'Interview.ics']], 12, $userId);
             $told = ' and ' . $contact['name'] . ' at the client';
         }
         $db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $a['candidate_id'], 'user_id' => $userId ?: null,
@@ -692,7 +692,7 @@ final class Interviews
         $this->whatsApp($id, $a);
         // Tell the client: straight away when the interview is today, or tomorrow and it's already past 6 pm (the 6 pm
         // email has gone); otherwise in one email at 6 pm with everything booked that day (Benjamin, 17 Nov 2026).
-        $contact = $db->one('SELECT name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL ORDER BY id LIMIT 1', [$a['client_id']]);
+        $contact = (new RoleContacts($this->app))->forRole((int) $a['role_id']);
         if ($contact && !self::clientNow((string) $iv['starts_at'], date('Y-m-d H:i:s'), $this->digestOn())) {
             $contact = null; // waits for the 6 pm email (clientDigest)
         } elseif ($contact) {
@@ -705,7 +705,7 @@ final class Interviews
             $cbody = ($cfirst !== '' ? "$cfirst," : 'Hello,') . "\n\nThis confirms the round {$iv['round']} interview with {$a['full_name']} (" . ref_candidate($a['candidate_id']) . ") for the {$a['title']} position:\n\n"
                 . "Date & Time: $when\n$where\n\nA calendar invite is attached. I'll be in touch for your feedback after the interview.";
             $this->queue('client_interview', ['email' => $contact['email'], 'full_name' => $contact['name'], 'candidate_id' => null], "Interview confirmed: {$a['full_name']}, {$a['title']}, " . date('j M, g:i A', strtotime($iv['starts_at'])),
-                $cbody, $u, ['interview' => $id], [['ics' => $this->ics($iv, $a, true), 'name' => 'Interview.ics']], 12, $userId);
+                $cbody, $u, ['cc' => $contact['cc'] ?? ''] + ['interview' => $id], [['ics' => $this->ics($iv, $a, true), 'name' => 'Interview.ics']], 12, $userId);
         }
         // Move the candidate to "Client interview" unless already further along.
         $sid = Stages::id($this->app, Stages::INTERVIEW);
@@ -753,15 +753,22 @@ final class Interviews
     public function clientDigest(): string
     {
         $db = $this->app->db;
-        $rows = $db->all("SELECT i.id, r.client_id FROM interviews i JOIN applications a ON a.id = i.application_id JOIN roles r ON r.id = a.role_id
+        $rows = $db->all("SELECT i.id, a.role_id FROM interviews i JOIN applications a ON a.id = i.application_id JOIN roles r ON r.id = a.role_id
             WHERE i.status = 'booked' AND i.client_notified_at IS NULL AND i.starts_at > NOW() ORDER BY r.client_id, i.starts_at");
+        // One email for each set of people told (30 Dec 2026): positions of one client can go to different people, and
+        // nobody may see a position that isn't theirs (Goodrich: the HR Head position goes only to the CEO).
         $by = [];
+        $to = [];
+        $RC = new RoleContacts($this->app);
         foreach ($rows as $r) {
-            $by[(int) $r['client_id']][] = (int) $r['id'];
+            $c = $RC->forRole((int) $r['role_id']);
+            $k = $c ? mb_strtolower($c['email'] . '|' . $c['cc']) : '';
+            $to[$k] = $c;
+            $by[$k][] = (int) $r['id'];
         }
         $sent = 0;
-        foreach ($by as $clientId => $ids) {
-            $contact = $db->one('SELECT name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL ORDER BY id LIMIT 1', [$clientId]);
+        foreach ($by as $k => $ids) {
+            $contact = $to[$k];
             if (!$contact) {
                 $db->run('UPDATE interviews SET client_notified_at = NOW() WHERE id IN (' . implode(',', $ids) . ')'); // nobody to tell
                 continue;
@@ -791,7 +798,7 @@ final class Interviews
             $body = $intro . "\n\n" . implode("\n", $lines) . "\n\n" . $outro;
             $u = $this->sender($creator ?: null);
             $this->queue('client_interview', ['email' => $contact['email'], 'full_name' => $contact['name'], 'candidate_id' => null],
-                'Interviews confirmed: ' . $count . ' arranged today (' . date('j M') . ')', $body, $u, ['interviews' => $ids, 'digest' => true], $files, 12, $creator ?: null,
+                'Interviews confirmed: ' . $count . ' arranged today (' . date('j M') . ')', $body, $u, ['cc' => $contact['cc'] ?? ''] + ['interviews' => $ids, 'digest' => true], $files, 12, $creator ?: null,
                 null, null, [$intro, self::digestTable($rowsT, $oneWhere === null), $outro]);
             $db->run('UPDATE interviews SET client_notified_at = NOW() WHERE id IN (' . implode(',', $ids) . ')');
             $sent++;
@@ -966,6 +973,7 @@ final class Interviews
     /** Queues a candidate email in the house design, signed by whoever arranged it, with the LinkedIn button and any files. */
     private function designed(string $kind, array $to, string $subject, array $p, array $u, array $meta, array $files, int $priority, ?int $userId): int
     {
+        $u = candidate_sender($u);
         $lines = array_values(array_filter([(string) ($u['title'] ?? ''), 'Eshcol Global Services (P) Ltd', !empty($u['mobile']) ? 'Mobile: ' . $u['mobile'] : '']));
         $sub = (string) $p['sub'];
         [$html, $text] = CandidateEmail::render($p + ['title' => $subject, 'sub_html' => CandidateEmail::h($sub), 'sub_text' => $sub,
@@ -1196,13 +1204,13 @@ final class Interviews
                 "Interview cancelled: {$a['title']}, " . date('j M, g:i A', strtotime((string) $iv['starts_at'])), $body, $u, ['interview' => $id, 'cancelled' => true], [], 10, $userId);
             $told[] = $a['full_name'];
         }
-        $contact = $tellClient ? $db->one('SELECT name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL ORDER BY id LIMIT 1', [$a['client_id']]) : null;
+        $contact = $tellClient ? (new RoleContacts($this->app))->forRole((int) $a['role_id']) : null;
         if ($contact) {
             $cfirst = greeting_name(null, (string) $contact['name']);
             $body = ($cfirst !== '' ? "$cfirst," : 'Hello,') . "\n\nPlease note that the round {$iv['round']} interview with {$a['full_name']} (" . ref_candidate($a['candidate_id']) . ") for the {$a['title']} position, on $whenTxt, has been cancelled"
                 . ($reason !== '' ? ": $reason." : '.') . " Please remove it from your calendar; I'll be in touch.";
             $this->queue('client_interview', ['email' => $contact['email'], 'full_name' => $contact['name'], 'candidate_id' => null],
-                "Interview cancelled: {$a['full_name']}, {$a['title']}, " . date('j M, g:i A', strtotime((string) $iv['starts_at'])), $body, $u, ['interview' => $id, 'cancelled' => true], [], 12, $userId);
+                "Interview cancelled: {$a['full_name']}, {$a['title']}, " . date('j M, g:i A', strtotime((string) $iv['starts_at'])), $body, $u, ['cc' => $contact['cc'] ?? ''] + ['interview' => $id, 'cancelled' => true], [], 12, $userId);
             $told[] = $contact['name'] . ' at the client';
         }
         $db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $a['candidate_id'], 'user_id' => $userId ?: null,
@@ -1267,6 +1275,8 @@ final class Interviews
     private function queue(string $kind, array $to, string $subject, string $body, array $u, array $meta, array $files, int $priority, ?int $userId, ?string $buttonUrl = null, ?string $buttonLabel = null, ?array $parts = null): int
     {
         $esc = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $toCandidate = !empty($to['candidate_id']) && !str_starts_with($kind, 'client'); // every candidate email carries the LinkedIn button
+        $u = $toCandidate ? candidate_sender($u) : $u;
         $sig = signature_lines($u);
         $toHtml = function (string $t) use ($esc): string {
             $l = preg_replace('#(https?://[^\s<]+)#', '<a href="$1" style="color:#5B2C93;">$1</a>', nl2br($esc($t)));
@@ -1274,7 +1284,6 @@ final class Interviews
         };
         // $parts: [text, html (a table), text] for the 6 pm email; otherwise the plain body.
         $linked = $parts ? $toHtml($parts[0]) . '</p>' . $parts[1] . '<p style="margin:0 0 16px 0;">' . $toHtml($parts[2]) : $toHtml($body);
-        $toCandidate = !empty($to['candidate_id']) && !str_starts_with($kind, 'client'); // every candidate email carries the LinkedIn button
         $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0; padding:16px; background:#FFFFFF;">'
             . '<div style="font-family:Calibri, Arial, Helvetica, sans-serif; font-size:15px; line-height:23px; color:#222222; max-width:640px;">'
             . '<p style="margin:0 0 16px 0;">' . $linked . '</p>'

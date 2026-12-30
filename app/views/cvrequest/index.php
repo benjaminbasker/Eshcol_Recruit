@@ -9,6 +9,12 @@ $db = \Eshcol\Ats\App::get()->db;
     <p class="muted">One email to people whose CV we hold from earlier applications: share your updated CV and details, keep me for the future, or remove my details. Sent in your order, at most <?= $cap ?> a day between 9 am and 7 pm, after all other email. Reminders: day <?= e(implode(' and ', $svc->reminderDays(1))) ?> for group 1, day <?= e(implode(' and ', $svc->reminderDays(2)) ?: 'none') ?> for the others.</p></div>
 </div>
 
+<?php if (!empty($lists) && $owner): ?>
+  <h2><?= icon('users') ?> Old CVs asked first about one position</h2>
+  <div class="card"><?php foreach ($lists as $l): ?><p style="margin:0 0 6px"><a href="/interest/<?= (int) $l['id'] ?>"><?= e($l['title']) ?><?= $l['label'] ? ' · ' . e($l['label']) : '' ?></a>
+    <span class="small muted"><?= (int) $l['people'] ?> people, <?= e(['draft' => 'waiting for your approval', 'sending' => 'approved ' . nice_date($l['approved_at']), 'paused' => 'paused'][$l['status']]) ?></span></p><?php endforeach; ?></div>
+<?php endif; ?>
+
 <?php if ($summary): ?>
   <h2><?= icon('mail') ?> Progress</h2>
   <p class="small muted" style="margin:-4px 0 8px">Today: <?= $usedToday ?> of <?= $cap ?> used<?= $svc->topupFrom() < 24 ? ', plus the evening top-up from 5 pm (' . $svc->reserve() . ' kept spare)' : '' ?>.<?= $svc->paused() ? ' <b class="text-bad">Sending is paused.</b>' : '' ?></p>

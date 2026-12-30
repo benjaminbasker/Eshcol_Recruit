@@ -70,6 +70,7 @@
               <?php if (!$has): ?><button class="btn ghost small" type="submit" name="action" value="invite"<?= $p['email'] ? '' : ' disabled title="Add their email address first"' ?>>Give portal access</button>
               <?php else: ?><button class="btn ghost small" type="submit" name="action" value="invite">Send the invitation again</button>
                 <button class="btn link small" type="submit" name="action" value="revoke" data-confirm-click="Take away <?= e($p['name']) ?>'s access to the client portal?">Remove access</button><?php endif; ?>
+              <?php if (!$has && (int) $p['id'] !== (int) $contacts[0]['id']): ?><button class="btn link small" type="submit" name="action" value="delete" data-confirm-click="Remove <?= e($p['name']) ?> from this client's contacts?">Remove contact</button><?php endif; ?>
               <button class="btn ghost small" type="submit" name="action" value="preview" formtarget="_blank" title="Opens the client portal in a new tab, as <?= e($p['name']) ?> sees it. Read-only: nothing you press there is saved."><?= icon('external', 'sm') ?>See what they see</button>
             </form>
           <?php endif; ?>

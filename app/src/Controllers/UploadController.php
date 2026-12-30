@@ -28,7 +28,7 @@ final class UploadController extends Controller
     {
         $me = Auth::user();
         $mine = \Eshcol\Ats\Access::restricted($me) ? 'b.user_id = ' . (int) $me['id'] . ' AND ' . \Eshcol\Ats\Access::roleFilter($me, 'b.role_id') : '1=1';
-        $batches = $this->db->all("SELECT b.id, b.created_at, b.send_ack, b.label, b.older, r.title AS role, u.name AS who, COUNT(i.id) AS files
+        $batches = $this->db->all("SELECT b.id, b.created_at, b.send_ack, b.label, b.older, b.campaign_id, r.title AS role, u.name AS who, COUNT(i.id) AS files
             FROM upload_batches b LEFT JOIN roles r ON r.id = b.role_id LEFT JOIN users u ON u.id = b.user_id
             LEFT JOIN upload_items i ON i.batch_id = b.id WHERE $mine GROUP BY b.id HAVING files > 0 ORDER BY b.id DESC LIMIT 15");
         // The first 60 files of each upload (all of them with ?all=ID): a 900-file upload made this page 476 KB (B12).
@@ -52,10 +52,23 @@ final class UploadController extends Controller
         if ($roleId && !$this->db->col('SELECT id FROM roles WHERE id = ?', [$roleId])) {
             Http::json(['ok' => false, 'message' => 'Unknown role.'], 422);
         }
-        $id = $this->db->insert('upload_batches', ['user_id' => Auth::user()['id'], 'role_id' => $roleId, 'channel' => isset(CHANNELS[$_POST['channel'] ?? '']) ? $_POST['channel'] : null, 'label' => $this->str('label', 120),
+        // "Ask them first" (30 Dec 2026): nobody goes on the position; they join the list he approves, and are held.
+        $list = null;
+        if (isset($_POST['ask_first'])) {
+            if ((Auth::user()['role'] ?? '') !== 'owner') {
+                Http::json(['ok' => false, 'message' => 'Only the owner can use "Ask them first".'], 403);
+            }
+            if (!$roleId || !$this->db->col("SELECT id FROM roles WHERE id = ? AND status = 'open'", [$roleId])) {
+                Http::json(['ok' => false, 'message' => 'Choose the open position you want to ask them about.'], 422);
+            }
+            $list = (new \Eshcol\Ats\Services\Interest($this->app))->open($roleId, $this->str('label', 120), (int) Auth::user()['id']);
+            $roleId = null;
+            $_POST['older'] = '1';
+        }
+        $id = $this->db->insert('upload_batches', ['user_id' => Auth::user()['id'], 'campaign_id' => $list, 'role_id' => $roleId, 'channel' => isset(CHANNELS[$_POST['channel'] ?? '']) ? $_POST['channel'] : null, 'label' => $this->str('label', 120),
             'send_ack' => $roleId && isset($_POST['send_ack']) && (new Acknowledger($this->app))->enabled() ? 1 : 0,
             'older' => isset($_POST['older']) ? 1 : 0]); // no position: never a thank-you (old CVs, 14 Nov 2026)
-        Http::json(['ok' => true, 'batch' => $id]);
+        Http::json(['ok' => true, 'batch' => $id, 'list' => $list]);
     }
 
     /** One file per request (a zip counts as one file and is unpacked here). */
@@ -79,6 +92,7 @@ final class UploadController extends Controller
         $name = basename(str_replace('\\', '/', (string) $f['name']));
         $importer = new CandidateImporter($this->app);
         $importer->older = !empty($batch['older']); // "These are older CVs": a newer CV already on file stays their latest
+        $importer->askList = !empty($batch['campaign_id']) ? (int) $batch['campaign_id'] : null;
         $roleId = $batch['role_id'] ? (int) $batch['role_id'] : null;
         $uid = (int) Auth::user()['id'];
 

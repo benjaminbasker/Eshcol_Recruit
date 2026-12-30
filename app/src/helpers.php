@@ -235,6 +235,15 @@ function inr(mixed $lpa): string
     return preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest) . ',' . $last;
 }
 
+/** The number candidates see: the company's, never a personal one. */
+const COMPANY_MOBILE = '+91 81228 12340';
+
+/** The sender as candidates see them (Benjamin, 30 Dec 2026): the same name and title, the company's number. */
+function candidate_sender(array $u): array
+{
+    return ['mobile' => COMPANY_MOBILE] + $u;
+}
+
 /** A person's email signature lines: name, title, company, mobile, website. */
 function signature_lines(array $u): array
 {

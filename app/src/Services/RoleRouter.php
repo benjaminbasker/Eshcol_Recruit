@@ -44,7 +44,7 @@ final class RoleRouter
     public function route(int $candidateId, ?int $appliedRoleId, int $userId): array
     {
         $db = $this->app->db;
-        if ($this->app->setting('routing_enabled', '1') !== '1') {
+        if ($this->app->setting('routing_enabled', '1') !== '1' || Interest::blocked($this->app, $candidateId)) {
             return [];
         }
         // Switched on in Settings › Categories (13 Nov 2026): by field, experience and location, once the

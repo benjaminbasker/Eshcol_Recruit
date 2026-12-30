@@ -150,6 +150,19 @@ $wLabels = ['must' => 'Must-haves', 'experience' => 'Experience', 'qualification
           <div class="field"><label for="interview_rounds">Interview rounds</label><input type="number" min="1" max="9" id="interview_rounds" name="interview_rounds" value="<?= e((string) ($r['interview_rounds'] ?? '')) ?>" placeholder="e.g. 2"></div>
           <div class="field"><label for="decision_maker">Who at the client decides</label><input type="text" maxlength="160" id="decision_maker" name="decision_maker" value="<?= e((string) ($r['decision_maker'] ?? '')) ?>" placeholder="e.g. Finance Head, Mr. Rao"></div>
         </div>
+        <?php $mails = !empty($r['id']) && !empty($r['client_id']) && array_key_exists('client_contact_id', $r + ['client_contact_id' => null])
+            ? \Eshcol\Ats\App::get()->db->all("SELECT id, name, email FROM client_contacts WHERE client_id = ? AND email IS NOT NULL AND email <> '' ORDER BY id", [(int) $r['client_id']]) : [];
+        if (count($mails) > 1): $ccIds = \Eshcol\Ats\Services\RoleContacts::ids($r['client_cc_ids'] ?? null); ?>
+          <input type="hidden" name="has_contacts" value="1">
+          <div class="field"><label for="client_contact_id">Who at the client gets this position's emails</label>
+            <select id="client_contact_id" name="client_contact_id">
+              <option value="0">The main contact: <?= e($mails[0]['name']) ?></option>
+              <?php foreach ($mails as $m): ?><option value="<?= (int) $m['id'] ?>"<?= selected((int) ($r['client_contact_id'] ?? 0), (int) $m['id']) ?>><?= e($m['name']) ?> (<?= e($m['email']) ?>)</option><?php endforeach; ?>
+            </select></div>
+          <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend style="padding:0">Copy to</legend>
+            <?php foreach ($mails as $m): ?><label style="font-weight:normal;display:block"><input type="checkbox" name="client_cc[]" value="<?= (int) $m['id'] ?>"<?= in_array((int) $m['id'], $ccIds, true) ? ' checked' : '' ?>> <?= e($m['name']) ?> <span class="muted">(<?= e($m['email']) ?>)</span></label><?php endforeach; ?>
+            <p class="hint">For shortlists and interview emails. Anyone not chosen here gets nothing about this position.</p></fieldset>
+        <?php endif; ?>
       </div>
     </div>
 

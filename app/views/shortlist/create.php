@@ -26,7 +26,7 @@
     <div class="row">
       <div class="field"><label for="to_name">Name</label><input type="text" id="to_name" name="to_name" value="<?= e($contact['name']) ?>"></div>
       <div class="field"><label for="to_email">Email</label><input type="email" id="to_email" name="to_email" value="<?= e($contact['email']) ?>" required></div>
-      <div class="field"><label for="cc">CC <span class="hint">optional, comma-separated</span></label><input type="text" id="cc" name="cc" value=""></div>
+      <div class="field"><label for="cc">CC <span class="hint">optional, comma-separated</span></label><input type="text" id="cc" name="cc" value="<?= e($contact['cc'] ?? '') ?>"></div>
     </div>
     <div class="field"><label for="note">Your message <span class="hint">leave empty for: "I am attaching [the number you tick] profiles for the <?= e($role['title']) ?> position. Kindly review the same and let me know your feedback."</span></label><textarea id="note" name="note" rows="3"></textarea></div>
     <p style="margin:0 0 6px"><b>What to send</b></p>

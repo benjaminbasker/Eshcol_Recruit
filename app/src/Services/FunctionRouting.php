@@ -714,7 +714,7 @@ final class FunctionRouting
     public function route(int $candidateId, ?int $appliedRoleId, int $userId): array
     {
         $db = $this->app->db;
-        if ($this->app->setting('routing_enabled', '1') !== '1') {
+        if ($this->app->setting('routing_enabled', '1') !== '1' || Interest::blocked($this->app, $candidateId)) {
             return [];
         }
         $cat = $this->cat->current($candidateId);
@@ -781,7 +781,9 @@ final class FunctionRouting
             [$r, $note] = [$p['role'], $p['why']];
             $yrs = $m === null ? 'experience not known' : round($m / 12, 1) . ' yrs ' . ($p['in_band'] ? "fits this position's band" : "is within this position's allowance");
             $text = 'Sorted in by field (' . Categoriser::functionName($this->app, $cat['function_code']) . "): $yrs" . ($note !== '' ? "; $note" : '');
-            $importer->attach($candidateId, (int) $r['id'], $userId, 'routed');
+            if (!$importer->attach($candidateId, (int) $r['id'], $userId, 'routed')) {
+                continue; // they said "not now" to this position
+            }
             $db->run('UPDATE applications SET fit_note = ? WHERE candidate_id = ? AND role_id = ?', [mb_substr($text, 0, 255), $candidateId, $r['id']]);
             $added[] = ['role_id' => (int) $r['id'], 'title' => $r['title']];
         }
@@ -971,7 +973,9 @@ final class FunctionRouting
               AND c.id NOT IN (SELECT candidate_id FROM applications WHERE role_id = ?)
               AND c.id NOT IN (SELECT candidate_id FROM role_suggestions WHERE role_id = ? AND status = 'dismissed')
               AND c.id NOT IN (SELECT candidate_id FROM cv_requests WHERE status = 'no_answer')
-            ORDER BY c.created_at DESC LIMIT 3000", [...$out['fields'], ...$out['fields'], $role['id'], $role['id']]);
+              AND c.hold_campaign_id IS NULL
+              AND c.id NOT IN (SELECT q.candidate_id FROM cv_requests q JOIN interest_campaigns ic ON ic.id = q.campaign_id WHERE q.answer = 'keep' AND ic.role_id = ?)
+            ORDER BY c.created_at DESC LIMIT 3000", [...$out['fields'], ...$out['fields'], $role['id'], $role['id'], $role['id']]);
         $mid = $role['exp_min'] !== null && $role['exp_max'] !== null ? ((float) $role['exp_min'] + (float) $role['exp_max']) / 2 : null;
         foreach ($rows as $r) {
             [$res, $why] = $this->decide($r, $r, $role);

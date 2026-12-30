@@ -304,6 +304,16 @@ final class Scorer
         $found = [];
         foreach (array_keys($tiers) as $tier) {
             foreach (self::ladderItems((string) ($ladder[$tier] ?? '')) as $item) {
+                if (Graduate::asks($item)) {
+                    // "Any graduate": met by any degree they hold (30 Dec 2026).
+                    $found[$tier] = $this->anyDegree($quals, $cvText) ?? $found[$tier] ?? null;
+                    if ($found[$tier] === null) {
+                        unset($found[$tier]);
+                    } elseif ($found[$tier][1]) {
+                        break;
+                    }
+                    continue;
+                }
                 if ($hit = $this->skills->locate($text, $item)) {
                     $cur = [$this->skills->canonical($item), !$this->notCompleted($text, $hit)];
                     if (!isset($found[$tier]) || $cur[1]) {
@@ -331,6 +341,21 @@ final class Scorer
             return [1.0, $found['top'][0] . ' (professional)']; // a CA without the base degree named: full, no reward
         }
         return [0.0, 'below the requirement' . (isset($found['base']) ? ' (' . $found['base'][0] . ' not completed)' : '')];
+    }
+
+    /** The degree that meets "any graduate": [name, completed?], the completed one first; null when none is shown. */
+    private function anyDegree(string $quals, string $cvText): ?array
+    {
+        $open = null;
+        foreach ([[$quals, true], [$cvText, false]] as [$text, $loose]) {
+            foreach (trim($text) === '' ? [] : Graduate::degrees($text, $loose) as $hit) {
+                if (!$this->notCompleted($text, $hit)) {
+                    return ['graduate (' . trim($hit['term']) . ')', true];
+                }
+                $open ??= ['graduate (' . trim($hit['term']) . ')', false];
+            }
+        }
+        return $open;
     }
 
     /** "CA Inter (pursuing)", "appeared for CMA Inter", "aspiring CA": the qualification is not completed. */

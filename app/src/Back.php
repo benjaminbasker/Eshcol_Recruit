@@ -30,7 +30,7 @@ final class Back
     public static bool $stay = false;
 
     /** Pages where you work through many actions in a row: an action there stays on the page (keeping its back). */
-    private const WORKING = '#^/(roles/\d+|calendar|emails$|candidates$|messages$|whatsapp$|clients/\d+/?$|settings|cv-requests|details-requests|joinings|placements|reports)#';
+    private const WORKING = '#^/(roles/\d+|calendar|emails$|candidates$|messages$|whatsapp$|clients/\d+/?$|settings|cv-requests|interest/\d+|details-requests|joinings|placements|reports)#';
 
     /** Pages a back may never point to (sign-in, the client portal, candidates' own links, downloads). */
     private const NEVER = '#^/(login|logout|setup|portal|unsubscribe|health)(/|$|\?)|^/(u|i|q|s|unsub)/#';
@@ -156,6 +156,7 @@ final class Back
             (bool) preg_match('#^/roles/(\d+)#', $p, $m) => $name('SELECT title FROM roles WHERE id = ?', (int) $m[1], 'the position'),
             (bool) preg_match('#^/candidates/(\d+)#', $p, $m) => $name('SELECT full_name FROM candidates WHERE id = ?', (int) $m[1], 'the candidate'),
             (bool) preg_match('#^/clients/(\d+)#', $p, $m) => $name('SELECT name FROM clients WHERE id = ?', (int) $m[1], 'the client'),
+            (bool) preg_match('#^/interest/\d+#', $p) => 'the old CVs list',
             (bool) preg_match('#^/shortlists/\d+#', $p) => 'the shortlist',
             (bool) preg_match('#^/emails/\d+#', $p) => 'the email',
             default => [

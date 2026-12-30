@@ -28,6 +28,10 @@
       <div class="field"><label style="font-weight:normal"><input type="checkbox" id="older"> <b>These are older CVs</b></label>
         <p class="hint">For CVs from months or years ago. If the person is already on file, the CV we have stays their latest (unless this one is clearly dated later), and the old one only fills in details we're missing. Duplicates are never added twice either way.</p></div>
       <?php endif; ?>
+      <?php if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner'): ?>
+      <div class="field"><label style="font-weight:normal"><input type="checkbox" id="ask_first"> <b>Ask them first if they are interested</b></label>
+        <p class="hint">For old CVs and one open position: choose the position above. Nobody is added to it or contacted. Claude sorts them, you check the list and the email, and only those who say yes join the position.</p></div>
+      <?php endif; ?>
       <?php if ($ackOn): ?>
       <div class="field"><label style="font-weight:normal"><input type="checkbox" id="send_ack" checked> <b>Send each applicant a thank-you email</b></label>
         <p class="hint">Once per role, about 10 minutes after upload, with the role's screening questions if that is switched on in Settings. Uploads with no role never send one. Untick for old CVs added to a role, where a thank-you weeks later would look odd. Doubtful addresses wait <?= \Eshcol\Ats\Access::restricted(\Eshcol\Ats\Auth::user()) ? 'for the Eshcol team to check' : 'for you under <a href="/emails">Emails</a>' ?>.</p></div>
@@ -56,7 +60,7 @@
       <?php foreach ($history as $i => $b): ?>
         <details class="card" id="batch-<?= (int) $b['id'] ?>" style="padding:12px 16px"<?= $i === 0 || (int) ($_GET['all'] ?? 0) === (int) $b['id'] ? ' open' : '' ?>>
           <summary style="cursor:pointer"><b><?= e(nice_date($b['created_at'], true)) ?></b><?= !empty($b['label']) ? ' <b>· ' . e($b['label']) . '</b>' : '' ?>
-            <span class="small muted"><?= !empty($b['older']) ? '· older CVs ' : '' ?>· <?= (int) $b['files'] ?> file<?= (int) $b['files'] === 1 ? '' : 's' ?><?= $b['role'] ? ' · ' . e($b['role']) : ' · no role' ?><?= $b['who'] ? ' · ' . e($b['who']) : '' ?></span>
+            <span class="small muted"><?= !empty($b['older']) ? '· older CVs ' : '' ?><?= !empty($b['campaign_id']) ? '· <a href="/interest/' . (int) $b['campaign_id'] . '">asked first</a> ' : '' ?>· <?= (int) $b['files'] ?> file<?= (int) $b['files'] === 1 ? '' : 's' ?><?= $b['role'] ? ' · ' . e($b['role']) : ' · no role' ?><?= $b['who'] ? ' · ' . e($b['who']) : '' ?></span>
             <span class="small" style="display:block;margin-top:4px">
               <?php foreach ($label as $k => [$text, $tone]): if (!empty($b['counts'][$k])): ?><span class="chip <?= $tone ?>"><?= (int) $b['counts'][$k] ?> <?= e(mb_strtolower($text)) ?></span> <?php endif; endforeach; ?>
             </span>

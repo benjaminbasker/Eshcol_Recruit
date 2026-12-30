@@ -123,6 +123,23 @@ final class ClientController extends Controller
             setcookie(Http::cookieName($this->app, 'eshcol_cp_'), $session, ['expires' => time() + \Eshcol\Ats\Services\ClientPortal::PREVIEW_HOURS * 3600, 'path' => '/', 'secure' => !$this->app->isLocal(), 'httponly' => true, 'samesite' => 'Lax']);
             Http::redirect('/portal');
         }
+        // A contact added by mistake (30 Dec 2026): never the main contact, one with portal access, or one a position emails.
+        if (($_POST['action'] ?? '') === 'delete') {
+            $main = (int) $this->db->col('SELECT id FROM client_contacts WHERE client_id = ? ORDER BY id LIMIT 1', [$id]);
+            $used = (new \Eshcol\Ats\Services\RoleContacts($this->app))->usedBy($cid, $id);
+            $why = match (true) {
+                $cid === $main => 'is the main contact. Edit the client to change them',
+                !empty($c['portal_access']) => 'has access to the client portal. Remove the access first',
+                $used !== [] => 'gets the emails for ' . implode(', ', $used) . '. Change that on the position first',
+                default => null,
+            };
+            if ($why === null) {
+                $this->db->run('DELETE FROM client_contacts WHERE id = ?', [$cid]);
+                Audit::log('client_contact_removed', 'client', $id, ['contact' => $cid]);
+            }
+            Http::flash($why ? 'error' : 'ok', $c['name'] . ($why ? " $why." : ' is removed from the contacts.'));
+            Http::redirect("/clients/$id#portal");
+        }
         if (($_POST['action'] ?? '') === 'revoke') {
             $portal->revoke($cid);
             Http::flash('ok', $c['name'] . ' no longer has access to the client portal. Any sign-in of theirs has ended.');
