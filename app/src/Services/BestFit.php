@@ -20,7 +20,7 @@ use Eshcol\Ats\Audit;
  */
 final class BestFit
 {
-    /** Stages up to this sort are early enough for a rule to move someone (Waiting for their details, Under review). */
+    /** Stages up to this sort are early enough for a rule to move someone (Waiting for their details, Under review). Recommended by Recruit counts too. */
     public const EARLY_MAX_SORT = 20;
     /** Closed with one of these at a client: that client is closed to them, its backups are not brought forward. */
     public const CLOSES_CLIENT = [Stages::CLIENT_REJECTED, Stages::NOT_SUITABLE, Stages::WITHDREW, Stages::NO_RESPONSE, Stages::REJECTED];
@@ -115,11 +115,17 @@ final class BestFit
         return $msgs;
     }
 
+    /** Early enough for a rule to move them: not yet waiting on their reply, shortlisted or later. Pure. */
+    private static function early(array $row): bool
+    {
+        return (int) $row['stage_sort'] <= self::EARLY_MAX_SORT || ($row['stage_code'] ?? null) === Stages::RECOMMENDED;
+    }
+
     private function settleClient(array $cand, int $clientId, array $list, int $backup, int $userId): array
     {
         $isBackup = fn ($r) => (int) $r['stage_id'] === $backup;
-        $early = array_values(array_filter($list, fn ($r) => $r['stage_kind'] === 'active' && (int) $r['stage_sort'] <= self::EARLY_MAX_SORT));
-        $advanced = array_values(array_filter($list, fn ($r) => ($r['stage_kind'] === 'active' && (int) $r['stage_sort'] > self::EARLY_MAX_SORT) || $r['stage_kind'] === 'success'));
+        $early = array_values(array_filter($list, fn ($r) => $r['stage_kind'] === 'active' && self::early($r)));
+        $advanced = array_values(array_filter($list, fn ($r) => ($r['stage_kind'] === 'active' && !self::early($r)) || $r['stage_kind'] === 'success'));
         $backups = array_values(array_filter($list, $isBackup));
         $msgs = [];
         if ($this->clientClosed((int) $cand['id'], $clientId)) {

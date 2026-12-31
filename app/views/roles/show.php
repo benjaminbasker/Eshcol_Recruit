@@ -34,7 +34,7 @@ $rankScore = fn (array $a): ?int => \Eshcol\Ats\Services\KeyFacts::rankScore($a,
 $shortN = $isPool ? 0 : count((new \Eshcol\Ats\Services\Shortlists(\Eshcol\Ats\App::get()))->shortlistedOn((int) $role['id']));
 $picksTab = $isPool ? 0 : count((new \Eshcol\Ats\Services\RecruitShortlist(\Eshcol\Ats\App::get()))->picks((int) $role['id']));
 $foundN = count($found['fits'] ?? []);
-$who = in_array($_GET['who'] ?? '', ['responded', 'waiting', 'short', 'found'], true) ? $_GET['who']
+$who = in_array($_GET['who'] ?? '', ['responded', 'waiting', 'rec', 'short', 'found'], true) ? $_GET['who']
     : (!$isPool && !isset($_GET['view']) && !$stageFilter && $responded ? 'responded' : '');
 if ($who) { $view = 'list'; }
 // A one-click nudge for someone who hasn't responded (18 Nov 2026): the open position, the JD and company
@@ -335,15 +335,17 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
     <a href="<?= $tabUrl('responded') ?>" class="w-resp<?= $who === 'responded' ? ' on' : '' ?><?= $responded ? '' : ' zero' ?>"<?= $who === 'responded' ? ' aria-current="page"' : '' ?>>✓ Responded, ranked <b>(<?= count($responded) ?>)</b></a>
     <a href="<?= $tabUrl('waiting') ?>" class="w-wait<?= $who === 'waiting' ? ' on' : '' ?><?= $waitingList ? '' : ' zero' ?>"<?= $who === 'waiting' ? ' aria-current="page"' : '' ?>>✉ Yet to respond, ranked <b>(<?= count($waitingList) ?>)</b></a>
     <?php if (!$isPool): ?>
-      <a href="<?= $tabUrl('short') ?>" class="w-short<?= $who === 'short' ? ' on' : '' ?><?= $shortN || $picksTab ? '' : ' zero' ?>"<?= $who === 'short' ? ' aria-current="page"' : '' ?>>✓ Shortlisted <b>(<?= $shortN ?>)</b><?= $picksTab ? ' · <b>' . $picksTab . ' picked by Recruit</b>' : '' ?></a>
+      <a href="<?= $tabUrl('rec') ?>" class="w-rec<?= $who === 'rec' ? ' on' : '' ?><?= $picksTab ? '' : ' zero' ?>"<?= $who === 'rec' ? ' aria-current="page"' : '' ?>>★ Recommended by Recruit <b>(<?= $picksTab ?>)</b></a>
+      <a href="<?= $tabUrl('short') ?>" class="w-short<?= $who === 'short' ? ' on' : '' ?><?= $shortN ? '' : ' zero' ?>"<?= $who === 'short' ? ' aria-current="page"' : '' ?>>✓ Shortlisted <b>(<?= $shortN ?>)</b></a>
       <?php if (!empty($found)): ?><a href="<?= $tabUrl('found') ?>" class="w-found<?= $who === 'found' ? ' on' : '' ?><?= $foundN ? '' : ' zero' ?>"<?= $who === 'found' ? ' aria-current="page"' : '' ?>>🔍 Found in database <b>(<?= $foundN ?>)</b></a><?php endif; ?>
     <?php endif; ?>
     <a href="/roles/<?= (int) $role['id'] ?>?view=board#tab-pipeline" class="w-all<?= !$who ? ' on' : '' ?>"<?= !$who ? ' aria-current="page"' : '' ?>>Everyone, by stage <b>(<?= $total ?>)</b></a>
   </nav>
-  <?php if ($who === 'short'): ?>
+  <?php if ($who === 'rec'): ?>
     <?php include __DIR__ . '/_recruit_picks.php'; ?>
+  <?php elseif ($who === 'short'): ?>
     <?php include __DIR__ . '/_shortlisted.php'; ?>
-    <?php if (!$shortN && empty($picksN)): ?><div class="card empty">Nobody is shortlisted yet. Move someone to Shortlisted and they appear here, ready to send to the client.</div><?php endif; ?>
+    <?php if (!$shortN): ?><div class="card empty">Nobody is shortlisted yet. Move someone to Shortlisted and they appear here, ready to send to the client.</div><?php endif; ?>
   <?php elseif ($who === 'found'): $sw = \Eshcol\Ats\Services\DatabaseSweep::last(\Eshcol\Ats\App::get(), (int) $role['id']); ?>
     <p class="small" id="sweep"><b>Added from your database by Recruit</b> every hour, 7 am to 9 pm. <?= $sw ? 'Last run ' . e(nice_date($sw['at'], true)) . ': ' . ($sw['added'] ? count($sw['added']) . ' added (' . e(implode(', ', array_slice($sw['added'], 0, 8))) . (count($sw['added']) > 8 ? '…' : '') . ')' : 'nobody new') . '.' : 'Not run yet.' ?></p>
     <?php if (!empty($found) && ($found['fits'] || $found['elsewhere'])) { include __DIR__ . '/_found.php'; } else { echo '<div class="card empty">Nobody else on file fits this position\'s field, experience and location right now.</div>'; } ?>

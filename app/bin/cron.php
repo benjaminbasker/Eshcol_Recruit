@@ -105,7 +105,9 @@ $tasks = [
         $line = (new \Eshcol\Ats\Services\AutoReview($app))->run(300);
         // C3: people ready for an interview round are invited as soon as the position has the client's times.
         $inv = (new \Eshcol\Ats\Services\AutoHousekeeping($app))->interviewInvites();
-        return implode('; ', array_filter([$line, $inv]));
+        // Recommended by Recruit (31 Dec 2026): the best people on each open position, kept up to date.
+        $rec = (new \Eshcol\Ats\Services\RecruitShortlist($app))->run();
+        return implode('; ', array_filter([$line, $rec, $inv]));
     }],
     // The routine steps Recruit does by itself (5 Dec 2026, audit B2-B10). Messages only 9 am to 7 pm.
     'auto_steps' => [fn () => $dueEvery('auto_steps', 60) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {

@@ -337,10 +337,10 @@ final class DashboardController extends Controller
                           'sub' => 'Sent to ' . $r['signatory_name'] . ' on ' . nice_date($r['sent_at']), 'url' => "/clients/{$r['client_id']}#agreement", 'cta' => 'Open'];
             }
         }
-        // Recruit's shortlist for you (audit C2, 5 Dec 2026): the best approved candidates on a position, to review.
+        // Recommended by Recruit (31 Dec 2026): the best people on a position, for you to shortlist or not.
         foreach (array_slice((new \Eshcol\Ats\Services\RecruitShortlist($this->app))->waiting($this->scope), 0, 5) as $r) {
-            $out[] = ['icon' => 'send', 'tone' => '', 'title' => "Recruit's shortlist for {$r['title']}: {$r['count']} to review",
-                      'sub' => $r['client'] . ' · the best approved candidates; you decide who is shortlisted', 'url' => "/roles/{$r['id']}?who=short#recruit-picks", 'cta' => 'Review'];
+            $out[] = ['icon' => 'send', 'tone' => '', 'title' => "Recommended for {$r['title']}: {$r['count']} to look at",
+                      'sub' => $r['client'] . ' · Recruit\'s best people; you decide who is shortlisted', 'url' => "/roles/{$r['id']}?who=rec#tab-pipeline", 'cta' => 'Review'];
         }
         // Shortlists prepared but not sent.
         foreach ($this->db->all("

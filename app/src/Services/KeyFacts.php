@@ -246,6 +246,7 @@ final class KeyFacts
             str_starts_with($n, 'withdr') || str_starts_with($n, 'no response') => 'st-withdrew',
             str_starts_with($n, 'awaiting') => 'st-await',
             $kind === 'fail' || str_starts_with($n, 'not suitable') || str_starts_with($n, 'reject') => 'st-down',
+            str_starts_with($n, 'recommend') => 'st-rec',
             str_contains($n, 'review') || str_contains($n, 'screen') => 'st-review',
             str_starts_with($n, 'shortlist') => 'st-short',
             str_contains($n, 'submit') => 'st-sent',

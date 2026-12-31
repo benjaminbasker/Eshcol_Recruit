@@ -294,28 +294,19 @@ final class RoleController extends Controller
     }
 
     /**
-     * Recruit's shortlist for you (audit C2): the ticked picks move to Shortlisted, ready for "Send to client". Only
-     * current picks can be moved this way; nobody is messaged.
+     * Recommended by Recruit (31 Dec 2026): your answer on one person, "yes:{application}" to Shortlisted or
+     * "no:{application}" back to Under Eshcol review. Nobody is messaged and nothing goes to the client.
      */
     public function recruitPicks(int $id): never
     {
         $this->role($id);
-        $ticked = array_map('intval', (array) ($_POST['apps'] ?? []));
-        $picks = array_column((new \Eshcol\Ats\Services\RecruitShortlist($this->app))->picks($id), null, 'application_id');
-        $to = \Eshcol\Ats\Services\Stages::id($this->app, \Eshcol\Ats\Services\Stages::SHORTLISTED);
-        $mover = new \Eshcol\Ats\Services\StageMover($this->app);
-        $n = 0;
-        foreach ($ticked as $appId) {
-            if (!$to || !isset($picks[$appId])) {
-                continue;
-            }
-            $a = $this->db->one('SELECT * FROM applications WHERE id = ?', [$appId]);
-            $mover->move($a, $to, "From Recruit's shortlist", (int) Auth::user()['id'], (Auth::user()['role'] ?? '') === 'owner');
-            $n++;
-        }
-        Http::flash($n ? 'ok' : 'info', $n ? "$n moved to Shortlisted. Send them to the client from the Shortlisted panel when you are ready." : 'Nobody was ticked.');
+        $u = Auth::user();
+        $msg = preg_match('/^(yes|no):(\d+)$/', (string) ($_POST['answer'] ?? ''), $m)
+            ? (new \Eshcol\Ats\Services\RecruitShortlist($this->app))->answer($id, (int) $m[2], $m[1] === 'yes', (int) $u['id'], ($u['role'] ?? '') === 'owner')
+            : null;
+        Http::flash($msg !== null ? 'ok' : 'info', $msg ?? 'They are no longer in Recommended by Recruit.');
         $back = (string) ($_POST['back'] ?? '');
-        Http::redirect(preg_match('#^/(?![/\\])[^\s]*$#', $back) ? $back : "/roles/$id?who=short#tab-pipeline");
+        Http::redirect(preg_match('#^/(?![/\\\\])[^\s]*$#', $back) ? $back : "/roles/$id?who=rec#tab-pipeline");
     }
 
     /** The old "Already in your database" page (removed 6 Dec 2026): links to it open the position's Found in database tab. */

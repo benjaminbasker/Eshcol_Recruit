@@ -31,6 +31,8 @@ final class Stages
     public const BACKUP = 'backup';
     // Update 120 (15 Dec 2026): the client has paused on them; still with that client.
     public const CLIENT_HOLD = 'client_hold';
+    // Update 130 (31 Dec 2026): Recruit's best people on a position, waiting for your answer before Shortlisted.
+    public const RECOMMENDED = 'recommended';
 
     /** Codes every install must have: the app's rules (offer approval, joining, shortlists, reports) depend on them. */
     public const REQUIRED = [self::SHORTLISTED, self::SUBMITTED, self::INTERVIEW, self::OFFER, self::JOINED, self::NOT_SUITABLE, self::WITHDREW, self::FUTURE];

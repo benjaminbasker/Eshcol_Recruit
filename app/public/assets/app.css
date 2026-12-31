@@ -958,6 +958,7 @@ a.db-kpi:hover { text-decoration: none; box-shadow: 0 0 0 2px #FFB85C; }
 .stage-chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 9px; border-radius: 999px; margin: 2px 4px 2px 0; white-space: nowrap; border: 1px solid transparent; }
 .st-applied { background: #EEF0F5; color: #3F3A55; border-color: #DADDE7; }
 .st-review { background: #2563EB; color: #fff; }
+.st-rec { background: #0F6E84; color: #fff; }
 .st-await { background: #DB2777; color: #fff; }
 .st-short { background: #15803D; color: #fff; }
 .st-sent { background: #7C3AED; color: #fff; }
@@ -1770,6 +1771,7 @@ td.stc select { width: 100%; }
 .main .who-tabs.big-filters a.w-resp { --v: #149750; --t: #E6F8EC; }
 .main .who-tabs.big-filters a.w-wait { --v: #E94363; --t: #FFECF0; }
 .main .who-tabs.big-filters a.w-short { --v: #773FE0; --t: #F2ECFF; }
+.main .who-tabs.big-filters a.w-rec { --v: #0F6E84; --t: #E2F4F8; }
 .main .who-tabs.big-filters a.w-found { --v: #008E9A; --t: #E1F7F8; }
 .main .who-tabs.big-filters a[class]::before { background: var(--v); width: 10px; height: 10px; margin-right: 6px; }
 .main .who-tabs.big-filters a[class]:hover { background: var(--t); filter: brightness(.98); }
