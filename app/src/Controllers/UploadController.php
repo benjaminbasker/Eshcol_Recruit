@@ -28,7 +28,7 @@ final class UploadController extends Controller
     {
         $me = Auth::user();
         $mine = \Eshcol\Ats\Access::restricted($me) ? 'b.user_id = ' . (int) $me['id'] . ' AND ' . \Eshcol\Ats\Access::roleFilter($me, 'b.role_id') : '1=1';
-        $batches = $this->db->all("SELECT b.id, b.created_at, b.send_ack, b.label, b.older, b.campaign_id, r.title AS role, u.name AS who, COUNT(i.id) AS files
+        $batches = $this->db->all("SELECT b.id, b.created_at, b.send_ack, b.label, b.older, b.campaign_id, b.role_id, r.status AS role_status, r.title AS role, u.name AS who, COUNT(i.id) AS files
             FROM upload_batches b LEFT JOIN roles r ON r.id = b.role_id LEFT JOIN users u ON u.id = b.user_id
             LEFT JOIN upload_items i ON i.batch_id = b.id WHERE $mine GROUP BY b.id HAVING files > 0 ORDER BY b.id DESC LIMIT 15");
         // The first 60 files of each upload (all of them with ?all=ID): a 900-file upload made this page 476 KB (B12).
@@ -69,6 +69,24 @@ final class UploadController extends Controller
             'send_ack' => $roleId && isset($_POST['send_ack']) && (new Acknowledger($this->app))->enabled() ? 1 : 0,
             'older' => isset($_POST['older']) ? 1 : 0]); // no position: never a thank-you (old CVs, 14 Nov 2026)
         Http::json(['ok' => true, 'batch' => $id, 'list' => $list]);
+    }
+
+    /** "Ask these people first" (31 Dec 2026): an upload made without the tick becomes a list he approves. Owner only. */
+    public function askFirst(int $id): never
+    {
+        if ((Auth::user()['role'] ?? '') !== 'owner') {
+            Http::flash('error', 'Only the owner can do this.');
+            Http::redirect('/upload');
+        }
+        @set_time_limit(300);
+        $r = (new \Eshcol\Ats\Services\Interest($this->app))->fromUpload($id, (int) Auth::user()['id']);
+        if (!$r) {
+            Http::flash('error', 'This upload cannot be changed: it is already asked first, or its position is not open.');
+            Http::redirect('/upload');
+        }
+        Http::flash('ok', $r['moved'] . ($r['moved'] === 1 ? ' person is' : ' people are') . ' now on the ask-first list and off the position. Nothing is sent until you approve.'
+            . ($r['left'] ? ' ' . $r['left'] . ' left where they were: already on the position before, being considered, or already written to.' : ''));
+        Http::redirect('/interest/' . $r['list']);
     }
 
     /** One file per request (a zip counts as one file and is unpacked here). */

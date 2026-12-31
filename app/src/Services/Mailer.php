@@ -145,12 +145,35 @@ final class Mailer
                 $db->run('UPDATE email_queue SET not_before = NOW() + INTERVAL 5 MINUTE WHERE id = ?', [$row['id']]);
                 continue;
             }
+            $row = $this->withCurrentName($row);
             $this->sendRow($row) ? $sent++ : $failed++;
             if ($this->keyProblem()) {
                 return 'paused: Brevo refused the API key; ' . (int) $db->col("SELECT COUNT(*) FROM email_queue WHERE status = 'pending'") . ' waiting';
             }
         }
         return "$sent sent" . ($failed ? ", $failed failed" : '') . ($this->live() ? '' : ' (test mode: written to storage/outbox)');
+    }
+
+    /**
+     * A thank-you email is written when the CV arrives, and the name may be corrected before it goes ("Core Competencies"
+     * was Dewakar, 31 Dec 2026). When the name on file has changed since, the email is written again with the right one.
+     */
+    private function withCurrentName(array $row): array
+    {
+        if ($row['kind'] !== 'ack' || !$row['candidate_id']) {
+            return $row;
+        }
+        $db = $this->app->db;
+        $c = $db->one('SELECT full_name FROM candidates WHERE id = ?', [$row['candidate_id']]);
+        if (!$c || trim((string) $c['full_name']) === trim((string) $row['to_name'])) {
+            return $row;
+        }
+        try {
+            (new Acknowledger($this->app))->rerender((int) $row['id']);
+        } catch (\Throwable $e) {
+            \Eshcol\Ats\App::logError('thank-you email with the corrected name', $e); // better the old greeting than no email
+        }
+        return $db->one('SELECT * FROM email_queue WHERE id = ?', [$row['id']]) ?: $row;
     }
 
     /** Sends one queued email now. */

@@ -65,7 +65,7 @@ final class AutoChanges
         }
         $u = json_decode((string) $a['undo_data'], true) ?: [];
         $msg = match ($a['kind']) {
-            'new_word', 'wording' => $this->undoWords($u),
+            'new_word', 'wording' => isset($u['phrase_key']) ? (new RequirementTerms($this->app))->undoLearnt($u, (int) ($a['role_id'] ?? 0)) : $this->undoWords($u),
             'cv_correction' => $this->undoColumns('candidates', (int) ($u['candidate_id'] ?? 0), $u),
             'rule_change' => $this->undoColumns('roles', (int) ($u['role_id'] ?? 0), $u),
             'facts' => $this->undoFacts($u),

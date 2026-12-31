@@ -65,15 +65,21 @@ final class InterestController extends Controller
 
     public function approve(int $id): never
     {
-        [$svc] = $this->load($id);
+        [$svc, $c] = $this->load($id);
         $r = $svc->approve($id, (int) Auth::user()['id']);
-        Http::flash(is_int($r) ? 'ok' : 'error', is_int($r) ? "Approved. $r people will be asked: up to 20 on the first day, then up to 100 a day, between 9 am and 7 pm." : $r);
+        Http::flash(is_int($r) ? 'ok' : 'error', is_int($r) ? "Approved. $r people will be asked: up to {$c['first_day']} on the first day, then up to {$c['daily_cap']} a day, between 9 am and 7 pm." : $r);
         Http::redirect("/interest/$id");
     }
 
     public function pause(int $id): never
     {
         [$svc] = $this->load($id);
+        if (($_POST['action'] ?? '') === 'pace') {
+            $n = $svc->setPace($id, (int) ($_POST['per_day'] ?? 0));
+            Audit::log('interest_list_pace', 'interest', $id, ['per_day' => $n]);
+            Http::flash('ok', "Up to $n people a day now, today included, between 9 am and 7 pm.");
+            Http::redirect("/interest/$id");
+        }
         $pause = ($_POST['action'] ?? '') === 'pause';
         $svc->setPaused($id, $pause);
         Audit::log($pause ? 'interest_list_paused' : 'interest_list_resumed', 'interest', $id);

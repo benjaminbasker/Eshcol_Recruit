@@ -207,6 +207,7 @@ final class RoleController extends Controller
         // The matching words and the test on save for each requirement (5 Dec 2026).
         $skillsDict = new \Eshcol\Ats\Services\Skills($this->db);
         $reqWords = [];
+        $reqMore = (new \Eshcol\Ats\Services\RequirementTerms($this->app))->pageLines(array_column($criteria, 'value'));
         foreach ($criteria as $cr) {
             if (in_array($cr['kind'], ['must', 'nice'], true)) {
                 $reqWords[$cr['value']] = $skillsDict->wordsFor((string) $cr['value']);
@@ -214,7 +215,7 @@ final class RoleController extends Controller
         }
         $this->view('roles/show', ['title' => $role['title'], 'role' => $role, 'criteria' => $criteria, 'stages' => $stages, 'fit' => $fit,
             'facts' => $this->facts($role),
-            'reqWords' => $reqWords, 'reqCoverage' => \Eshcol\Ats\Services\RequirementTerms::lastCoverage($this->app, (int) $role['id']),
+            'reqWords' => $reqWords, 'reqMore' => $reqMore, 'reqCoverage' => \Eshcol\Ats\Services\RequirementTerms::lastCoverage($this->app, (int) $role['id']),
             'found' => $found, 'catMode' => $catMode, 'roleFields' => (new Categoriser($this->app))->roleFunctions($role), 'fieldsSet' => (bool) $role['function_codes'],
             // Who this client has already been sent (any position), for a badge on the pipeline (audit UI 7.1).
             'sentToClient' => array_column($this->db->all("SELECT a2.candidate_id, MAX(s.sent_at) AS sent_at FROM shortlist_items si JOIN shortlists s ON s.id = si.shortlist_id
@@ -283,21 +284,12 @@ final class RoleController extends Controller
         Http::redirect("/roles/$id");
     }
 
-    /** "Write the matching words again" (5 Dec 2026): Claude writes how CVs say each requirement; everyone is scored again. */
+    /** "Choose the words again" (5 Dec 2026; by the scheduled job since 30 Dec 2026: the wider list takes a minute or two). */
     public function words(int $id): never
     {
         $this->role($id);
-        $rt = new \Eshcol\Ats\Services\RequirementTerms($this->app);
-        try {
-            $n = $rt->generate($id, true);
-        } catch (\RuntimeException $e) {
-            Http::flash('error', 'The matching words could not be written: ' . preg_replace('/^(busy|stop):\s*/', '', $e->getMessage()));
-            Http::redirect("/roles/$id#looking-for");
-        }
-        $rt->afterWords($id);
-        $zero = array_filter(\Eshcol\Ats\Services\RequirementTerms::lastCoverage($this->app, $id)['rows'] ?? [], fn ($r) => $r['kind'] === 'must' && $r['of'] > 0 && $r['found'] === 0);
-        Http::flash($zero ? 'error' : 'ok', "Matching words written for $n requirement" . ($n === 1 ? '' : 's') . ' and everyone scored again.'
-            . ($zero ? ' Found in no CV yet: ' . implode(', ', array_column($zero, 'value')) . '. Check the wording.' : ''));
+        (new \Eshcol\Ats\Services\RequirementTerms($this->app))->askAgain($id);
+        Http::flash('ok', 'The other words are being chosen again. It takes a few minutes; everyone is then scored again by itself.');
         Http::redirect("/roles/$id#looking-for");
     }
 

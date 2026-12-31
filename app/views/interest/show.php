@@ -70,6 +70,12 @@ $table = function (string $key, array $rows) use ($c, $approved, $kinds, $yrs, $
   <form method="post" action="/interest/<?= (int) $c['id'] ?>/pause" class="actions" style="margin-bottom:22px"><?= csrf() ?>
     <?php if ($c['status'] === 'paused'): ?><button class="btn" type="submit" name="action" value="resume">Carry on sending</button>
     <?php else: ?><button class="btn ghost" type="submit" name="action" value="pause">Pause sending</button><?php endif; ?></form>
+  <?php if ($n(fn ($p) => $p['ask_status'] === 'queued')): ?>
+  <form method="post" action="/interest/<?= (int) $c['id'] ?>/pause" class="actions" style="margin-bottom:22px;align-items:flex-end"><?= csrf() ?>
+    <div class="field" style="margin:0;flex:0 1 190px"><label for="per_day">Most people asked a day</label><input type="number" id="per_day" name="per_day" min="1" max="200" required value="<?= (int) $c['daily_cap'] ?>"></div>
+    <button class="btn ghost" type="submit" name="action" value="pace">Save, today included</button>
+    <span class="small muted">On the first day the most is <?= (int) $c['first_day'] ?>. Sending still stops by itself if many addresses fail.</span></form>
+  <?php endif; ?>
 <?php endif; ?>
 
 <h2><?= icon('users') ?> Who is asked</h2>

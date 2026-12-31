@@ -568,11 +568,15 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
       // one found in none is red, so a requirement worded in a way no CV says is caught before it does harm.
       $covBy = [];
       foreach (($reqCoverage['rows'] ?? []) as $cv) { $covBy[$cv['value']] = $cv; }
-      $reqLine = function (string $v, string $tone) use ($covBy, $reqWords): string {
+      $reqLine = function (string $v, string $tone) use ($covBy, $reqWords, $reqMore): string {
           $w = $reqWords[$v] ?? [];
+          $more = $reqMore[$v] ?? null;
+          $extra = '';
+          foreach ($more['rules'] ?? [] as $line) { $extra .= '<p class="small muted" style="margin:4px 0 0"><b>In one sentence:</b> ' . e($line) . '</p>'; }
+          if (!empty($more['dropped'])) { $extra .= '<p class="small muted" style="margin:4px 0 0"><b>Left out, too common in other fields:</b> ' . e(implode(' · ', $more['dropped'])) . '</p>'; }
           $c = $covBy[$v] ?? null;
           $count = $c && $c['of'] > 0 ? ' <span class="small ' . ($c['found'] === 0 ? 'flagged' : 'muted') . '">found in ' . (int) $c['found'] . ' of ' . (int) $c['of'] . ' CVs</span>' : '';
-          $words = $w ? '<details class="req-words"><summary class="small muted">' . count($w) . ' matching words</summary><p class="small muted" style="margin:4px 0 0">' . e(implode(' · ', $w)) . '</p></details>'
+          $words = $w ? '<details class="req-words"><summary class="small muted">' . count($w) . ' matching words</summary><p class="small muted" style="margin:4px 0 0">' . e(implode(' · ', $w)) . '</p>' . $extra . '</details>' . ($more && $more['ver'] < \Eshcol\Ats\Services\RequirementTerms::VER ? '<span class="small muted"> · being chosen again</span>' : '')
               : '<span class="small muted"> · matching words not written yet</span>';
           return '<li><span class="chip ' . $tone . '">' . e($v) . '</span>' . $count . $words . '</li>';
       };
@@ -589,8 +593,8 @@ if (!$isPool && !$openingOffice && in_array($role['status'], ['open', 'draft', '
     <?php endif; ?>
     <?php if (($by['must'] ?? []) || ($by['nice'] ?? [])): ?>
       <form method="post" action="/roles/<?= (int) $role['id'] ?>/words" style="margin:8px 0"><?= csrf() ?>
-        <button class="btn small ghost">Write the matching words again</button>
-        <span class="small muted">Claude writes how CVs say each requirement; plain code then matches every CV against them<?= $reqCoverage ? ' · last checked ' . e(nice_date($reqCoverage['at'], true)) : '' ?>.</span>
+        <button class="btn small ghost">Choose the words again</button>
+        <span class="small muted">Recruit chooses the other ways CVs say each requirement by itself, checks each one on CVs from other fields, and learns more from the CVs Claude reads. Every form of a word counts too (hire, hired, hiring)<?= $reqCoverage ? ' · last checked ' . e(nice_date($reqCoverage['at'], true)) : '' ?>.</span>
       </form>
     <?php endif; ?>
     <?php if ($by['qualification'] ?? []): ?><p class="small" style="margin:0"><b>Qualification:</b> <?= e(implode(' or ', $by['qualification'])) ?></p><?php endif; ?>

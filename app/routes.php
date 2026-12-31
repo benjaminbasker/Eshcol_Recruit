@@ -223,6 +223,7 @@ $router->post('/settings/email/digest', [SettingsController::class, 'digestNow']
 $router->get('/upload', [UploadController::class, 'page']);
 $router->post('/upload/batch', [UploadController::class, 'startBatch']);
 $router->post('/upload/file', [UploadController::class, 'file']);
+$router->post('/upload/{id}/ask-first', [UploadController::class, 'askFirst']);
 
 // Settings (owner only, checked in the controller)
 $router->get('/settings', [SettingsController::class, 'index']);

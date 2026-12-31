@@ -30,6 +30,12 @@ function check(string $what, mixed $got, mixed $want): void
     }
 }
 
+echo "Headings are never names (31 Dec 2026)\n";
+foreach (['CORE COMPETENCIES', 'Transfer Report', 'Key Strengths', 'Career Highlights'] as $hd) {
+    $got = $fx->extract("$hd\nRavi Kumar\nravi@example.com\n", 'cv.pdf');
+    check("\"$hd\" is not taken for the name", $got['fields']['full_name'] ?? null, 'Ravi Kumar');
+}
+
 echo "Skills dictionary\n";
 check('TallyPrime counts as Tally', array_key_exists('Tally', $skills->find('Worked on TallyPrime daily')), true);
 check('Tally ERP 9 counts as Tally', array_key_exists('Tally', $skills->find('Expert in Tally ERP 9 and GST')), true);

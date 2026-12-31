@@ -190,9 +190,50 @@ $byHand = new CandidateImporter($app);
 $byHand->byHand = true;
 $check('he can add someone held by hand; that ends the hold', $byHand->attach($it, $role, $uid, 'database') && !$held($it));
 
+$camp = fn () => $db->one('SELECT * FROM interest_campaigns WHERE id = ?', [$list]);
+$check('his own pace counts on the first day and after, within 1 to 200', $I->setPace($list, 9) === 9 && (int) $camp()['first_day'] === 9 && (int) $camp()['daily_cap'] === 9
+    && $I->setPace($list, 5000) === 200 && $I->setPace($list, 0) === 1);
+
+echo "\nAn upload made without the tick\n";
+$role2 = $db->insert('roles', ['client_id' => $client, 'title' => 'Recruiter', 'location' => 'Chennai', 'status' => 'open', 'score_threshold' => 0, 'accepts_routed' => 0,
+    'function_codes' => 'HRR', 'location_scope' => 'open', 'exp_min' => 1, 'exp_max' => 15, 'ctc_max_lpa' => 5]);
+$on2 = fn (int $cid) => (bool) $db->col('SELECT 1 FROM applications WHERE candidate_id = ? AND role_id = ?', [$cid, $role2]);
+$names = ['Indu Newrecruiter', 'Jaya Beforerecruiter', 'Kavya Handrecruiter', 'Latha Mailedrecruiter', 'Mala Busyrecruiter', 'Nila Routedrecruiter'];
+$who = [];
+foreach ($names as $n) {
+    $who[] = $bring($n, 'Hired engineers for plants.', null);
+}
+[$new, $before, $hand, $mailed, $busy, $routed] = $who;
+$db->run('DELETE FROM applications WHERE candidate_id IN (' . implode(',', $who) . ')');
+$t0 = date('Y-m-d H:i:s', time() - 60);
+$batch = $db->insert('upload_batches', ['user_id' => $uid, 'role_id' => $role2, 'send_ack' => 0, 'older' => 1, 'created_at' => $t0]);
+$other = $db->insert('roles', ['client_id' => $client, 'title' => 'Other job', 'status' => 'open']);
+$first = (int) $db->col("SELECT id FROM stages WHERE kind = 'active' AND is_active = 1 ORDER BY sort LIMIT 1");
+$put = fn (int $cid, int $r, string $src, string $at) => $db->insert('applications', ['candidate_id' => $cid, 'role_id' => $r, 'stage_id' => $first, 'source' => $src, 'applied_at' => $at]);
+foreach ($who as $cid) {
+    $a = $put($cid, $role2, 'upload', $cid === $before ? date('Y-m-d H:i:s', time() - 86400) : date('Y-m-d H:i:s'));
+    if ($cid === $hand) {
+        $db->insert('stage_history', ['application_id' => $a, 'to_stage_id' => $first, 'user_id' => $uid, 'by_hand' => 1]);
+    }
+    $db->insert('upload_items', ['batch_id' => $batch, 'filename' => 'x.txt', 'outcome' => 'new', 'candidate_id' => $cid]);
+}
+$put($busy, $other, 'database', $t0);
+$put($routed, $other, 'routed', date('Y-m-d H:i:s'));
+$db->insert('email_queue', ['kind' => 'message', 'candidate_id' => $mailed, 'to_email' => 'latha@candidates.test', 'subject' => 'x', 'status' => 'pending']);
+$done = $I->fromUpload($batch, $uid);
+$list2 = (int) ($done['list'] ?? 0);
+$held2 = fn (int $cid) => (int) $db->col('SELECT hold_campaign_id FROM candidates WHERE id = ?', [$cid]) === $list2;
+$check('the people it added come off the position and are held', $done['moved'] === 2 && !$on2($new) && $held2($new) && !$on2($routed) && $held2($routed) && $apps($routed) === 0);
+$check('their CVs stay', (int) $db->col("SELECT COUNT(*) FROM cv_files WHERE candidate_id IN ($new, $routed)") === 2);
+$check('already on it before, moved by hand, written to or considered elsewhere: left alone', $done['left'] === 4 && !array_filter([$before, $hand, $mailed, $busy], fn ($c) => !$on2($c) || $held2($c)));
+$check('only those taken off are on the list, waiting to be sorted', count($I->people($list2)) === 2 && $I->waiting($list2) === 2);
+$row = $db->one('SELECT * FROM upload_batches WHERE id = ?', [$batch]);
+$check('files still coming in join the list, not the position', (int) $row['campaign_id'] === $list2 && $row['role_id'] === null);
+$check('it works once', $I->fromUpload($batch, $uid) === null);
+$db->run('DELETE FROM upload_batches WHERE id = ?', [$batch]);
+
 echo "\nAddresses that fail\n";
 $db->run("UPDATE email_queue SET delivery = 'hard_bounce' WHERE id IN (SELECT email_id FROM cv_requests WHERE campaign_id = ? AND candidate_id IN ($plant, $bank))", [$list]);
-$camp = fn () => $db->one('SELECT * FROM interest_campaigns WHERE id = ?', [$list]);
 $check('two failures do not stop it', !$I->checkBounces($camp()));
 $db->run("UPDATE email_queue SET delivery = 'hard_bounce' WHERE id IN (SELECT email_id FROM cv_requests WHERE campaign_id = ?)", [$list]);
 $check('many do, and nothing more goes', $I->checkBounces($camp()) && $I->room($camp(), $now) === 0);

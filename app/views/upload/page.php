@@ -65,6 +65,12 @@
               <?php foreach ($label as $k => [$text, $tone]): if (!empty($b['counts'][$k])): ?><span class="chip <?= $tone ?>"><?= (int) $b['counts'][$k] ?> <?= e(mb_strtolower($text)) ?></span> <?php endif; endforeach; ?>
             </span>
           </summary>
+          <?php if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner' && empty($b['campaign_id']) && ($b['role_status'] ?? '') === 'open' && strtotime((string) $b['created_at']) > time() - 7 * 86400): ?>
+            <form method="post" action="/upload/<?= (int) $b['id'] ?>/ask-first" style="margin-top:10px"><?= csrf() ?>
+              <button class="btn small ghost" type="submit" data-confirm-click="Take the people this upload added off <?= e($b['role']) ?> and put them on an ask-first list? Their CVs stay. Nothing is sent until you approve the list.">Ask these people first</button>
+              <span class="small muted">For old CVs uploaded without &ldquo;Ask them first&rdquo;.</span>
+            </form>
+          <?php endif; ?>
           <div class="table-wrap" style="margin-top:10px"><table class="list small">
             <thead><tr><th>File</th><th>Result</th><th>Candidate</th></tr></thead>
             <tbody>

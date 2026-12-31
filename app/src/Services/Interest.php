@@ -68,6 +68,70 @@ final class Interest
     }
 
     /**
+     * An upload made without "Ask them first" becomes an ask-first list (31 Dec 2026: 400 old recruiter CVs went straight
+     * onto the position). The people it added come off the position and are held; their CVs stay. Anyone who was on the
+     * position before, is being considered elsewhere, has been written to, or was moved, picked or scored by hand stays
+     * where they are. CVs still being uploaded in it join the list too. Null: not an upload this can be done for.
+     *
+     * @return array{list:int, moved:int, left:int}|null
+     */
+    public function fromUpload(int $batchId, int $userId): ?array
+    {
+        $db = $this->app->db;
+        $b = $db->one("SELECT b.* FROM upload_batches b JOIN roles r ON r.id = b.role_id AND r.status = 'open' AND r.is_pool = 0
+            WHERE b.id = ? AND b.campaign_id IS NULL", [$batchId]);
+        if (!$b) {
+            return null;
+        }
+        $roleId = (int) $b['role_id'];
+        $list = $this->open($roleId, $b['label'], $userId);
+        $db->run('UPDATE upload_batches SET campaign_id = ?, role_id = NULL, older = 1, send_ack = 0 WHERE id = ?', [$list, $batchId]);
+        $moved = $left = 0;
+        foreach ($db->all('SELECT DISTINCT candidate_id FROM upload_items WHERE batch_id = ? AND candidate_id IS NOT NULL', [$batchId]) as $i) {
+            $cid = (int) $i['candidate_id'];
+            $ids = $this->addedByUpload($cid, $b);
+            if ($ids === null) {
+                $left++;
+                continue;
+            }
+            $db->tx(function () use ($db, $ids, $cid, $list) {
+                if ($ids) {
+                    $db->run('DELETE FROM applications WHERE candidate_id = ? AND id IN (' . implode(',', $ids) . ')', [$cid]);
+                }
+                $this->add($list, $cid);
+            });
+            $moved++;
+        }
+        Audit::log('upload_asked_first', 'role', $roleId, ['upload' => $batchId, 'list' => $list, 'moved' => $moved, 'left' => $left]);
+        return ['list' => $list, 'moved' => $moved, 'left' => $left];
+    }
+
+    /** What this upload put them on (the position, and what Recruit added by itself with it), or null to leave them alone. */
+    private function addedByUpload(int $cid, array $batch): ?array
+    {
+        $db = $this->app->db;
+        $since = (string) $batch['created_at'];
+        if ($db->col("SELECT 1 FROM email_queue WHERE candidate_id = ? AND created_at >= ? AND status <> 'cancelled' LIMIT 1", [$cid, $since])) {
+            return null;
+        }
+        $ids = [];
+        foreach ($db->all("SELECT a.*, r.is_pool, r.status AS role_status, s.kind AS stage_kind,
+                EXISTS (SELECT 1 FROM stage_history h WHERE h.application_id = a.id AND h.by_hand = 1) AS by_hand,
+                (EXISTS (SELECT 1 FROM shortlist_items x WHERE x.application_id = a.id) OR EXISTS (SELECT 1 FROM interviews x WHERE x.application_id = a.id)
+                    OR EXISTS (SELECT 1 FROM questionnaires x WHERE x.application_id = a.id) OR EXISTS (SELECT 1 FROM placements x WHERE x.application_id = a.id)) AS used
+            FROM applications a JOIN roles r ON r.id = a.role_id JOIN stages s ON s.id = a.stage_id WHERE a.candidate_id = ?", [$cid]) as $a) {
+            $mine = $a['applied_at'] >= $since && (((int) $a['role_id'] === (int) $batch['role_id'] && $a['source'] === 'upload') || $a['source'] === 'routed' || $a['is_pool']);
+            $touched = $a['by_hand'] || $a['used'] || $a['override_score'] !== null || $a['must_confirmed'] !== null;
+            if ($mine && !$touched) {
+                $ids[] = (int) $a['id'];
+            } elseif ((int) $a['role_id'] === (int) $batch['role_id'] || (!$a['is_pool'] && in_array($a['role_status'], ['open', 'on_hold'], true) && $a['stage_kind'] === 'active')) {
+                return null; // on this position before the upload, or being considered
+            }
+        }
+        return $ids;
+    }
+
+    /**
      * They applied again by themselves (or a CV of theirs was added the usual way): no longer held. Asked and not yet
      * answered: that is a yes, so the reminders stop and they go on the position.
      */
@@ -276,6 +340,14 @@ final class Interest
     {
         $this->app->db->run($paused ? "UPDATE interest_campaigns SET status = 'paused', pause_reason = 'Paused by you.' WHERE id = ? AND status = 'sending'"
             : "UPDATE interest_campaigns SET bounces_ok = IF(pause_reason = 'Paused by you.', bounces_ok, 1), status = 'sending', pause_reason = NULL WHERE id = ? AND status = 'paused'", [$campaignId]);
+    }
+
+    /** His own pace for this list (31 Dec 2026), today included: 1 to 200 first emails a day. Returns what was set. */
+    public function setPace(int $campaignId, int $perDay): int
+    {
+        $n = max(1, min(200, $perDay));
+        $this->app->db->run('UPDATE interest_campaigns SET first_day = ?, daily_cap = ? WHERE id = ?', [$n, $n, $campaignId]);
+        return $n;
     }
 
     /** They wrote back since we asked (email or WhatsApp): he answers them, no reminder goes. */

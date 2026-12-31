@@ -56,8 +56,24 @@ final class Matcher
                     }
                 }
             }
-            if ($terms) {
-                foreach ($db->all("$base AND c.id IN (SELECT candidate_id FROM cv_files WHERE MATCH(text) AGAINST (? IN BOOLEAN MODE)) LIMIT $cap", [...$args, implode(' ', array_unique($terms))]) as $r) {
+            // Then the words that count beside another ("sales engineers" for sales team leadership, 30 Dec 2026), in the
+            // room that is left: the scorer below decides whether the other half is there.
+            $beside = [];
+            foreach ($musts as $m) {
+                foreach ($skills->rulesFor($m) as $rule) {
+                    foreach ((array) ($rule['b'] ?? []) as $t) {
+                        if (mb_strlen($t) >= 3) {
+                            $beside[] = '"' . str_replace('"', '', $t) . '"';
+                        }
+                    }
+                }
+            }
+            foreach ([$terms, $beside] as $words) {
+                $room = $cap - count($pool);
+                if (!$words || ($words === $beside && $room <= 0)) {
+                    continue;
+                }
+                foreach ($db->all("$base AND c.id IN (SELECT candidate_id FROM cv_files WHERE MATCH(text) AGAINST (? IN BOOLEAN MODE)) LIMIT " . ($words === $beside ? $room : $cap), [...$args, implode(' ', array_unique($words))]) as $r) {
                     $pool[$r['id']] = true;
                 }
             }

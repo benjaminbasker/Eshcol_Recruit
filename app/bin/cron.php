@@ -119,10 +119,15 @@ $tasks = [
         $n = (new \Eshcol\Ats\Services\Questionnaires($app))->autoAcceptContacts();
         return "$n new email(s) or mobile(s) saved";
     }],
-    // Matching words for new requirements (5 Dec 2026): Claude writes how CVs say each must-have, once per position;
-    // plain code then matches every CV against them. Positions are scored again afterwards.
+    // Matching words for new requirements (5 Dec 2026; wider since 30 Dec 2026): Claude writes how CVs say each must-have
+    // and nice-to-have, each word is checked on CVs from other fields, and plain code then matches every CV against them.
+    // Positions are scored again afterwards. One position a run.
     'requirement_words' => [fn () => \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
-        return (new \Eshcol\Ats\Services\RequirementTerms($app))->runMissing(3);
+        return (new \Eshcol\Ats\Services\RequirementTerms($app))->runMissing(1);
+    }],
+    // Words learnt from Claude's own readings (30 Dec 2026): it proved a must-have from a CV and the words missed it.
+    'requirement_learn' => [fn () => $dueEvery('requirement_learn', 30) && \Eshcol\Ats\Services\CvReader::available($app) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
+        return (new \Eshcol\Ats\Services\RequirementTerms($app))->learnDue();
     }],
     // Facts for candidates (12 Dec 2026): Claude reads each open position's job description once (again when it
     // changes) and fills what a candidate may be told; each fill on Reports › Changed by Recruit with an Undo.

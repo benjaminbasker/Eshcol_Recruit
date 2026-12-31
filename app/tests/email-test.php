@@ -116,10 +116,18 @@ $check('real-world address checks work (gmail.com yes, a made-up domain no)',
 echo "\nSending (test mode: written to the outbox, never sent)\n";
 $m = new Mailer($app);
 $check('this PC is never live', !$m->live());
+$heading = $person('Core Wrongname');
+$hid = (int) $ack->acknowledge($heading, $exec, $uid)['email_id'];
+$same = $q($hid)['html'];
+$db->run('UPDATE candidates SET full_name = ?, first_name = ? WHERE id = ?', ['Dewakar R', 'Dewakar', $heading]);
+$check('before the name was corrected, the waiting email greets the old name', str_contains($same, 'Thank you, Core.'));
 $db->run("UPDATE email_queue SET not_before = NOW() - INTERVAL 1 MINUTE WHERE candidate_id IN (" . implode(',', $made) . ')');
 $sentBefore = $m->sentToday();
 $summary = $m->processQueue();
 $check('queue sends what is due: ' . $summary, str_contains($summary, 'sent') && $m->sentToday() > $sentBefore);
+$check('a name corrected while the thank-you waits: it goes with the right name, the same details link', $q($hid)['status'] === 'sent' && str_contains($q($hid)['html'], 'Thank you, Dewakar.')
+    && !str_contains($q($hid)['html'] . $q($hid)['text'], 'Core') && $q($hid)['to_name'] === 'Dewakar R'
+    && preg_match('~/q/[\w.\-]+~', $same, $l1) && str_contains($q($hid)['html'], $l1[0]));
 $check('held emails stay held', $db->col("SELECT status FROM email_queue WHERE candidate_id = ? AND kind = 'ack'", [$own]) === 'held');
 $check('outbox file written', count(glob($app->storage('outbox') . '/*') ?: []) > count($outboxBefore));
 $db->run('UPDATE settings SET v = ? WHERE k = \'mail_daily_cap\'', [(string) $m->sentToday()]);

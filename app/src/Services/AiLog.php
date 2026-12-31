@@ -16,7 +16,7 @@ final class AiLog
         'reading' => 'Reading CVs', 'categories' => 'Field of work', 'kind_of_work' => 'Same kind of work',
         'assessment' => 'Assessments', 'jd_checklist' => 'Requirements from the JD', 'fair_check' => 'Fair check',
         'cv_analysis' => 'CV analysis', 'rule_suggestions' => 'Rule suggestions', 'new_terms' => 'New terms',
-        'ask_first' => 'Sorting old CVs',
+        'ask_first' => 'Sorting old CVs', 'requirement_words' => 'Other words for requirements', 'requirement_learn' => 'Words learnt from CVs',
     ];
 
     /** A call that answered (with $problem: answered but declined, still charged). $t0: microtime(true) just before the call (null in a batch, which has no time of its own). */

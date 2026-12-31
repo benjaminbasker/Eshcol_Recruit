@@ -54,6 +54,10 @@ final class Skills
 
     /** @var array<string, list<string>>|null requirement wording (key) => the matching words Claude wrote for it (5 Dec 2026) */
     private static ?array $reqTerms = null;
+    /** @var array<string, list<array{a: list<string>, b: list<string>}>> requirement wording (key) => words that count when near each other (30 Dec 2026) */
+    private static array $reqRules = [];
+    /** @var array<string, array{0: list<string>, 1: list<string>}> requirement wording => [its terms, its patterns], for the words loaded now */
+    private static array $reqCompiled = [];
     private static string $reqStamp = '';
 
     /** The matching words for each requirement (table requirement_terms), loaded once per request and again if they change. */
@@ -70,7 +74,17 @@ final class Skills
         }
         if (self::$reqTerms === null || self::$reqStamp !== $stamp) {
             self::$reqTerms = [];
-            foreach ($this->db->all('SELECT phrase_key, terms FROM requirement_terms') as $r) {
+            self::$reqRules = [];
+            self::$reqCompiled = [];
+            try {
+                $rows = $this->db->all('SELECT phrase_key, terms, rules FROM requirement_terms');
+            } catch (\Throwable) {
+                $rows = $this->db->all('SELECT phrase_key, terms FROM requirement_terms'); // update 129 not applied yet
+            }
+            foreach ($rows as $r) {
+                if ($rules = json_decode((string) ($r['rules'] ?? ''), true)) {
+                    self::$reqRules[$r['phrase_key']] = (array) $rules;
+                }
                 self::$reqTerms[$r['phrase_key']] = array_values(array_filter(array_map(fn ($t) => mb_strtolower(trim((string) $t)), (array) json_decode((string) $r['terms'], true))));
             }
             self::$reqStamp = $stamp;
@@ -82,6 +96,7 @@ final class Skills
     public static function forgetRequirementTerms(): void
     {
         self::$reqTerms = null;
+        self::$reqCompiled = [];
     }
 
     /** How a requirement's wording is kept: lower case, single spaces, at most 190 characters. */
@@ -94,6 +109,13 @@ final class Skills
     public function wordsFor(string $phrase): array
     {
         return $this->requirementTerms()[self::phraseKey($phrase)] ?? [];
+    }
+
+    /** The near rules kept for this requirement: words that count when they stand close together. */
+    public function rulesFor(string $phrase): array
+    {
+        $this->requirementTerms();
+        return self::$reqRules[self::phraseKey($phrase)] ?? [];
     }
 
     private string $stamp = '';
@@ -226,13 +248,23 @@ final class Skills
     public function locate(string $text, string $value): ?array
     {
         $best = null;
-        $terms = $this->termsFor($value);
-        foreach ($this->compileAll($terms, true) as $re) {
+        $this->requirementTerms(); // forgets the patterns below when the words changed
+        $key = $this->stamp . '|' . $value;
+        if (!isset(self::$reqCompiled[$key])) {
+            if (count(self::$reqCompiled) > 300) {
+                self::$reqCompiled = [];
+            }
+            $t = $this->termsFor($value);
+            self::$reqCompiled[$key] = [$t, $this->compileAll($t, true)];
+        }
+        [$terms, $patterns] = self::$reqCompiled[$key];
+        foreach ($patterns as $re) {
             if (preg_match($re, $text, $m, PREG_OFFSET_CAPTURE) && ($best === null || $m[1][1] < $best['offset'])) {
                 $best = ['term' => $m[1][0], 'offset' => $m[1][1]];
             }
         }
-        return $best ?? self::fuzzyLocate($text, $terms);
+        // Then words near each other ("led" near "sales engineers"), then a misspelling.
+        return $best ?? WordMatch::near($text, $this->rulesFor($value)) ?? self::fuzzyLocate($text, $terms);
     }
 
     /** @var array<string, array{0: list<array{0:string,1:int,2:int}>, 1: array<string, list<int>>}> text hash => its words and an index by first letter */
@@ -337,7 +369,7 @@ final class Skills
         $chunk = [];
         $size = 0;
         foreach ($terms as $t) {
-            $len = strlen($t) + 8;
+            $len = $loose ? strlen(WordMatch::pattern($t)) + 2 : strlen($t) + 8;
             if ($chunk && $size + $len > 20000) {
                 $out[] = $this->compile($chunk, $loose);
                 $chunk = [];
@@ -359,7 +391,7 @@ final class Skills
             return '';
         }
         usort($terms, fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
-        $alts = implode('|', array_map(fn ($t) => $loose ? self::loosePattern($t) : preg_replace('/\\\\ /', '\s+', preg_quote($t, '/')), $terms));
+        $alts = implode('|', array_map(fn ($t) => $loose ? WordMatch::pattern($t) : preg_replace('/\\\\ /', '\s+', preg_quote($t, '/')), $terms));
         return '/(?<![\p{L}\p{N}])(' . $alts . ')(?![\p{L}\p{N}])/iu';
     }
 
