@@ -49,11 +49,11 @@ try {
         $db->insert('stage_history', ['application_id' => $a, 'from_stage_id' => $future, 'to_stage_id' => $review, 'user_id' => $owner, 'note' => 'Brought back: fine for us']);
         $db->update('applications', ['stage_id' => $review], $a);
     };
-    $s1 = $person('Sal1', ['ctc_min_lpa' => 6.4, 'notice_days' => 15]);   // 28% over a 5 L budget
-    $s2 = $person('Sal2', ['ctc_min_lpa' => 6.2, 'notice_days' => 15]);   // 24% over
+    $s1 = $person('Sal1', ['ctc_min_lpa' => 7.4, 'notice_days' => 15]);   // 48% over a 5 L budget
+    $s2 = $person('Sal2', ['ctc_min_lpa' => 7.2, 'notice_days' => 15]);   // 44% over
     $n1 = $person('Not1', ['ctc_min_lpa' => 4, 'notice_days' => 90]);      // 60 days over 30
-    $reverse($s1, 'Expected salary: 6.4 L; the budget is up to 5 L.');
-    $reverse($s2, 'Expected salary: 6.2 L; the budget is up to 5 L.');
+    $reverse($s1, 'Expected salary: 7.4 L; the budget is up to 5 L.');
+    $reverse($s2, 'Expected salary: 7.2 L; the budget is up to 5 L.');
     $reverse($n1, 'Notice period: 90 days; the client needs someone within 30 days.');
     // A thumbs down on a checklist where Experience was a miss.
     $e1 = $person('Exp1', ['ctc_min_lpa' => 4, 'notice_days' => 15, 'exp_months' => 12]);
@@ -77,7 +77,7 @@ try {
         }
     }
     $check('salary, notice and experience each counted', isset($mine['salary'], $mine['notice'], $mine['exp']) && $mine['salary']['mine'] === 2 && $mine['notice']['mine'] === 1 && $mine['exp']['mine'] === 1, implode(',', array_keys($mine)));
-    $check('salary: "Up to 30% over the budget" (the two were 28% and 24% over; Recruit allows 20%)', str_starts_with($mine['salary']['suggestion'] ?? '', 'Up to 30% over the budget'), $mine['salary']['suggestion'] ?? '');
+    $check('salary: "Up to 50% over the budget" (the two were 48% and 44% over; Recruit allows 35%)', str_starts_with($mine['salary']['suggestion'] ?? '', 'Up to 50% over the budget'), $mine['salary']['suggestion'] ?? '');
     $check('notice: "Up to 60 days over" the limit', str_starts_with($mine['notice']['suggestion'] ?? '', 'Up to 60 days over'), $mine['notice']['suggestion'] ?? '');
     $check('experience: kept someone 1 year below the band', str_contains($mine['exp']['suggestion'] ?? '', 'below by 1'), $mine['exp']['suggestion'] ?? '');
     $check('your note is kept with each person', ($mine['exp']['people'][0]['note'] ?? '') === 'One year is enough here');

@@ -67,13 +67,13 @@ $check('a second run leaves it alone (no longer in the first stage)', $review->d
 
 $dear = $person('Dear', ['ctc_min_lpa' => 7.0, 'ctc_expected_lpa' => 8.0, 'notice_days' => 15]);
 $aDear = $apply($dear, $roleB);
-$check('lowest acceptable more than 20% over budget: Future requirement (9 Dec 2026), not Not suitable', $review->decide($aDear, ["Won't accept less than 7 LPA (budget up to 5 LPA)"]) === 'unsuitable'
+$check('lowest acceptable more than 35% over budget: Future requirement (9 Dec 2026), not Not suitable', $review->decide($aDear, ["Won't accept less than 7 LPA (budget up to 5 LPA)"]) === 'unsuitable'
     && $stageOf($aDear) === (int) \Eshcol\Ats\Services\Stages::id($app, \Eshcol\Ats\Services\Stages::FUTURE));
 $check('…with the reason written', str_contains((string) $db->col('SELECT note FROM stage_history WHERE application_id = ? ORDER BY id DESC LIMIT 1', [$aDear]), 'salary'));
 
-$near = $person('Near', ['ctc_min_lpa' => 5.5, 'ctc_expected_lpa' => 6.0, 'notice_days' => 15]);
+$near = $person('Near', ['ctc_min_lpa' => 6.5, 'ctc_expected_lpa' => 6.5, 'notice_days' => 15]);
 $aNear = $apply($near, $roleB);
-$check('within the 20% leeway: left for you (a point to check)', $review->decide($aNear, ["Won't accept less than 5.5 LPA (budget up to 5 LPA)"]) === null && $stageOf($aNear) === $first);
+$check('within the 35% leeway: left for you (a point to check)', $review->decide($aNear, ["Won't accept less than 6.5 LPA (budget up to 5 LPA)"]) === null && $stageOf($aNear) === $first);
 
 $far = $person('Far', ['ctc_min_lpa' => 4.0, 'notice_days' => 15]);
 $aFar = $apply($far, $roleB);

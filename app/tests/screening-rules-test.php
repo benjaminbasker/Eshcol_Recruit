@@ -21,7 +21,7 @@ $check = function (string $what, bool $cond, string $info = '') use (&$ok, &$bad
 
 echo "Rules\n";
 $check('in band with half a year of grace', R::inBand(1, 3, 3.5) && !R::inBand(1, 3, 3.6) && !R::inBand(1, 3, 0.9) && R::inBand(null, null, 40));
-$check('budget leeway 20%', R::withinLeeway(6.0, 5.0) && !R::withinLeeway(6.1, 5.0));
+$check('budget leeway 35% (31 Dec 2026)', R::withinLeeway(6.75, 5.0) && !R::withinLeeway(6.8, 5.0));
 $check('notice: within, 30 days over, beyond', R::noticeState(30, 30) === 'ok' && R::noticeState(60, 30) === 'check' && R::noticeState(61, 30) === 'miss');
 
 echo "\nLooks monthly\n";

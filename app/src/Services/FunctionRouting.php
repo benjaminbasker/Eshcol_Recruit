@@ -215,7 +215,7 @@ final class FunctionRouting
     /**
      * The over-experience rule (Benjamin, 4 Dec 2026): someone with more experience than the position's range is kept
      * on it, flagged, when their salary and notice fit. Salary = the lowest they'll accept, else what they expect, up
-     * to the budget + 20% ("Above budget" is flagged; candidates often come down when asked). Notice within the
+     * to the budget + 35% ("Above budget" is flagged; candidates often come down when asked). Notice within the
      * position's limit. Not known yet = kept, with "not known yet". Below the range is unchanged (the allowance).
      * Pure: tested directly.
      * @return array{0: bool, 1: string} [keep, the flag or the reason it isn't kept]
@@ -243,7 +243,7 @@ final class FunctionRouting
                 // A monthly figure typed as lakhs (D1, 9 Dec 2026): kept, to ask them, never left out.
                 $parts[] = 'salary ' . $lpa($pay) . ' looks like a monthly figure: ask them';
             } elseif (!ScreeningRules::withinLeeway($pay, $budget)) {
-                return [false, ($low !== null ? 'lowest acceptable ' : 'expects ') . $lpa($pay) . ', more than 20% over the budget of ' . $lpa($budget)];
+                return [false, ($low !== null ? 'lowest acceptable ' : 'expects ') . $lpa($pay) . ', more than ' . (int) round(self::BUDGET_LEEWAY * 100) . '% over the budget of ' . $lpa($budget)];
             } elseif ($pay > $budget + 0.001) {
                 $parts[] = 'Above budget: ' . $lpa($pay) . ' vs ' . $lpa($budget);
             }

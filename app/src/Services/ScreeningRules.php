@@ -10,7 +10,7 @@ namespace Eshcol\Ats\Services;
 final class ScreeningRules
 {
     /** Salary over the budget that is still "to check", not a miss (Benjamin, 4 Dec 2026). */
-    public const BUDGET_LEEWAY = 0.20;
+    public const BUDGET_LEEWAY = 0.35; // 20% from 4 Dec 2026; 35% from 31 Dec 2026 (Benjamin: "make it 35%")
 
     /** Notice over the position's limit that is still "to check" (days). */
     public const NOTICE_LEEWAY_DAYS = 30;

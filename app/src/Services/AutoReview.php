@@ -11,7 +11,7 @@ use Eshcol\Ats\Audit;
  * these?"). Audit item B1, approved the same day.
  *  - Nothing flagged and the screening checklist all green: approved, moved on from the first stage (e.g. to Screening).
  *  - A hard rule failed: Not suitable, with the reason written. The hard rules are the checklist's salary line (lowest
- *    acceptable more than 20% over the budget), notice line (longer than the position allows), "not able to work there",
+ *    acceptable more than 35% over the budget), notice line (longer than the position allows), "not able to work there",
  *    or two or more misses on the checklist (the checklist screening model's own rule).
  *  - Anything else ("points to check", one miss, Claude has not read the CV yet) stays for you.
  * Never decided here: someone with another live application at the same client (which position is your call), or

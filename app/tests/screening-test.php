@@ -205,8 +205,8 @@ $check('the BBA is red, Pune is green, 2.5 years against 2 to 3 is green', ($byK
 $check('kind of work not read yet: grey', ($byKey['work']['state'] ?? '') === 'unknown');
 $check('one point missed', ($ck['misses'] ?? null) === 1);
 $S = \Eshcol\Ats\Services\ScreeningChecklist::class;
-$check('salary: 4 LPA against 4.5 green; 4.8 amber (within 10%); 6 red; would take 4.2 green (the lowest decides, 15 Dec 2026)', $S::salaryLine(['ctc_expected_lpa' => 4], 4.5)['state'] === 'ok' && $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.5)['state'] === 'check'
-    && $S::salaryLine(['ctc_expected_lpa' => 6], 4.5)['state'] === 'miss' && $S::salaryLine(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.2], 4.5)['state'] === 'ok');
+$check('salary: 4 LPA against 4.5 green; 4.8 amber (within 35%); 6.5 red; would take 4.2 green (the lowest decides, 15 Dec 2026)', $S::salaryLine(['ctc_expected_lpa' => 4], 4.5)['state'] === 'ok' && $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.5)['state'] === 'check'
+    && $S::salaryLine(['ctc_expected_lpa' => 6.5], 4.5)['state'] === 'miss' && $S::salaryLine(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.2], 4.5)['state'] === 'ok');
 $check('notice: 30 against 30 green; 45 amber; 90 red; not known grey', $S::noticeLine(['notice_days' => 30], 30)['state'] === 'ok' && $S::noticeLine(['notice_days' => 45], 30)['state'] === 'check'
     && $S::noticeLine(['notice_days' => 90], 30)['state'] === 'miss' && $S::noticeLine([], 30)['state'] === 'unknown');
 $check('experience: 1 year against 2 to 3 is in the allowance (amber); 12 years is amber, never red (salary has its own line, 7 Dec 2026)', $S::experienceLine(['exp_months' => 12, 'exp_as_of' => date('Y-m-d')], ['exp_min' => 2, 'exp_max' => 3])['state'] === 'check'
@@ -215,11 +215,11 @@ $check('experience: 1 year against 2 to 3 is in the allowance (amber); 12 years 
 $acc = ['exp_min' => 3, 'exp_max' => 5, 'exp_allow_above' => 5, 'ctc_max_lpa' => 4.2, 'notice_max_days' => 30];
 $ob = fn (array $c, float $y = 12.4) => FunctionRouting::overBand($acc, $c, $y);
 $bal = $ob(['ctc_expected_lpa' => 4.8, 'notice_days' => 7]);
-$check('over the range, expects 4.80 L on a 4.20 L budget (within 20%), 7 days: kept, flagged', $bal[0] === true
+$check('over the range, expects 4.80 L on a 4.20 L budget (within 35%), 7 days: kept, flagged', $bal[0] === true
     && str_contains($bal[1], 'Over-experienced: 12.4 yrs against 3 to 5') && str_contains($bal[1], 'Above budget: ₹4.8 L vs ₹4.2 L'));
 $check('…the lowest acceptable salary counts: expects 6 L, would take 4.5 L: kept', $ob(['ctc_expected_lpa' => 6, 'ctc_min_lpa' => 4.5, 'notice_days' => 0])[0] === true);
-$check('…more than 20% over the budget: left out, with the reason', $ob(['ctc_expected_lpa' => 5.1, 'notice_days' => 0])[0] === false && str_contains($ob(['ctc_expected_lpa' => 5.1])[1], 'more than 20%'));
-$check('…exactly budget + 20% (5.04 L) is kept', $ob(['ctc_expected_lpa' => 5.04, 'notice_days' => 0])[0] === true);
+$check('…more than 35% over the budget: left out, with the reason', $ob(['ctc_expected_lpa' => 5.8, 'notice_days' => 0])[0] === false && str_contains($ob(['ctc_expected_lpa' => 5.8])[1], 'more than 35%'));
+$check('…exactly budget + 35% (5.67 L) is kept', $ob(['ctc_expected_lpa' => 5.67, 'notice_days' => 0])[0] === true);
 $check('…notice longer than allowed: left out', $ob(['ctc_expected_lpa' => 4, 'notice_days' => 60])[0] === false);
 $check('…salary and notice not known yet: kept, saying so', $ob([])[0] === true && str_contains($ob([])[1], 'salary not known yet') && str_contains($ob([])[1], 'notice not known yet'));
 $check('…within budget: no above-budget flag', $ob(['ctc_expected_lpa' => 4, 'notice_days' => 30])[1] === 'Over-experienced: 12.4 yrs against 3 to 5');
@@ -231,14 +231,14 @@ $dipl = $S::experienceLine(['exp_months' => 36, 'exp_as_of' => date('Y-m-d'), 'q
 $check('checklist: a Diploma with 3 years reads "Diploma 3 to 5 years", not 0 to 5 [' . $dipl['text'] . ']', $dipl['state'] === 'ok' && str_contains($dipl['text'], 'Diploma 3 to 5 years') && !str_contains($dipl['text'], '0 to 5'));
 $deg = $S::experienceLine(['exp_months' => 48, 'exp_as_of' => date('Y-m-d'), 'qualifications' => 'B.E. Mechanical Engineering'], $fresh);
 $check('…a B.E. with 4 years is measured against B.E. 0 to 2, not 0 to 5 [' . $deg['text'] . ']', $deg['state'] !== 'ok' && str_contains($deg['text'], '0 to 2 years'));
-$check('salary: 4.80 L against 4.20 L is amber (within 20%); 5.10 L is red', $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.2)['state'] === 'check' && $S::salaryLine(['ctc_expected_lpa' => 5.1], 4.2)['state'] === 'miss');
+$check('salary: 4.80 L against 4.20 L is amber (within 35%); 5.80 L is red', $S::salaryLine(['ctc_expected_lpa' => 4.8], 4.2)['state'] === 'check' && $S::salaryLine(['ctc_expected_lpa' => 5.8], 4.2)['state'] === 'miss');
 // decide() puts him on the position (no field set on this test position: experience is the only rule here).
 $fr = new FunctionRouting($app);
 $accRole = $acc + ['id' => 0, 'title' => 'Accounts Executive', 'location' => '', 'location_scope' => 'any', 'function_codes' => null, 'work_mode' => 'onsite', 'eng_branches' => null];
 $dec = $fr->decide(['exp_months' => 149, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 4.8, 'notice_days' => 7], ['function_code' => 'ACC', 'secondary_code' => null, 'preferred_cities' => ''], $accRole);
 $check('decide(): over-experienced within salary and notice is on the pipeline, flagged', $dec[0] === 'pipeline' && str_contains($dec[1], 'Over-experienced'));
 $dec2 = $fr->decide(['exp_months' => 149, 'exp_as_of' => date('Y-m-d'), 'ctc_expected_lpa' => 7, 'notice_days' => 7], ['function_code' => 'ACC', 'secondary_code' => null, 'preferred_cities' => ''], $accRole);
-$check('decide(): …expecting far over budget stays outside, with the reason', $dec2[0] === 'outside_band' && str_contains($dec2[1], 'more than 20%'));
+$check('decide(): …expecting far over budget stays outside, with the reason', $dec2[0] === 'outside_band' && str_contains($dec2[1], 'more than 35%'));
 $svc = new \Eshcol\Ats\Services\ScreeningChecklist($app);
 $svc->feedback($bba, $uid, 'down', 'B.A. Commerce is fine for this client');
 $svc->feedback($bba, $uid, 'up');

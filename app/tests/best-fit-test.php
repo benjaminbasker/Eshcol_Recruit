@@ -34,9 +34,9 @@ $check('Diploma 6 yrs: 1 yr over the freshers\' range, inside the experienced on
 $check('…so Experienced is the better fit', (BestFit::key($exper, $dip6) <=> BestFit::key($fresh, $dip6)) < 0);
 $be18 = ['qualifications' => 'B.E. EEE', 'exp_months' => 22, 'exp_as_of' => date('Y-m-d'), 'ctc_min_lpa' => 3];
 $check('B.E. 1.8 yrs: inside Freshers; 0.2 under Experienced counts double (0.33)', BestFit::stretch($fresh, $be18) === 0.0 && BestFit::stretch($exper, $be18) > 0.3);
-$dear = ['ctc_min_lpa' => 3.8] + $dip6;
+$dear = ['ctc_min_lpa' => 4.2] + $dip6;
 $fresh2 = ['exp_by_qual' => json_encode(['degree' => [0, 2], 'diploma' => [3, 7]]), 'exp_max' => 7] + $fresh;
-$check('the budget comes first: 3.8 L is above Freshers\' 3.05 (and its leeway), so Experienced', (BestFit::key($exper, $dear) <=> BestFit::key($fresh2, $dear)) < 0);
+$check('the budget comes first: 4.2 L is above Freshers\' 3.05 (and its leeway), so Experienced', (BestFit::key($exper, $dear) <=> BestFit::key($fresh2, $dear)) < 0);
 $check('the reason reads plainly', str_contains(BestFit::why($exper + ['score' => 50], $fresh + ['score' => 90], $dip6), 'closer fit for their experience on Experienced'));
 
 echo "\nOne active position per client, in the database\n";

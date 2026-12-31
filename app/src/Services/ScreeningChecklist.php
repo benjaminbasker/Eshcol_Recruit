@@ -257,7 +257,7 @@ final class ScreeningChecklist
                 return self::line('salary', 'Lowest salary', self::CHECK, self::monthlyText($v) . ' The budget is up to ' . lpa($budget) . '.');
             }
         }
-        // The lowest they would take counts, with 20% leeway over the budget (Benjamin, 4 Dec 2026): above the budget is to check, not a miss.
+        // The lowest they would take counts, with 35% leeway over the budget (Benjamin, 4 Dec 2026; 35% since 31 Dec 2026): above the budget is to check, not a miss.
         $pay = $min !== null && $min !== '' && (float) $min > 0 ? (float) $min : $e;
         $state = $e <= $budget ? self::OK : (ScreeningRules::withinLeeway($pay, $budget) ? self::CHECK : self::MISS);
         return self::line('salary', 'Lowest salary', $state, lpa($e) . ($state === self::CHECK && $min !== null && $min !== '' && (float) $min <= $budget ? ' (would take ' . lpa($min) . ')' : '') . '; the budget is up to ' . lpa($budget) . '.');
