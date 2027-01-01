@@ -154,6 +154,7 @@ final class Retention
         $db->run('DELETE FROM wa_auto_replies WHERE candidate_id = ?', [$id]);
         $db->run('DELETE FROM answer_trials WHERE candidate_id = ?' . ($wa ? ' OR from_number = ?' : ''), $wa ? [$id, $wa] : [$id]);
         $db->run('DELETE FROM auto_changes WHERE candidate_id = ?', [$id]);
+        $wa && $db->run('DELETE FROM wa_list_people WHERE number = ?', [substr($wa, -10)]); // on an Excel list messaged on WhatsApp (1 Jan 2027)
         // The HRMS reads this record: emptied but still valid, so one it has not imported yet is marked withdrawn there and its copy emptied too.
         $db->run("UPDATE joinings SET full_name = '(removed)', payload = ?, status = IF(status IN ('ready', 'downloaded'), 'withdrawn', status) WHERE candidate_id = ?", [self::EMPTY_JOINING, $id]);
         $db->run('DELETE FROM whatsapp_inbox WHERE candidate_id = ?' . ($wa ? ' OR from_number = ?' : ''), $wa ? [$id, $wa] : [$id]);

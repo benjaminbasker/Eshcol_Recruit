@@ -106,7 +106,8 @@ try {
     $src = (string) file_get_contents(dirname(__DIR__) . '/src/Services/Retention.php');
     preg_match('/function eraseTraces.*?\n    }\n/s', str_replace("\r\n", "\n", $src), $body);
     $notTheirs = ['candidates' => 'the person', 'client_agreements' => 'our client', 'client_contacts' => 'our client', 'shortlists' => 'our client', 'users' => 'our team', 'placements' => 'the name stays for the accounts',
-        'rule_suggestions' => 'a requirement number'];
+        'rule_suggestions' => 'a requirement number',
+        'wa_number_off' => 'a one-way fingerprint, no number: kept so a STOP still holds after they are deleted'];
     $open = [];
     foreach ($db->all("SELECT DISTINCT TABLE_NAME AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME REGEXP 'candidate|application_id|number|phone|mobile|email'
         AND TABLE_NAME IN (SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE')") as $t) {

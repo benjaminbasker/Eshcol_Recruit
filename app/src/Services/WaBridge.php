@@ -343,6 +343,8 @@ final class WaBridge
         // Last-moment check: anyone since marked do not contact, asking to be removed, or with WhatsApp off gets nothing.
         $db->run("UPDATE whatsapp_queue q JOIN candidates c ON c.id = q.candidate_id SET q.status = 'cancelled', q.last_error = 'Do not contact, removal asked, or WhatsApp turned off'
             WHERE q.status IN ('queued','held') AND (NOT (" . Contact::sql('c') . ') OR c.whatsapp_off = 1)');
+        // A list (1 Jan 2027): anyone who replied STOP or Not interested since, or is now not to be contacted in Recruit.
+        WaLists::cancelStopped($db);
         $rows = $db->all("SELECT * FROM whatsapp_queue WHERE status = 'queued' AND attempts < 5 AND not_before <= NOW() ORDER BY id LIMIT " . (int) $max);
         if (!$rows) {
             return '';

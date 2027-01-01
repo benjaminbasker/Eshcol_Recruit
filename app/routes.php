@@ -419,6 +419,13 @@ $router->post('/roles/{id}/restore', [RoleController::class, 'restore']);
 // WhatsApp has its own menu and a simple chat per candidate (1 Dec 2026); email stays on /messages.
 $router->get('/whatsapp', [\Eshcol\Ats\Controllers\WaInboxController::class, 'index']);
 $router->post('/whatsapp/read', [\Eshcol\Ats\Controllers\WaInboxController::class, 'markRead']); // tick boxes + Mark all as read (7 Dec 2026)
+// WhatsApp to an Excel list (1 Jan 2027), owner only. Before /whatsapp/{id}.
+$router->get('/whatsapp/lists', [\Eshcol\Ats\Controllers\WaListController::class, 'index']);
+$router->post('/whatsapp/lists', [\Eshcol\Ats\Controllers\WaListController::class, 'store']);
+$router->get('/whatsapp/lists/{id}', [\Eshcol\Ats\Controllers\WaListController::class, 'show']);
+$router->post('/whatsapp/lists/{id}/send', [\Eshcol\Ats\Controllers\WaListController::class, 'send']);
+$router->post('/whatsapp/lists/{id}/cancel', [\Eshcol\Ats\Controllers\WaListController::class, 'cancel']);
+$router->post('/whatsapp/lists/{id}/delete', [\Eshcol\Ats\Controllers\WaListController::class, 'delete']);
 $router->get('/whatsapp/{id}', [\Eshcol\Ats\Controllers\WaInboxController::class, 'chat']);
 $router->post('/whatsapp/{id}', [\Eshcol\Ats\Controllers\WaInboxController::class, 'send']);
 // The client agreement (5 Dec 2026): your side (owner only), and the client's personal link to read and accept it.

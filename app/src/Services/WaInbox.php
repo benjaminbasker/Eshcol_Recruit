@@ -70,6 +70,7 @@ final class WaInbox
             $typed = in_array($it['kind'], ['text', 'button'], true) && $body !== null && $body !== '';
             if ($cand && in_array($it['kind'], ['text', 'button'], true) && in_array(strtolower(trim((string) $body, " .!\t\n")), self::STOP, true)) {
                 $db->run('UPDATE candidates SET whatsapp_off = 1 WHERE id = ?', [$cand]);
+                $this->listReply((string) $from, 'text', 'stop', $rowId);
                 $db->insert('notes', ['entity_type' => 'candidate', 'entity_id' => $cand, 'body' => 'Replied STOP on WhatsApp: WhatsApp messages turned off.']);
                 !$seen && $this->autoReply((string) $from, (int) $cand, (string) $it['kind'], (string) $body, $rowId, '', true);
             } elseif ($cand && $it['kind'] === 'echo' && $body !== null && $body !== '' && !($it['id'] !== null && $db->col("SELECT 1 FROM whatsapp_inbox WHERE message_id = ? AND kind = 'echo' AND id <> ? LIMIT 1", [mb_substr((string) $it['id'], 0, 120), $rowId]))) {
@@ -82,14 +83,25 @@ final class WaInbox
                 // What the reply does (30 Nov 2026): into their conversation, buttons acted on, "remove me" answered. WaReplies.
                 $done = (new WaReplies($this->app))->handle((int) $cand, (string) $it['kind'], $body, $from !== null ? '91' . $from : null);
                 $done !== '' && $db->run('UPDATE whatsapp_inbox SET handled = ? WHERE id = ?', [$done, $rowId]);
-                $this->autoReply((string) $from, (int) $cand, (string) $it['kind'], $body, $rowId, $done);
+                $this->listReply((string) $from, (string) $it['kind'], $body, $rowId) || $this->autoReply((string) $from, (int) $cand, (string) $it['kind'], $body, $rowId, $done);
             } elseif (!$cand && $from !== null && !$seen && $typed) {
                 // Someone not in Recruit yet (12 Dec 2026): the welcome message or a keyword reply (WaAutoReply).
-                $this->autoReply($from, null, (string) $it['kind'], $body, $rowId);
+                $this->listReply($from, (string) $it['kind'], $body, $rowId) || $this->autoReply($from, null, (string) $it['kind'], $body, $rowId);
             }
         }
         $db->run('DELETE FROM whatsapp_inbox WHERE received_at < NOW() - INTERVAL 1 YEAR');
         return $n;
+    }
+
+    /** Someone on an Excel list we messaged (1 Jan 2027)? Then their answer goes to that list, with its own reply. */
+    private function listReply(string $from, string $kind, string $body, int $rowId): bool
+    {
+        try {
+            return (new WaLists($this->app))->reply($from, $kind, $body, $rowId);
+        } catch (\Throwable $e) {
+            App::logError('wa list reply', $e);
+            return false;
+        }
     }
 
     /** The approved welcome / keyword reply (12 Dec 2026). Never stops the webhook: a failure is only logged. */

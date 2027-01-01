@@ -76,7 +76,7 @@ $check('…its "3 years" grows from 2022, and it is marked as an old CV', exp_no
 $mis = $x->extract("Vikram Shah\n8 years of experience in accounts.\nAccountant, Mehta Traders, Jan 2019 - Dec 2023", 'mis.pdf');
 $xm = Eshcol\Ats\Services\ExperienceCheck::assess($mis['fields'] + ['field_sources' => json_encode($mis['sources'])]);
 $check('a stated total far from the job dates is marked "Check", with both figures', $xm['label'] === 'Check' && $xm['check'] && str_contains($xm['note'], '8 yrs') && str_contains($xm['note'], '5 yrs'));
-$ok2 = $x->extract("Neha Patil\n5 years of experience.\nAccountant, ABC Ltd, Jan 2021 - Present", 'ok.pdf');
+$ok2 = $x->extract("Neha Patil\n5 years of experience.\nAccountant, ABC Ltd, Jan " . ((int) date("Y") - 5) . " - Present", 'ok.pdf');
 $xk = Eshcol\Ats\Services\ExperienceCheck::assess($ok2['fields'] + ['field_sources' => json_encode($ok2['sources'])]);
 $check('stated total and dates that agree are "Consistent"; a current job is not an old CV', $xk['label'] === 'Consistent' && !$xk['old']);
 $aged = $x->extract("Ravi Kumar\n5 years of experience.\nAccountant, ABC Ltd, Jan 2019 - Present", 'aged.pdf');

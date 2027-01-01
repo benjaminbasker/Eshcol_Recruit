@@ -18,6 +18,7 @@ $when = function (string $dt): string {
 <div class="page-head">
   <div><p class="eyebrow">Candidates</p><h1>WhatsApp</h1>
     <p class="muted">Candidates' WhatsApp messages and button taps, newest first. Unread ones are in bold. Email replies are under Email inbox.</p></div>
+  <?php if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner'): ?><div class="actions"><a class="btn ghost" href="/whatsapp/lists">Message an Excel list</a></div><?php endif; ?>
 </div>
 <p class="small muted" id="inbox" style="margin:0 0 8px">Showing <?= e($span($days)) ?><?= $days !== 0 ? ', and every unread one' : '' ?>.</p>
 <?php if (!$rows): ?>

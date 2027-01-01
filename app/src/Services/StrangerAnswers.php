@@ -52,6 +52,7 @@ final class StrangerAnswers
     {
         return $this->app->db->all("SELECT w.* FROM whatsapp_inbox w
             WHERE w.kind = 'text' AND w.candidate_id IS NULL AND w.from_number IS NOT NULL AND w.body IS NOT NULL AND w.body <> ''
+              AND (w.handled IS NULL OR w.handled <> 'list_reply')
               AND w.received_at < NOW() - INTERVAL " . AutoAnswers::WAIT_MINUTES . " MINUTE AND w.received_at > NOW() - INTERVAL " . AutoAnswers::MAX_AGE_HOURS . " HOUR
               AND NOT EXISTS (SELECT 1 FROM stranger_answers s WHERE s.from_number = w.from_number AND s.inbox_id >= w.id)
               AND NOT EXISTS (SELECT 1 FROM whatsapp_inbox n WHERE n.from_number = w.from_number AND n.kind IN ('text', 'button') AND n.id > w.id)
