@@ -370,6 +370,10 @@ final class DashboardController extends Controller
                 ? ['icon' => 'alert', 'tone' => 'warn', 'title' => "{$r['full_name']} may be asking to be removed", 'sub' => mb_strimwidth(preg_replace('/\s+/u', ' ', (string) $r['body']), 0, 90, '…'), 'url' => "/candidates/{$r['candidate_id']}#messages", 'cta' => 'Decide']
                 : ['icon' => 'chat', 'tone' => '', 'title' => "Message from {$r['full_name']}", 'sub' => mb_strimwidth(preg_replace('/\s+/u', ' ', (string) $r['body']), 0, 90, '…'), 'url' => "/candidates/{$r['candidate_id']}#messages", 'cta' => 'Reply'];
         }
+        // Profiles that look like one person (1 Jan 2027). Owner only: joining removes a profile.
+        if ((\Eshcol\Ats\Auth::user()['role'] ?? '') === 'owner' && ($n = (new \Eshcol\Ats\Services\SamePerson($this->app))->waitingCount())) {
+            $out[] = ['icon' => 'users', 'tone' => '', 'title' => $n === 1 ? 'One person may be on file twice' : "$n pairs of profiles may be the same person", 'sub' => 'They share an email or a mobile number: join them, or say they are different people', 'url' => '/candidates/same', 'cta' => 'Check'];
+        }
         // New emails and mobiles are saved by themselves (5 Dec 2026). Only one that another person on file already has
         // is left waiting: two records may be the same person, or a link was passed on.
         foreach ($this->db->all('SELECT id, full_name, pending_contact FROM candidates WHERE pending_contact IS NOT NULL ORDER BY updated_at DESC LIMIT 5') as $r) {

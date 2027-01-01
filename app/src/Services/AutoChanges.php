@@ -20,6 +20,7 @@ final class AutoChanges
 {
     public const KINDS = [
         'new_word' => 'New word', 'wording' => 'Other wording', 'cv_correction' => 'CV detail corrected', 'rule_change' => 'Screening rule changed', 'facts' => 'Facts from a job description',
+        'same_person' => 'Same person joined',
     ];
 
     public function __construct(private readonly App $app)

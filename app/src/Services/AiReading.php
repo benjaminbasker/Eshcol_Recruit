@@ -187,6 +187,12 @@ final class AiReading
             $db->update('cv_files', ['text' => mb_substr($r['cv_text'], 0, 200000), 'text_status' => 'ok', 'text_source' => 'ai'], (int) $r['cv_file_id']);
         }
         if ($row['mode'] === 'auto') {
+            // A CV sent as a picture couldn't be matched when it came in: now that it is read, is this someone we know? (1 Jan 2027)
+            try {
+                (new SamePerson($this->app))->afterReading((int) $row['candidate_id']);
+            } catch (\Throwable $e) {
+                App::logError('same person check', $e); // the reading still counts; the daily check asks about them
+            }
             $this->apply($id, null);
         } else {
             // A3 (11 Dec 2026): a re-read you asked for is applied by itself too, each change listed with an Undo.

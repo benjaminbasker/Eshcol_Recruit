@@ -144,7 +144,7 @@ if ($salRej): ?>
         <td class="small nowrap"><?= e(date('j M, g:i a', strtotime((string) $a['created_at']))) ?></td>
         <td class="small"><?= e(\Eshcol\Ats\Services\AutoChanges::KINDS[$a['kind']] ?? $a['kind']) ?><?php if ($a['candidate_id']): ?><br><a href="/candidates/<?= (int) $a['candidate_id'] ?>"><?= e($a['full_name'] ?: ref_candidate((int) $a['candidate_id'])) ?></a><?php elseif ($a['role_id']): ?><br><a href="/roles/<?= (int) $a['role_id'] ?>"><?= e($a['role_title'] ?: '#' . (int) $a['role_id']) ?></a><?php endif; ?></td>
         <td class="small"><?= e(preg_replace('/\s*\[\w+\]$/', '', (string) $a['summary'])) ?></td>
-        <td><?php if ($a['undone_at']): ?><span class="small muted">Undone <?= e(date('j M', strtotime((string) $a['undone_at']))) ?></span><?php else: ?>
+        <td><?php if ($a['undone_at']): ?><span class="small muted">Undone <?= e(date('j M', strtotime((string) $a['undone_at']))) ?></span><?php elseif ($a['kind'] !== 'same_person'): ?>
           <form method="post" action="/reports/changes/<?= (int) $a['id'] ?>/undo" style="margin:0"><?= csrf() ?><button class="btn ghost small" type="submit">Undo</button></form><?php endif; ?></td>
       </tr>
     <?php endforeach; ?></tbody>

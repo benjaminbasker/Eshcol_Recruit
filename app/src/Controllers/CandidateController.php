@@ -254,6 +254,9 @@ final class CandidateController extends Controller
 
     public function show(int $id): never
     {
+        if (!$this->db->col('SELECT 1 FROM candidates WHERE id = ?', [$id]) && ($to = (new \Eshcol\Ats\Services\SamePerson($this->app))->movedTo($id))) {
+            Http::redirect("/candidates/$to"); // joined to their other profile
+        }
         $c = $this->findOr404('candidates', $id);
         Audit::log('candidate_viewed', 'candidate', $id);
         $hrmsExit = $this->db->one('SELECT x.*, cl.name AS client FROM hrms_exits x LEFT JOIN clients cl ON cl.id = x.client_id WHERE x.candidate_id = ? ORDER BY x.last_day DESC LIMIT 1', [$id]);
@@ -567,6 +570,34 @@ final class CandidateController extends Controller
     }
 
     /** Permanent deletion, e.g. when a candidate asks to be removed. */
+    /** Profiles that look like one person (1 Jan 2027). Joining removes a profile, so it is the owner's. */
+    public function same(): never
+    {
+        Auth::requireOwner();
+        $this->view('candidates/same', ['title' => 'On file twice?', 'pairs' => (new \Eshcol\Ats\Services\SamePerson($this->app))->waiting()]);
+    }
+
+    public function sameSave(): never
+    {
+        Auth::requireOwner();
+        $S = new \Eshcol\Ats\Services\SamePerson($this->app);
+        $uid = (int) Auth::user()['id'];
+        $pair = fn (string $v) => preg_match('/^(\d+)-(\d+)$/', $v, $m) ? [(int) $m[1], (int) $m[2]] : [0, 0];
+        if (!empty($_POST['different'])) {
+            $S->different(...[...$pair((string) $_POST['different']), $uid]);
+            Http::flash('ok', 'Noted: two different people. You won\'t be asked about them again.');
+            Http::redirect('/candidates/same');
+        }
+        $n = 0;
+        $errors = [];
+        foreach ((array) ($_POST['pairs'] ?? []) as $p) {
+            $e = $S->joinPair(...[...$pair((string) $p), $uid]);
+            $e === null ? $n++ : $errors[] = $e;
+        }
+        Http::flash($n ? 'ok' : 'error', $n ? "$n joined." . ($errors ? ' ' . implode(' ', array_unique($errors)) : '') : ($errors ? implode(' ', array_unique($errors)) : 'Tick at least one pair.'));
+        Http::redirect('/candidates/same');
+    }
+
     public function destroy(int $id): never
     {
         Auth::requireOwner();

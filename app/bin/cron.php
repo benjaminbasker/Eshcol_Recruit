@@ -86,6 +86,9 @@ $tasks = [
         }
         return $once . $ai->runBatch(40, 120);
     }],
+    // People on file twice (1 Jan 2027): put on a list for you, once a day. New CVs are checked as Claude reads them.
+    'same_person' => [fn () => ($dueDaily('same_person', 5) || !$last('same_person')) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(),
+        fn () => (new \Eshcol\Ats\Services\SamePerson($app))->sweep() . ' pair(s) of profiles to check'],
     // A3 (11 Dec 2026): re-readings that used to wait for approval, and names to fix, applied by themselves (Undo on Reports).
     'cv_corrections' => [fn () => $dueEvery('cv_corrections', 30) && !(new \Eshcol\Ats\Services\Migrator($app))->pending(), function () use ($app) {
         return (new \Eshcol\Ats\Services\AiReading($app))->autoApplyWaiting();

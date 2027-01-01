@@ -108,6 +108,8 @@ $router->post('/candidates/{id}/category/now',[\Eshcol\Ats\Controllers\CategoryC
 $router->get('/candidates', [CandidateController::class, 'index']);
 $router->post('/candidates/bulk-add', [CandidateController::class, 'bulkAdd']);
 $router->post('/candidates/bulk-delete', [CandidateController::class, 'bulkDelete']);
+$router->get('/candidates/same', [CandidateController::class, 'same']); // on file twice? (1 Jan 2027)
+$router->post('/candidates/same', [CandidateController::class, 'sameSave']);
 $router->get('/candidates/{id}', [CandidateController::class, 'show']);
 $router->get('/candidates/{id}/whatsapp', [CandidateController::class, 'whatsapp']);
 $router->get('/candidates/{id}/edit', [CandidateController::class, 'edit']);
